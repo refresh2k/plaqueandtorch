@@ -1,12 +1,13 @@
 /**
- * Mini-game view: the parameterized Flappy core, era-skinned, with TTS
+ * Mini-game view: the parameterized runner core, era-skinned, with TTS
  * narration and the era motif playing through the run. Survive to the end
  * of the story to reach the quiz; crash and the whole run restarts.
+ * Tap anywhere (or Space) to jump — the whole screen is the button.
  */
 import { RUN_DURATION_S } from "../game-config.js";
 import {
   createRun,
-  flap,
+  jump,
   renderRun,
   stepRun,
   WORLD_H,
@@ -44,13 +45,13 @@ export function mountGame(
 
   root.innerHTML = `<div class="panel">
     <h2>${escapeHtml(run.marker.title)}</h2>
-    <p class="progress-line">${escapeHtml(ERA_LABELS[run.marker.era])} ·
-      survive ${RUN_DURATION_S}s while the story plays · attempt ${run.attempt + 1}</p>
+    <p class="progress-line" id="game-sub"></p>
     <p class="progress-line">Narration: ${badgeHtml(run.story.source, run.story.modelNote)} ·
       engine: ${narratorKind() === "web-speech" ? "Web Speech" : narratorKind()}</p>
     <div class="game-hud">
       <span id="game-clock">0.0s</span>
-      <span>Click / Space to flap</span>
+      <span id="game-stars">★ 0/0</span>
+      <span id="game-hint">Tap anywhere / Space to jump</span>
     </div>
     <div class="game-wrap"><canvas id="game-canvas" width="${WORLD_W}" height="${WORLD_H}"></canvas></div>
     <p class="narration-line" id="narr-line"></p>
@@ -63,16 +64,29 @@ export function mountGame(
   const canvas = root.querySelector("#game-canvas") as HTMLCanvasElement;
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
   const clock = root.querySelector("#game-clock") as HTMLElement;
+  const starsEl = root.querySelector("#game-stars") as HTMLElement;
+  const hint = root.querySelector("#game-hint") as HTMLElement;
+  const sub = root.querySelector("#game-sub") as HTMLElement;
   const narrLine = root.querySelector("#narr-line") as HTMLElement;
   const retryBtn = root.querySelector("#game-retry") as HTMLButtonElement;
 
-  narrLine.textContent = `“${run.story.text.slice(0, 160)}${run.story.text.length > 160 ? "…" : ""}”`;
+  const JUMP_HINT = "Tap anywhere / Space to jump";
+  let runBacks = 0;
+  const updateSub = (): void => {
+    sub.textContent =
+      `${ERA_LABELS[run.marker.era]} · survive ${RUN_DURATION_S}s while the ` +
+      `story plays · attempt ${run.attempt + 1}${runBacks > 0 ? ` · retry ${runBacks}` : ""}`;
+  };
+  updateSub();
+
+  const storyQuote = `“${run.story.text.slice(0, 160)}${run.story.text.length > 160 ? "…" : ""}”`;
+  narrLine.textContent = storyQuote;
 
   // Playtest instrumentation (dev server only; absent from prod builds).
   if (import.meta.env.DEV) {
     (window as unknown as { __ptGame?: unknown }).__ptGame = {
       state: () => state,
-      flap: () => flap(state),
+      jump: () => jump(state),
     };
   }
 
@@ -83,11 +97,15 @@ export function mountGame(
     music.stop();
     stopNarration();
     window.removeEventListener("keydown", onKey);
+    root.removeEventListener("pointerdown", onTap);
   };
 
   const startRun = (): void => {
     state = createRun(seed + (state.t > 0 ? 7919 : 0));
     retryBtn.hidden = true;
+    hint.textContent = JUMP_HINT;
+    narrLine.textContent = storyQuote;
+    updateSub();
     music.start(run.marker.era, 1);
     narration = narrate(run.story.text);
     last = performance.now();
@@ -102,7 +120,8 @@ export function mountGame(
     stepRun(state, dt);
     renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H);
     clock.textContent = `${Math.min(state.t, RUN_DURATION_S).toFixed(1)}s`;
-    if (state.status === "flying") {
+    starsEl.textContent = `★ ${state.starsCollected}/${state.stars.length}`;
+    if (state.status === "running") {
       raf = requestAnimationFrame(frame);
     } else if (state.status === "survived") {
       music.stop();
@@ -123,21 +142,32 @@ export function mountGame(
       music.stop();
       stopNarration();
       retryBtn.hidden = false;
+      hint.textContent = "Crashed — run it back ↓";
       narrLine.textContent = "The torch dropped. Run it back — the story replays in full.";
+      // The retry row sits below the fold on phones: bring it on screen.
+      retryBtn.scrollIntoView({ block: "nearest" });
     }
   };
 
   const onKey = (e: KeyboardEvent): void => {
     if (e.code === "Space" || e.code === "ArrowUp") {
       e.preventDefault();
-      flap(state);
+      jump(state);
     }
   };
 
-  canvas.addEventListener("click", () => flap(state));
+  // The whole screen is the jump button — big tap target for a phone thumb.
+  // Buttons still work: they fire on click, after this pointerdown no-op.
+  const onTap = (e: PointerEvent): void => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    jump(state);
+  };
+
+  root.addEventListener("pointerdown", onTap);
   window.addEventListener("keydown", onKey);
   retryBtn.addEventListener("click", () => {
     stopNarration();
+    runBacks++;
     startRun();
   });
   root.querySelector("#game-quit")!.addEventListener("click", () => {

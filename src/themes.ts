@@ -1,6 +1,6 @@
 /**
  * Era theming for the mini-game: palette, obstacle skins, and player glyph,
- * all procedural — one Flappy core, reskinned per marker by era.
+ * all procedural — one runner core, reskinned per marker by era.
  */
 import type { EraTheme } from "./types.js";
 

@@ -261,6 +261,9 @@ input[type="text"], input[type="date"] {
   color: var(--ink-dim);
   min-height: 24px;
 }
+/* .btn sets display:inline-block, which beats the hidden attribute's
+   UA-level display:none — restore it for the run retry button. */
+#game-retry[hidden] { display: none; }
 
 /* Quiz */
 .quiz-q { margin: 18px 0; }

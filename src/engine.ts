@@ -1,8 +1,13 @@
 /**
- * One parameterized Flappy core. Pure step function (testable) + a canvas
+ * One parameterized runner core. Pure step function (testable) + a canvas
  * renderer driven by the game view. Survive RUN_DURATION_S to reach the
- * quiz; any hit restarts the whole run. Obstacle gaps are seeded per
- * (marker, attempt) so retries feel fair, not random-punishing.
+ * quiz; hitting an obstacle restarts the whole run. Obstacle and star
+ * layouts are seeded per (marker, attempt) so retries feel fair, not
+ * random-punishing.
+ *
+ * Tuned for a human thumb on a phone: a floaty jump, coyote time, jump
+ * buffering, generous hitboxes, obstacles visible well ahead, wide
+ * spacing, and a gentle speed ramp. No pixel-perfect timing anywhere.
  */
 import { RUN_DURATION_S } from "./game-config.js";
 import { mulberry32 } from "./geo.js";
@@ -12,81 +17,204 @@ import type { EraTheme } from "./types.js";
 export const WORLD_W = 480;
 export const WORLD_H = 640;
 export const GROUND_H = 72;
-export const PLAYER_X = 120;
-export const PLAYER_R = 14;
-export const GRAVITY = 1500;
-export const FLAP_VY = -430;
-export const SCROLL_PX_S = 165;
-export const OBSTACLE_W = 64;
-export const GAP_H = 168;
-export const OBSTACLE_SPACING = 235;
+/** Y of the running surface the player sprints along. */
+export const GROUND_Y = WORLD_H - GROUND_H;
+export const PLAYER_X = 110;
+/** Player hitbox: half-width and height. Smaller than the sprite, by design. */
+export const PLAYER_HW = 11;
+export const PLAYER_H = 36;
+/** Floaty jump: ~226px apex, ~0.95s airborne. */
+export const GRAVITY = 2000;
+export const JUMP_VY = -950;
+/** Grace after leaving the ground edge during which a tap still jumps. */
+export const COYOTE_TIME_S = 0.12;
+/** A tap this long before landing still fires on touchdown (mash-friendly). */
+export const JUMP_BUFFER_S = 0.15;
+/** Gentle ramp across the run: casual at the start, brisk at the end. */
+export const SPEED_START_PX_S = 180;
+export const SPEED_END_PX_S = 260;
+/** Edge-to-edge gap between consecutive obstacles (px). */
+export const OBSTACLE_MIN_GAP = 300;
+export const OBSTACLE_MAX_GAP = 560;
+/** First obstacle sits well off-screen: ~3.9s before it reaches the player. */
+export const FIRST_OBSTACLE_X = WORLD_W + 320;
+/** Obstacle sizes per kind: 0 short, 1 tall, 2 wide. All cleared by one jump. */
+export const OBSTACLE_KINDS = [
+  { wMin: 30, wMax: 38, hMin: 46, hMax: 56 },
+  { wMin: 30, wMax: 38, hMin: 62, hMax: 70 },
+  { wMin: 60, wMax: 78, hMin: 46, hMax: 58 },
+] as const;
+/** Hitbox forgiveness: the drawn obstacle is bigger than its hitbox. */
+export const HITBOX_INSET_X = 9;
+export const HITBOX_INSET_TOP = 8;
+/** Generous pickup radius around the player center. */
+export const STAR_COLLECT_R = 34;
 
 export interface Obstacle {
   x: number;
-  gapY: number;
+  w: number;
+  h: number;
+  kind: number;
   passed: boolean;
+}
+
+export interface Star {
+  x: number;
+  y: number;
+  taken: boolean;
 }
 
 export interface RunState {
   t: number;
+  /** Player center Y. */
   playerY: number;
   playerVY: number;
+  grounded: boolean;
+  coyote: number;
+  buffer: number;
   obstacles: Obstacle[];
-  status: "flying" | "crashed" | "survived";
+  stars: Star[];
+  starsCollected: number;
+  status: "running" | "crashed" | "survived";
   distance: number;
+}
+
+/** Player center Y while sprinting on the ground. */
+export function groundRestY(): number {
+  return GROUND_Y - PLAYER_H / 2;
+}
+
+/** Current scroll speed: linear ramp from START to END over the run. */
+export function speedAt(t: number): number {
+  const k = Math.min(1, Math.max(0, t / RUN_DURATION_S));
+  return SPEED_START_PX_S + (SPEED_END_PX_S - SPEED_START_PX_S) * k;
+}
+
+/** Total distance the world scrolls over a full run. */
+export function runDistance(): number {
+  return ((SPEED_START_PX_S + SPEED_END_PX_S) / 2) * RUN_DURATION_S;
 }
 
 export function createRun(seed: number): RunState {
   const rng = mulberry32(seed);
   const obstacles: Obstacle[] = [];
-  const count = Math.ceil((RUN_DURATION_S * SCROLL_PX_S + WORLD_W) / OBSTACLE_SPACING) + 1;
-  for (let i = 0; i < count; i++) {
-    const margin = 90;
-    const gapY =
-      margin + rng() * (WORLD_H - GROUND_H - GAP_H - margin * 2) + GAP_H / 2;
-    obstacles.push({ x: WORLD_W + 40 + i * OBSTACLE_SPACING, gapY, passed: false });
+  const layoutEnd = WORLD_W + runDistance() + WORLD_W;
+  let x = FIRST_OBSTACLE_X;
+  while (x < layoutEnd) {
+    const kind = Math.floor(rng() * OBSTACLE_KINDS.length);
+    const spec = OBSTACLE_KINDS[kind]!;
+    const w = spec.wMin + rng() * (spec.wMax - spec.wMin);
+    const h = spec.hMin + rng() * (spec.hMax - spec.hMin);
+    obstacles.push({ x, w, h, kind, passed: false });
+    const gap = OBSTACLE_MIN_GAP + rng() * (OBSTACLE_MAX_GAP - OBSTACLE_MIN_GAP);
+    x += w + gap;
   }
+
+  // Stars: an arc over every obstacle (the jump line) plus a low trail
+  // across wide gaps so the sprint between jumps pays too.
+  const stars: Star[] = [];
+  for (let i = 0; i < obstacles.length; i++) {
+    const ob = obstacles[i]!;
+    stars.push(
+      { x: ob.x - 40, y: GROUND_Y - 148, taken: false },
+      { x: ob.x + ob.w / 2, y: GROUND_Y - 186, taken: false },
+      { x: ob.x + ob.w + 40, y: GROUND_Y - 148, taken: false },
+    );
+    const next = obstacles[i + 1];
+    if (next) {
+      const gap = next.x - (ob.x + ob.w);
+      if (gap > 430) {
+        const start = ob.x + ob.w;
+        for (const f of [0.35, 0.5, 0.65]) {
+          stars.push({ x: start + gap * f, y: GROUND_Y - 44, taken: false });
+        }
+      }
+    }
+  }
+
   return {
     t: 0,
-    playerY: WORLD_H / 2,
+    playerY: groundRestY(),
     playerVY: 0,
+    grounded: true,
+    coyote: COYOTE_TIME_S,
+    buffer: 0,
     obstacles,
-    status: "flying",
+    stars,
+    starsCollected: 0,
+    status: "running",
     distance: 0,
   };
 }
 
-export function flap(state: RunState): void {
-  if (state.status !== "flying") return;
-  state.playerVY = FLAP_VY;
+/** Tap anywhere: jump. Buffered when airborne, coyote-blessed off edges. */
+export function jump(state: RunState): void {
+  if (state.status !== "running") return;
+  if (state.grounded || state.coyote > 0) {
+    state.playerVY = JUMP_VY;
+    state.grounded = false;
+    state.coyote = 0;
+    state.buffer = 0;
+  } else {
+    state.buffer = JUMP_BUFFER_S;
+  }
 }
 
 function hitsObstacle(state: RunState, ob: Obstacle): boolean {
-  const left = PLAYER_X - PLAYER_R;
-  const right = PLAYER_X + PLAYER_R;
-  if (right < ob.x || left > ob.x + OBSTACLE_W) return false;
-  const gapTop = ob.gapY - GAP_H / 2;
-  const gapBot = ob.gapY + GAP_H / 2;
-  return state.playerY - PLAYER_R < gapTop || state.playerY + PLAYER_R > gapBot;
+  const feet = state.playerY + PLAYER_H / 2;
+  const left = PLAYER_X - PLAYER_HW;
+  const right = PLAYER_X + PLAYER_HW;
+  const top = feet - PLAYER_H;
+  const obLeft = ob.x + HITBOX_INSET_X;
+  const obRight = ob.x + ob.w - HITBOX_INSET_X;
+  const obTop = GROUND_Y - ob.h + HITBOX_INSET_TOP;
+  if (right <= obLeft || left >= obRight) return false;
+  return feet > obTop && top < GROUND_Y;
 }
 
 /** Advance the run by dt seconds. Mutates state. */
 export function stepRun(state: RunState, dt: number): void {
-  if (state.status !== "flying") return;
+  if (state.status !== "running") return;
   const dtc = Math.min(dt, 1 / 20);
   state.t += dtc;
+  const speed = speedAt(state.t);
+  state.distance += speed * dtc;
+
+  // Vertical motion.
   state.playerVY += GRAVITY * dtc;
   state.playerY += state.playerVY * dtc;
-  state.distance += SCROLL_PX_S * dtc;
+  if (state.buffer > 0) state.buffer -= dtc;
+  if (state.playerY >= groundRestY()) {
+    state.playerY = groundRestY();
+    state.playerVY = 0;
+    state.grounded = true;
+    state.coyote = COYOTE_TIME_S;
+    if (state.buffer > 0) jump(state);
+  } else if (state.grounded) {
+    // Left the ground without jumping (shouldn't happen on flat track,
+    // but keep the coyote honest).
+    state.grounded = false;
+    state.coyote = COYOTE_TIME_S;
+  } else if (state.coyote > 0) {
+    state.coyote -= dtc;
+  }
+
+  // Scroll the world.
   for (const ob of state.obstacles) {
-    ob.x -= SCROLL_PX_S * dtc;
-    if (!ob.passed && ob.x + OBSTACLE_W < PLAYER_X) ob.passed = true;
+    ob.x -= speed * dtc;
+    if (!ob.passed && ob.x + ob.w < PLAYER_X - PLAYER_HW) ob.passed = true;
   }
-  const floorY = WORLD_H - GROUND_H - PLAYER_R;
-  if (state.playerY >= floorY || state.playerY <= PLAYER_R) {
-    state.status = "crashed";
-    return;
+  for (const star of state.stars) {
+    if (star.taken) continue;
+    star.x -= speed * dtc;
+    const dx = star.x - PLAYER_X;
+    const dy = star.y - state.playerY;
+    if (dx * dx + dy * dy < STAR_COLLECT_R * STAR_COLLECT_R) {
+      star.taken = true;
+      state.starsCollected++;
+    }
   }
+
   for (const ob of state.obstacles) {
     if (hitsObstacle(state, ob)) {
       state.status = "crashed";
@@ -100,6 +228,10 @@ export function stepRun(state: RunState, dt: number): void {
 
 export function runProgress(state: RunState): number {
   return Math.min(1, state.t / RUN_DURATION_S);
+}
+
+export function starsTotal(state: RunState): number {
+  return state.stars.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -160,67 +292,101 @@ export function renderRun(
     }
   }
 
-  // Obstacles: paired columns with a stenciled era mark.
+  // Stars: gold ★ with a twinkle.
+  ctx.textAlign = "center";
+  for (const star of state.stars) {
+    if (star.taken) continue;
+    if (star.x < -20 || star.x > WORLD_W + 20) continue;
+    const tw = 0.75 + Math.sin(state.t * 6 + star.x * 0.05) * 0.25;
+    ctx.globalAlpha = tw;
+    ctx.fillStyle = "#ffd75e";
+    ctx.font = "26px Georgia, serif";
+    ctx.fillText("★", star.x, star.y);
+    ctx.globalAlpha = 1;
+  }
+
+  // Obstacles: ground barriers with a stenciled era mark. The drawn body
+  // is deliberately bigger than the hitbox (see HITBOX_INSET_*).
   for (const ob of state.obstacles) {
-    if (ob.x + OBSTACLE_W < 0 || ob.x > WORLD_W) continue;
-    const gapTop = ob.gapY - GAP_H / 2;
-    const gapBot = ob.gapY + GAP_H / 2;
+    if (ob.x + ob.w < 0 || ob.x > WORLD_W) continue;
+    const top = GROUND_Y - ob.h;
     ctx.fillStyle = skin.obstacle;
-    ctx.fillRect(ob.x, 0, OBSTACLE_W, gapTop);
-    ctx.fillRect(ob.x, gapBot, OBSTACLE_W, WORLD_H - GROUND_H - gapBot);
-    // Riveted banding so columns read as built structures, not flat bars.
+    ctx.fillRect(ob.x, top, ob.w, ob.h);
+    // Banding so barriers read as built structures, not flat bars.
     ctx.fillStyle = "rgba(0,0,0,0.28)";
-    for (let by = 24; by < gapTop - 30; by += 56) {
-      ctx.fillRect(ob.x, by, OBSTACLE_W, 7);
+    for (let by = top + 14; by < GROUND_Y - 12; by += 26) {
+      ctx.fillRect(ob.x, by, ob.w, 5);
     }
-    for (let by = gapBot + 24; by < WORLD_H - GROUND_H - 30; by += 56) {
-      ctx.fillRect(ob.x, by, OBSTACLE_W, 7);
-    }
+    // Hazard cap along the top edge.
     ctx.fillStyle = skin.obstacleEdge;
-    ctx.fillRect(ob.x, gapTop - 8, OBSTACLE_W, 8);
-    ctx.fillRect(ob.x, gapBot, OBSTACLE_W, 8);
-    ctx.fillStyle = skin.obstacleEdge;
-    ctx.font = "28px Georgia, serif";
-    ctx.textAlign = "center";
-    if (gapTop > 60) ctx.fillText(skin.obstacleLabel, ob.x + OBSTACLE_W / 2, 44);
-    ctx.fillText(skin.obstacleLabel, ob.x + OBSTACLE_W / 2, gapBot + 44);
+    ctx.fillRect(ob.x - 2, top - 6, ob.w + 4, 8);
+    ctx.font = "22px Georgia, serif";
+    ctx.fillText(skin.obstacleLabel, ob.x + ob.w / 2, top + ob.h / 2 + 8);
   }
 
   // Ground.
   ctx.fillStyle = skin.ground;
-  ctx.fillRect(0, WORLD_H - GROUND_H, WORLD_W, GROUND_H);
+  ctx.fillRect(0, GROUND_Y, WORLD_W, GROUND_H);
   ctx.fillStyle = skin.groundStripe;
   const stripeOff = state.distance % 48;
   for (let x = -stripeOff; x < WORLD_W; x += 48) {
-    ctx.fillRect(x, WORLD_H - GROUND_H, 24, 6);
+    ctx.fillRect(x, GROUND_Y, 24, 6);
   }
 
-  // Player: torch flame with glow.
-  const py = state.playerY;
+  // Landing shadow: grounds the jump arc so a thumb can judge
+  // touchdowns. Shrinks and fades with height.
+  const feet = state.playerY + PLAYER_H / 2;
+  const airH = Math.max(0, GROUND_Y - feet);
+  const shScale = Math.max(0.35, 1 - airH / 300);
+  ctx.fillStyle = `rgba(0,0,0,${(0.38 * shScale).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(PLAYER_X, GROUND_Y + 12, 17 * shScale + 4, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Player: a sprinting torch-bearer. Legs cycle with distance on the
+  // ground, tuck in the air; the flame flickers like the old torch.
   const flicker = 1 + Math.sin(state.t * 18) * 0.08;
-  const grad = ctx.createRadialGradient(PLAYER_X, py, 2, PLAYER_X, py, PLAYER_R * 2.4 * flicker);
+  const grad = ctx.createRadialGradient(
+    PLAYER_X, state.playerY, 2,
+    PLAYER_X, state.playerY, 30 * flicker,
+  );
   grad.addColorStop(0, skin.playerGlow);
   grad.addColorStop(0.45, skin.player);
   grad.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(PLAYER_X, py, PLAYER_R * 2.4 * flicker, 0, Math.PI * 2);
+  ctx.arc(PLAYER_X, state.playerY, 30 * flicker, 0, Math.PI * 2);
   ctx.fill();
+  // Legs.
   ctx.fillStyle = "#2a1c08";
-  ctx.fillRect(PLAYER_X - 3, py + 4, 6, 18);
+  const swing = state.grounded ? Math.sin(state.distance * 0.09) * 7 : 0;
+  const legTop = feet - 13;
+  if (state.grounded) {
+    ctx.fillRect(PLAYER_X - 8 + swing, legTop, 6, 13);
+    ctx.fillRect(PLAYER_X + 2 - swing, legTop, 6, 13);
+  } else {
+    ctx.fillRect(PLAYER_X - 8, legTop + 4, 6, 9);
+    ctx.fillRect(PLAYER_X + 2, legTop + 4, 6, 9);
+  }
+  // Torch stick + flame head.
+  ctx.fillRect(PLAYER_X - 3, state.playerY + 2, 6, 16);
   ctx.fillStyle = skin.player;
   ctx.beginPath();
-  ctx.moveTo(PLAYER_X, py - PLAYER_R);
-  ctx.quadraticCurveTo(PLAYER_X + PLAYER_R, py - 2, PLAYER_X + 4, py + 6);
-  ctx.quadraticCurveTo(PLAYER_X, py + 12, PLAYER_X - 4, py + 6);
-  ctx.quadraticCurveTo(PLAYER_X - PLAYER_R, py - 2, PLAYER_X, py - PLAYER_R);
+  ctx.moveTo(PLAYER_X, state.playerY - 18);
+  ctx.quadraticCurveTo(PLAYER_X + 13, state.playerY - 6, PLAYER_X + 4, state.playerY + 4);
+  ctx.quadraticCurveTo(PLAYER_X, state.playerY + 10, PLAYER_X - 4, state.playerY + 4);
+  ctx.quadraticCurveTo(PLAYER_X - 13, state.playerY - 6, PLAYER_X, state.playerY - 18);
   ctx.fill();
 
-  // Progress bar.
+  // Progress bar + star tally.
   ctx.fillStyle = "rgba(0,0,0,0.45)";
   ctx.fillRect(0, 0, WORLD_W, 10);
   ctx.fillStyle = skin.accent;
   ctx.fillRect(0, 0, WORLD_W * runProgress(state), 10);
+  ctx.fillStyle = "#ffd75e";
+  ctx.font = "20px Georgia, serif";
+  ctx.textAlign = "left";
+  ctx.fillText(`★ ${state.starsCollected}/${state.stars.length}`, 10, 34);
 
   if (state.status === "crashed") {
     ctx.fillStyle = "rgba(120,10,10,0.35)";

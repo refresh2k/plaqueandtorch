@@ -30,7 +30,7 @@ export const COUNTY_BONUS_REVEAL_KM = 80;
 /** Bonus reveal radius around the quest centroid on quest completion (km). */
 export const QUEST_REVEAL_BONUS_KM = 100;
 
-/** Flappy run length in seconds (brief: 30–40 s). */
+/** Runner run length in seconds (brief: 30–40 s). */
 export const RUN_DURATION_S = 35;
 
 /** TTS narration script length bounds in words (brief: ~75–100). */
