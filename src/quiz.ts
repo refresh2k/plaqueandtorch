@@ -1,0 +1,319 @@
+/**
+ * Quiz: 2 questions per marker. Nano generates (single-turn JSON); when Nano
+ * or the cloud is unavailable, a deterministic local generator builds real
+ * questions from the inscription's facts (years, numbers, names) with
+ * fallback question shapes so every marker always yields a valid quiz.
+ * Both correct to conquer — one wrong replays the whole run.
+ */
+import { QUIZ_QUESTION_COUNT } from "./game-config.js";
+import { hashString, mulberry32 } from "./geo.js";
+import { askNano } from "./nano.js";
+import { stripMarkdown } from "./story.js";
+import type { GeneratedQuiz, Marker, QuizQuestion } from "./types.js";
+
+export interface QuizAnswers {
+  picked: number[];
+}
+
+export function gradeQuiz(quiz: GeneratedQuiz, answers: QuizAnswers): boolean {
+  if (answers.picked.length !== quiz.questions.length) return false;
+  return quiz.questions.every((q, i) => answers.picked[i] === q.correctIndex);
+}
+
+// ---------------------------------------------------------------------------
+// Local generator
+// ---------------------------------------------------------------------------
+
+interface Fact {
+  kind: "year" | "number" | "name";
+  value: string;
+  sentence: string;
+}
+
+const STOP_NAMES = new Set([
+  "The", "This", "That", "These", "Those", "Here", "There", "When", "Where",
+  "National", "State", "County", "City", "American", "United States",
+]);
+
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 25);
+}
+
+function extractFacts(inscription: string): Fact[] {
+  const facts: Fact[] = [];
+  const clean = stripMarkdown(inscription);
+  for (const sentence of splitSentences(clean)) {
+    const years = sentence.match(/\b(1[5-9]\d{2}|20[0-2]\d)\b/g) ?? [];
+    for (const y of years) facts.push({ kind: "year", value: y, sentence });
+    const numbers = sentence.match(/\b\d{1,3}(?:,\d{3})+\b|\b\d{2,4}\b/g) ?? [];
+    for (const n of numbers) {
+      if (/^(1[5-9]\d{2}|20[0-2]\d)$/.test(n)) continue; // already a year fact
+      if (facts.some((f) => f.value === n && f.sentence === sentence)) continue;
+      facts.push({ kind: "number", value: n, sentence });
+    }
+    const names = sentence.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z.]+){1,3}/g) ?? [];
+    for (const name of names) {
+      const n = name.replace(/\s+/g, " ").trim();
+      if (STOP_NAMES.has(n.split(" ")[0] ?? "")) continue;
+      if (n.length < 5 || n.length > 40) continue;
+      if (facts.some((f) => f.kind === "name" && f.value === n)) continue;
+      facts.push({ kind: "name", value: n, sentence });
+    }
+  }
+  return facts;
+}
+
+function blanked(sentence: string, value: string): string {
+  const idx = sentence.indexOf(value);
+  if (idx < 0) return sentence;
+  return `${sentence.slice(0, idx)}___${sentence.slice(idx + value.length)}`;
+}
+
+function yearDistractors(rng: () => number, year: number): string[] {
+  const out = new Set<string>();
+  let guard = 0;
+  while (out.size < 3 && guard++ < 60) {
+    const delta = 1 + Math.floor(rng() * 12);
+    const sign = rng() < 0.5 ? -1 : 1;
+    const y = year + sign * delta;
+    if (y !== year && y >= 1400 && y <= 2030) out.add(String(y));
+  }
+  for (const d of [5, 10, 25]) {
+    if (out.size >= 3) break;
+    out.add(String(year + d));
+  }
+  return [...out].slice(0, 3);
+}
+
+function numberDistractors(rng: () => number, raw: string): string[] {
+  const base = Number(raw.replace(/,/g, ""));
+  const out = new Set<string>();
+  let guard = 0;
+  while (out.size < 3 && guard++ < 60) {
+    const factor = 0.4 + rng() * 1.8;
+    const v = Math.max(1, Math.round(base * factor));
+    if (v !== base) out.add(v.toLocaleString("en-US"));
+  }
+  for (const d of [1, 2, 3]) {
+    if (out.size >= 3) break;
+    out.add(String(base + d));
+  }
+  return [...out].slice(0, 3);
+}
+
+const SPARE_NAMES = [
+  "Thomas Hartwell", "Elias Boudreaux", "Margaret Holloway",
+  "Samuel Okafor", "William Prescott", "Rosa Delacroix",
+];
+
+function nameDistractors(rng: () => number, facts: Fact[], value: string): string[] {
+  const others = facts
+    .filter((f) => f.kind === "name" && f.value !== value)
+    .map((f) => f.value);
+  const pool = [...others];
+  const spares = [...SPARE_NAMES].sort(() => rng() - 0.5);
+  for (const s of spares) {
+    if (pool.length >= 3) break;
+    if (!pool.includes(s) && s !== value) pool.push(s);
+  }
+  return pool.slice(0, 3);
+}
+
+function shuffled<T>(rng: () => number, items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j] as T, arr[i] as T];
+  }
+  return arr;
+}
+
+function questionFromFact(
+  rng: () => number,
+  fact: Fact,
+  facts: Fact[],
+): QuizQuestion | null {
+  const line = blanked(fact.sentence, fact.value);
+  if (line === fact.sentence) return null;
+  let options: string[];
+  if (fact.kind === "year") {
+    options = [fact.value, ...yearDistractors(rng, Number(fact.value))];
+  } else if (fact.kind === "number") {
+    options = [fact.value, ...numberDistractors(rng, fact.value)];
+  } else {
+    const d = nameDistractors(rng, facts, fact.value);
+    if (d.length < 3) return null;
+    options = [fact.value, ...d];
+  }
+  const order = shuffled(rng, [0, 1, 2, 3]);
+  const texts = order.map((o) => options[o] as string) as [string, string, string, string];
+  const correctIndex = order.indexOf(0) as 0 | 1 | 2 | 3;
+  const ask =
+    fact.kind === "year"
+      ? "In what year did this happen?"
+      : fact.kind === "number"
+        ? "What number completes this line?"
+        : "Who or what completes this line?";
+  return {
+    question: `${ask}\n“${line}”`,
+    options: texts,
+    correctIndex,
+  };
+}
+
+const OTHER_COUNTIES = [
+  "Jefferson County", "Orleans Parish", "Madison County", "Hinds County",
+  "Mobile County", "East Baton Rouge Parish", "Adams County", "Shelby County",
+];
+
+function countyFallbackQuestion(rng: () => number, marker: Marker): QuizQuestion {
+  const county = marker.county || "Orleans Parish";
+  const distract = shuffled(
+    rng,
+    OTHER_COUNTIES.filter((c) => c !== county),
+  ).slice(0, 3);
+  const options = shuffled(rng, [county, ...distract]) as [string, string, string, string];
+  return {
+    question: `“${stripMarkdown(marker.title)}” stands in which county or parish?`,
+    options,
+    correctIndex: options.indexOf(county) as 0 | 1 | 2 | 3,
+  };
+}
+
+function wordFallbackQuestion(rng: () => number, marker: Marker): QuizQuestion | null {
+  const words = [
+    ...new Set(
+      stripMarkdown(marker.inscription)
+        .toLowerCase()
+        .replace(/[^a-z\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 6),
+    ),
+  ];
+  if (words.length === 0) return null;
+  const real = words[Math.floor(rng() * words.length)] as string;
+  const ABSENT = ["lighthouse", "railroad", "observatory", "vineyard", "foundry", "granary", "telegraph", "balloon"];
+  const absent = ABSENT.filter((w) => !words.includes(w)).slice(0, 3);
+  if (absent.length < 3) return null;
+  const options = shuffled(rng, [real, ...absent]) as [string, string, string, string];
+  return {
+    question: `Which of these words appears in this marker's inscription?`,
+    options,
+    correctIndex: options.indexOf(real) as 0 | 1 | 2 | 3,
+  };
+}
+
+const OTHER_STATES = [
+  "Louisiana", "Mississippi", "Alabama", "Texas", "Florida", "Tennessee",
+  "Arkansas", "Georgia", "Virginia", "Ohio", "Kansas", "Oregon",
+];
+
+function stateFallbackQuestion(rng: () => number, marker: Marker): QuizQuestion | null {
+  const distract = shuffled(
+    rng,
+    OTHER_STATES.filter((s) => s !== marker.state),
+  ).slice(0, 3);
+  if (distract.length < 3) return null;
+  const options = shuffled(rng, [marker.state, ...distract]) as [string, string, string, string];
+  return {
+    question: `“${stripMarkdown(marker.title)}” stands in which state?`,
+    options,
+    correctIndex: options.indexOf(marker.state) as 0 | 1 | 2 | 3,
+  };
+}
+
+/** Deterministic local quiz — same marker always yields a valid quiz. */
+export function buildQuizLocally(marker: Marker): GeneratedQuiz {
+  const rng = mulberry32(hashString(`quiz:${marker.id}`));
+  const facts = extractFacts(marker.inscription);
+  // Prefer one year/number fact and one name fact for variety.
+  const ordered = [
+    ...facts.filter((f) => f.kind !== "name"),
+    ...facts.filter((f) => f.kind === "name"),
+  ];
+  const questions: QuizQuestion[] = [];
+  const usedSentences = new Set<string>();
+  for (const fact of ordered) {
+    if (questions.length >= QUIZ_QUESTION_COUNT) break;
+    if (usedSentences.has(fact.sentence)) continue;
+    const q = questionFromFact(rng, fact, facts);
+    if (q) {
+      questions.push(q);
+      usedSentences.add(fact.sentence);
+    }
+  }
+  if (questions.length < QUIZ_QUESTION_COUNT) {
+    questions.push(countyFallbackQuestion(rng, marker));
+  }
+  if (questions.length < QUIZ_QUESTION_COUNT) {
+    questions.push(
+      wordFallbackQuestion(rng, marker) ??
+        stateFallbackQuestion(rng, marker) ??
+        countyFallbackQuestion(rng, marker),
+    );
+  }
+  return {
+    questions: questions.slice(0, QUIZ_QUESTION_COUNT) as [QuizQuestion, QuizQuestion],
+    source: "on_device",
+    modelNote: "local generator",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Nano path
+// ---------------------------------------------------------------------------
+
+const QUIZ_PROMPT = (title: string, inscription: string): string =>
+  `Write exactly 2 multiple-choice quiz questions about this historical marker. ` +
+  `Reply with ONLY a JSON array, no other text: ` +
+  `[{"q":"...","options":["A","B","C","D"],"answer":0}] where answer is the correct option index 0-3.\n` +
+  `Title: ${title}\nInscription: ${inscription.slice(0, 2000)}`;
+
+/** Parse + validate model JSON into questions; null when unusable. */
+export function parseNanoQuiz(raw: string): [QuizQuestion, QuizQuestion] | null {
+  const start = raw.indexOf("[");
+  const end = raw.lastIndexOf("]");
+  if (start < 0 || end <= start) return null;
+  try {
+    const arr = JSON.parse(raw.slice(start, end + 1)) as unknown;
+    if (!Array.isArray(arr) || arr.length < 2) return null;
+    const out: QuizQuestion[] = [];
+    for (const item of arr.slice(0, 2)) {
+      if (typeof item !== "object" || item === null) return null;
+      const rec = item as Record<string, unknown>;
+      const q = rec.q ?? rec.question;
+      const options = rec.options;
+      const answer = rec.answer ?? rec.correctIndex;
+      if (typeof q !== "string" || q.trim().length < 8) return null;
+      if (!Array.isArray(options) || options.length !== 4) return null;
+      if (!options.every((o) => typeof o === "string" && o.trim().length > 0)) return null;
+      if (typeof answer !== "number" || ![0, 1, 2, 3].includes(answer)) return null;
+      out.push({
+        question: q.trim(),
+        options: (options as string[]).map((o) => o.trim()) as [string, string, string, string],
+        correctIndex: answer as 0 | 1 | 2 | 3,
+      });
+    }
+    return out as [QuizQuestion, QuizQuestion];
+  } catch {
+    return null;
+  }
+}
+
+export async function generateQuiz(marker: Marker): Promise<GeneratedQuiz> {
+  try {
+    const raw = await askNano(
+      QUIZ_PROMPT(marker.title, stripMarkdown(marker.inscription)),
+    );
+    const parsed = parseNanoQuiz(raw);
+    if (parsed) {
+      return { questions: parsed, source: "on_device", modelNote: "Gemini Nano" };
+    }
+  } catch {
+    // Fall through: cloud Flash fallback lands with tomorrow's quota.
+  }
+  return buildQuizLocally(marker);
+}

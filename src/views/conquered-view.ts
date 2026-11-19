@@ -1,0 +1,86 @@
+/**
+ * Conquered screen: applies the conquer (reveal, rumors, county light),
+ * checks quest completion (bonus reveal + reward card), saves, and shows
+ * the territory update.
+ */
+import { mintRewardCard } from "../cards.js";
+import {
+  applyQuestBonus,
+  conquerMarker,
+  visibleMarkers,
+} from "../fog.js";
+import { groupQuestsVisibleOnly, mergeQuests, questProgress } from "../quests.js";
+import { DEMO_MARKERS, getMarker } from "../markers.js";
+import type { GameProgress, Marker, Quest } from "../types.js";
+import { escapeHtml, formatProgress } from "./common.js";
+
+export interface ConquerResult {
+  progress: GameProgress;
+  newlyVisible: number;
+  completedQuests: Quest[];
+  litCountyNow: boolean;
+}
+
+export function applyConquer(
+  progress: GameProgress,
+  marker: Marker,
+): ConquerResult {
+  const before = new Set(visibleMarkers(DEMO_MARKERS, progress).map((m) => m.id));
+  const countiesBefore = progress.litCounties.length;
+  let next = conquerMarker(progress, marker, DEMO_MARKERS);
+  // Refresh quests from the new visible set, then check completion.
+  const visible = visibleMarkers(DEMO_MARKERS, next);
+  const quests = mergeQuests(next.quests, groupQuestsVisibleOnly(visible));
+  const completedQuests: Quest[] = [];
+  const stamped = quests.map((q) => {
+    if (!q.completedAt && questProgress(q, next.conquered).complete) {
+      const done: Quest = { ...q, completedAt: Date.now() };
+      completedQuests.push(done);
+      next = applyQuestBonus(next, q.markerIds, q.id, getMarker);
+      return done;
+    }
+    return q;
+  });
+  next = { ...next, quests: stamped };
+  for (const q of completedQuests) {
+    if (!next.cards.some((c) => c.questId === q.id)) {
+      next = { ...next, cards: [...next.cards, mintRewardCard(q, getMarker)] };
+    }
+  }
+  const after = new Set(visibleMarkers(DEMO_MARKERS, next).map((m) => m.id));
+  let newlyVisible = 0;
+  for (const id of after) if (!before.has(id)) newlyVisible++;
+  return {
+    progress: next,
+    newlyVisible,
+    completedQuests,
+    litCountyNow: next.litCounties.length > countiesBefore,
+  };
+}
+
+export function mountConquered(
+  root: HTMLElement,
+  marker: Marker,
+  result: ConquerResult,
+  go: (r: "map" | "collection") => void,
+): void {
+  const { progress, newlyVisible, completedQuests, litCountyNow } = result;
+  const lastCounty = progress.litCounties[progress.litCounties.length - 1] ?? "";
+  const [cState, cCounty] = lastCounty.split("||");
+  root.innerHTML = `<div class="panel conquer-flash">
+    <div class="big">🔥</div>
+    <h2>Conquered: ${escapeHtml(marker.title)}</h2>
+    <p>Territory lit around ${escapeHtml(marker.location)}.
+      ${newlyVisible} new marker${newlyVisible === 1 ? "" : "s"} emerged from the dark.</p>
+    ${litCountyNow ? `<p><b>A county lights up:</b> ${escapeHtml(cCounty ?? "")}, ${escapeHtml(cState ?? "")}!</p>` : ""}
+    ${completedQuests.map((q) => `<p>⛓ <b>Quest complete: ${escapeHtml(q.name)}</b> —
+      a reward card waits on your shelf, and more map opens.</p>`).join("")}
+    <p class="progress-line">${formatProgress(progress, DEMO_MARKERS.length)}</p>
+    <div class="btn-row" style="justify-content:center">
+      <button class="btn" id="cq-map">Back to the map</button>
+      <button class="btn btn--ghost" id="cq-coll">Collection</button>
+    </div>
+  </div>`;
+  root.querySelector("#cq-map")!.addEventListener("click", () => go("map"));
+  root.querySelector("#cq-coll")!.addEventListener("click", () => go("collection"));
+}
