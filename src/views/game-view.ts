@@ -68,6 +68,14 @@ export function mountGame(
 
   narrLine.textContent = `“${run.story.text.slice(0, 160)}${run.story.text.length > 160 ? "…" : ""}”`;
 
+  // Playtest instrumentation (dev server only; absent from prod builds).
+  if (import.meta.env.DEV) {
+    (window as unknown as { __ptGame?: unknown }).__ptGame = {
+      state: () => state,
+      flap: () => flap(state),
+    };
+  }
+
   const cleanup = (): void => {
     if (cleaned) return;
     cleaned = true;

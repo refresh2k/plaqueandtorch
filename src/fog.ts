@@ -60,6 +60,8 @@ export function conquerMarker(
     ],
   };
   // Rumor the next-nearest unconquered markers so the chain never breaks.
+  // Dark markers sort first: rumors should push into the unknown, not
+  // restate what the player already sees.
   const candidates = allPlaced
     .filter(
       (m) =>
@@ -71,9 +73,10 @@ export function conquerMarker(
     )
     .map((m) => ({
       m,
+      dark: !isLit(m.lat as number, m.lng as number, next.lit),
       d: haversineKm(marker.lat as number, marker.lng as number, m.lat as number, m.lng as number),
     }))
-    .sort((a, b) => a.d - b.d)
+    .sort((a, b) => Number(b.dark) - Number(a.dark) || a.d - b.d)
     .slice(0, RUMORED_NEXT_COUNT);
   next.rumored = [...next.rumored, ...candidates.map((c) => c.m.id)];
 

@@ -66,10 +66,18 @@ export function mountMap(
 
   const canvas = root.querySelector("#map-canvas") as HTMLCanvasElement;
   const stop = root.querySelector("#stop") as HTMLElement;
-  drawMap(canvas, progress, visible);
+  const layout = layoutDots(visible);
+  drawMap(canvas, progress, layout);
+
+  // Playtest instrumentation (dev server only; absent from prod builds).
+  if (import.meta.env.DEV) {
+    (window as unknown as { __ptMap?: unknown }).__ptMap = {
+      dots: layout.map((d) => ({ id: d.marker.id, x: d.x, y: d.y })),
+    };
+  }
 
   canvas.addEventListener("click", (e) => {
-    const hit = hitTest(canvas, e, visible);
+    const hit = hitTest(canvas, e, layout);
     if (hit) renderStop(stop, hit, conquered.has(hit.id), cb.play);
     else stop.innerHTML = "";
   });
@@ -78,10 +86,48 @@ export function mountMap(
   return () => undefined;
 }
 
+interface Dot {
+  marker: Marker;
+  x: number;
+  y: number;
+}
+
+/**
+ * Dot layout: markers sharing a projected point (e.g. the Natchez cluster)
+ * fan out on a small deterministic ring so every one stays individually
+ * clickable. Shared by draw + hit-test + the dev hook.
+ */
+export function layoutDots(visible: Marker[]): Dot[] {
+  const groups = new Map<string, Marker[]>();
+  for (const m of visible) {
+    if (m.lat === null || m.lng === null) continue;
+    const { x, y } = project(m.lat, m.lng, MAP_W, MAP_H);
+    const key = `${Math.round(x)}:${Math.round(y)}`;
+    const list = groups.get(key) ?? [];
+    list.push(m);
+    groups.set(key, list);
+  }
+  const dots: Dot[] = [];
+  for (const list of groups.values()) {
+    const first = list[0] as Marker;
+    const { x, y } = project(first.lat as number, first.lng as number, MAP_W, MAP_H);
+    if (list.length === 1) {
+      dots.push({ marker: first, x, y });
+      continue;
+    }
+    const ring = list.length > 4 ? 15 : 11;
+    list.forEach((m, i) => {
+      const a = (2 * Math.PI * i) / list.length - Math.PI / 2;
+      dots.push({ marker: m, x: x + Math.cos(a) * ring, y: y + Math.sin(a) * ring });
+    });
+  }
+  return dots.sort((a, b) => a.marker.id.localeCompare(b.marker.id));
+}
+
 function drawMap(
   canvas: HTMLCanvasElement,
   progress: GameProgress,
-  visible: Marker[],
+  layout: Dot[],
 ): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -121,7 +167,7 @@ function drawMap(
   fog.height = MAP_H;
   const fctx = fog.getContext("2d");
   if (fctx) {
-    fctx.fillStyle = "rgba(3,5,10,0.9)";
+    fctx.fillStyle = "rgba(3,5,10,0.86)";
     fctx.fillRect(0, 0, MAP_W, MAP_H);
     fctx.globalCompositeOperation = "destination-out";
     for (const c of progress.lit) {
@@ -138,10 +184,22 @@ function drawMap(
   }
   ctx.drawImage(fog, 0, 0);
 
+  // Coastline ghost: the continent reads even under fog.
+  ctx.beginPath();
+  US_OUTLINE.forEach(([lng, lat], i) => {
+    const { x, y } = project(lat, lng, MAP_W, MAP_H);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.strokeStyle = "rgba(140,165,210,0.28)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
   // Visible markers only — the dark shows nothing.
-  for (const m of visible) {
-    if (m.lat === null || m.lng === null) continue;
-    const { x, y } = project(m.lat, m.lng, MAP_W, MAP_H);
+  for (const d of layout) {
+    const m = d.marker;
+    const { x, y } = d;
     if (conquered.has(m.id)) {
       ctx.fillStyle = "#7fd6a4";
       ctx.beginPath();
@@ -178,20 +236,18 @@ function drawMap(
 function hitTest(
   canvas: HTMLCanvasElement,
   e: MouseEvent,
-  visible: Marker[],
+  layout: Dot[],
 ): Marker | null {
   const rect = canvas.getBoundingClientRect();
   const px = ((e.clientX - rect.left) / rect.width) * MAP_W;
   const py = ((e.clientY - rect.top) / rect.height) * MAP_H;
   let best: Marker | null = null;
   let bestD = 16;
-  for (const m of visible) {
-    if (m.lat === null || m.lng === null) continue;
-    const { x, y } = project(m.lat, m.lng, MAP_W, MAP_H);
-    const d = Math.hypot(px - x, py - y);
-    if (d < bestD) {
-      bestD = d;
-      best = m;
+  for (const d of layout) {
+    const dist = Math.hypot(px - d.x, py - d.y);
+    if (dist < bestD) {
+      bestD = dist;
+      best = d.marker;
     }
   }
   return best;

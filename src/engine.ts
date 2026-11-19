@@ -168,6 +168,14 @@ export function renderRun(
     ctx.fillStyle = skin.obstacle;
     ctx.fillRect(ob.x, 0, OBSTACLE_W, gapTop);
     ctx.fillRect(ob.x, gapBot, OBSTACLE_W, WORLD_H - GROUND_H - gapBot);
+    // Riveted banding so columns read as built structures, not flat bars.
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    for (let by = 24; by < gapTop - 30; by += 56) {
+      ctx.fillRect(ob.x, by, OBSTACLE_W, 7);
+    }
+    for (let by = gapBot + 24; by < WORLD_H - GROUND_H - 30; by += 56) {
+      ctx.fillRect(ob.x, by, OBSTACLE_W, 7);
+    }
     ctx.fillStyle = skin.obstacleEdge;
     ctx.fillRect(ob.x, gapTop - 8, OBSTACLE_W, 8);
     ctx.fillRect(ob.x, gapBot, OBSTACLE_W, 8);

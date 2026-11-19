@@ -33,6 +33,9 @@ interface Fact {
 const STOP_NAMES = new Set([
   "The", "This", "That", "These", "Those", "Here", "There", "When", "Where",
   "National", "State", "County", "City", "American", "United States",
+  "On", "In", "At", "Of", "From", "To", "With", "By", "For", "As", "Near",
+  "After", "Before", "During", "Between", "Through", "Over", "Under",
+  "Along", "Across", "A", "An", "And", "But", "Or", "If", "Then",
 ]);
 
 function splitSentences(text: string): string[] {
@@ -67,9 +70,11 @@ function extractFacts(inscription: string): Fact[] {
 }
 
 function blanked(sentence: string, value: string): string {
-  const idx = sentence.indexOf(value);
-  if (idx < 0) return sentence;
-  return `${sentence.slice(0, idx)}___${sentence.slice(idx + value.length)}`;
+  if (!sentence.includes(value)) return sentence;
+  // Blank EVERY whole-word occurrence — a repeated fact must not give
+  // itself away, and "16" must not eat the "16" in "160".
+  const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return sentence.replace(new RegExp(`\\b${escaped}\\b`, "g"), "___");
 }
 
 function yearDistractors(rng: () => number, year: number): string[] {

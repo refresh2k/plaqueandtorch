@@ -37,6 +37,23 @@ describe("quiz", () => {
     }
   });
 
+  it("never leaks the correct answer inside the question text", () => {
+    for (const m of PLACED_MARKERS) {
+      const quiz = buildQuizLocally(m);
+      for (const q of quiz.questions) {
+        expect(q.question).not.toContain(q.options[q.correctIndex] as string);
+      }
+    }
+  });
+
+  it("blanks repeated facts (la-01 names 1862 twice)", () => {
+    const m = PLACED_MARKERS.find((x) => x.id === "la-01")!;
+    const quiz = buildQuizLocally(m);
+    for (const q of quiz.questions) {
+      expect(q.question).not.toContain("1862");
+    }
+  });
+
   it("is deterministic per marker", () => {
     const m = ALL_MARKERS[0]!;
     expect(buildQuizLocally(m)).toEqual(buildQuizLocally(m));

@@ -57,6 +57,17 @@ describe("fog of war", () => {
     expect(conquerMarker(next, first, DEMO_MARKERS)).toEqual(next);
   });
 
+  it("rumors prefer dark markers so conquest pushes outward", () => {
+    const p = homeProgress();
+    const next = conquerMarker(p, getMarker("la-01") as Marker, DEMO_MARKERS);
+    // Fort Livingston + Millikens Bend are dark from Lafayette and nearest
+    // to Baton Rouge among the dark — both should surface as rumors.
+    expect(next.rumored).toContain("la-09");
+    const before = visibleMarkers(DEMO_MARKERS, p).length;
+    const after = visibleMarkers(DEMO_MARKERS, next).length;
+    expect(after).toBeGreaterThan(before);
+  });
+
   it("rumored markers are visible even outside lit circles", () => {
     const p = homeProgress();
     const far = DEMO_MARKERS.filter(

@@ -17,6 +17,13 @@ export function mountQuiz(
   const picked: (number | null)[] = quiz.questions.map(() => null);
   let submitted = false;
 
+  // Playtest instrumentation (dev server only; absent from prod builds).
+  if (import.meta.env.DEV) {
+    (window as unknown as { __ptQuiz?: unknown }).__ptQuiz = {
+      correct: quiz.questions.map((q) => q.correctIndex),
+    };
+  }
+
   root.innerHTML = `<div class="panel">
     <h2>Did you listen?</h2>
     <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer ·
