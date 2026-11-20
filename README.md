@@ -20,6 +20,12 @@ npm run build    # tsc + production bundle
 `npm run parse-seeds` regenerates `src/data/markers.ts` from
 `seed-markers-9-per-state.md` (committed; re-run only when seeds change).
 
+## Deploy (live Nov 18)
+
+- Firebase project: `plaque-and-torch` (separate from `local-sky-horoscope`)
+- Live URL: https://plaque-and-torch.web.app (mirror: https://plaque-and-torch.firebaseapp.com)
+- Hosting only, serves `dist/` (see `firebase.json` + `.firebaserc`); no Firestore, no App Check, no AI Logic yet
+
 ## Tonight's build (Nov 18 — no quota accounts)
 
 - 18+ gate, hometown entry with an offline gazetteer, fog-of-war US map

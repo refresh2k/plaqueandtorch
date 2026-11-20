@@ -1,0 +1,16 @@
+muse: workspace root: /home/refresh/plaque-torch (explicit)
+muse: The Linux sandbox uses Bubblewrap and needs access to create user namespaces.
+muse: Agent delegation: auto unavailable: workspace is untrusted.
+Done. Plaque & Torch is a working, playable game tonight.
+
+**What works:** gate → type a hometown → fog-of-war map lights around it → pick a marker → read the plaque (real inscription over 1 of 4 templates) → play a 35 s era-skinned Flappy run with Web Speech narration and a procedural music motif → 2-question quiz → conquer → territory lights, rumors surface, counties light, quests complete, reward cards land on the shelf. Progress persists in IndexedDB across reloads. Full loop verified end-to-end in headless Chrome with zero console errors, including both fail paths (crash → run it back; one wrong answer → replay the whole run).
+
+**How to run:** `npm run dev` in `/home/refresh/plaque-torch` → `http://127.0.0.1:5174/`. (Port 5174 is currently held by the Booth's server, so my running copy is on `http://127.0.0.1:5175/` — open that in a browser right now to play; a fresh `npm run dev` after the Booth's server stops will take 5174.)
+
+**Tests:** `npm run test` → 11 files, 58 tests, all green. `tsc` clean, `npm run build` passes. Suite covers seed parsing (450/359/358 counts), era classification, fog/conquer/county rules, quiz validity for every placed marker plus pass/fail grading, quest visible-only grouping/ordering/merging, engine physics plus an autopilot beatability proof, story budgets, gazetteer, dot layout, and the IndexedDB store.
+
+**Stubbed for tomorrow** (all in [src/cloud.ts](/home/refresh/plaque-torch/src/cloud.ts), `.env` placeholders ready, Firebase agent skills installed): Gemini TTS storyteller voice, reward-card image gen, cloud quest linking (Flash + Search/URL grounding), Maps-grounding-on-Gemini-3 test, cloud Flash quiz fallback, plus project creation, App Check, and deploy.
+
+**Open decisions** (all in [src/game-config.ts](/home/refresh/plaque-torch/src/game-config.ts), tuned against the real seed spread from Lafayette): `STARTING_LIT_RADIUS_KM` = 170 (~10 markers from Lafayette, ~6 from New Orleans), `MARKER_REVEAL_RADIUS_KM` = 150, `RUMORED_NEXT_COUNT` = 2 (dark-first, chain never breaks), `COUNTY_CONQUER_COUNT` = 3 (or all seeded markers in small counties), `COUNTY_BONUS_REVEAL_KM` = 80, `QUEST_REVEAL_BONUS_KM` = 100, `RUN_DURATION_S` = 35, `STORY_WORDS_MIN/MAX` = 75/100.
+
+Two seed gaps found honestly, not papered over: `ne-04` and `ne-09` shipped with blank inscriptions, so quiz/story fallbacks cover them and a test pins exactly those two. Three local commits, no remote, no push.
