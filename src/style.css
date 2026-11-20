@@ -394,6 +394,40 @@ input[type="text"], input[type="date"] {
 /* .btn sets display:inline-block, which beats the hidden attribute's
    UA-level display:none — restore it for the run retry button. */
 #game-retry[hidden] { display: none; }
+/* Run focus: fullscreen when granted, scroll-locked fallback otherwise
+   (the lock stops user scrolling — programmatic centering still works). */
+html.run-focus-lock,
+html.run-focus-lock body { overflow: hidden; }
+.game-panel:focus { outline: none; }
+.game-panel:fullscreen {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+/* Fullscreen is the game only: HUD, canvas, run buttons. */
+.game-panel:fullscreen h2,
+.game-panel:fullscreen .progress-line,
+.game-panel:fullscreen .narration-line { display: none; }
+.game-panel:fullscreen .game-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.game-panel:fullscreen #game-canvas {
+  width: min(100%, 58vh);
+  height: auto;
+  max-height: 100%;
+}
 
 /* Quiz */
 .quiz-q { margin: 18px 0; }

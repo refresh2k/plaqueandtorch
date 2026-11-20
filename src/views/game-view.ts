@@ -5,6 +5,7 @@
  * Tap anywhere (or Space) to jump — the whole screen is the button.
  */
 import { RUN_DURATION_S } from "../game-config.js";
+import { enterRunFocus, type RunFocus } from "../run-focus.js";
 import {
   createRun,
   jump,
@@ -43,7 +44,7 @@ export function mountGame(
   let narration: Promise<unknown> | null = null;
   let cleaned = false;
 
-  root.innerHTML = `<div class="panel">
+  root.innerHTML = `<div class="panel game-panel" id="game-panel" tabindex="-1">
     <h2>${escapeHtml(run.marker.title)}</h2>
     <p class="progress-line" id="game-sub"></p>
     <p class="progress-line">Narration: ${badgeHtml(run.story.source, run.story.modelNote)} ·
@@ -61,6 +62,7 @@ export function mountGame(
     </div>
   </div>`;
 
+  const panel = root.querySelector("#game-panel") as HTMLElement;
   const canvas = root.querySelector("#game-canvas") as HTMLCanvasElement;
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
   const clock = root.querySelector("#game-clock") as HTMLElement;
@@ -90,9 +92,35 @@ export function mountGame(
     };
   }
 
+  // Run focus: fullscreen when granted, scroll-and-focus fallback
+  // otherwise. The epoch guards the async handoff: a focus grant that
+  // lands after cleanup (or after a newer engage) is released at once.
+  let focus: RunFocus | null = null;
+  let focusEpoch = 0;
+
+  const releaseFocus = (): void => {
+    focusEpoch++;
+    focus?.release();
+    focus = null;
+  };
+
+  const engageFocus = (): void => {
+    const epoch = ++focusEpoch;
+    focus?.release();
+    focus = null;
+    void enterRunFocus(panel, document).then((f) => {
+      if (epoch !== focusEpoch || cleaned) {
+        f.release();
+        return;
+      }
+      focus = f;
+    });
+  };
+
   const cleanup = (): void => {
     if (cleaned) return;
     cleaned = true;
+    releaseFocus();
     cancelAnimationFrame(raf);
     music.stop();
     stopNarration();
@@ -101,6 +129,8 @@ export function mountGame(
   };
 
   const startRun = (): void => {
+    // First, while the run-start gesture is still fresh for the API.
+    engageFocus();
     state = createRun(seed + (state.t > 0 ? 7919 : 0));
     retryBtn.hidden = true;
     hint.textContent = JUMP_HINT;
@@ -144,7 +174,9 @@ export function mountGame(
       retryBtn.hidden = false;
       hint.textContent = "Crashed — run it back ↓";
       narrLine.textContent = "The torch dropped. Run it back — the story replays in full.";
-      // The retry row sits below the fold on phones: bring it on screen.
+      // The attempt is over: drop fullscreen/the scroll lock first, then
+      // bring the retry row on screen. Retry re-engages focus as a gesture.
+      releaseFocus();
       retryBtn.scrollIntoView({ block: "nearest" });
     }
   };
