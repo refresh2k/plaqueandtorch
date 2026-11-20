@@ -22,6 +22,7 @@ body {
   color: var(--ink);
   font-family: var(--sans);
   line-height: 1.5;
+  overflow-x: clip;
 }
 
 #app { min-height: 100vh; }
@@ -150,24 +151,153 @@ input[type="text"], input[type="date"] {
   margin: 12px 0;
 }
 
-/* Map */
-.map-wrap { position: relative; }
-#map-canvas {
-  width: 100%;
-  height: auto;
-  display: block;
-  border: 1px solid var(--panel-edge);
-  border-radius: 6px;
-  cursor: crosshair;
+/* Map — full-bleed torchlight stage */
+.map-screen { max-width: 100%; }
+.map-head { padding: 10px 2px 6px; }
+.map-headrow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.map-headrow h2 {
+  font-family: var(--serif);
+  font-size: 19px;
+  margin: 0;
+  color: var(--gold-light);
+}
+.map-headrow .topnav { margin-bottom: 0; }
+.map-head .progress-line { margin: 2px 0 6px; }
+/* Full viewport width at every size: escape the centered #view column. */
+.map-bleed {
+  overflow: hidden;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+}
+.map-stage {
+  position: relative;
+  height: clamp(380px, 62vh, 640px);
+  border-top: 1px solid var(--panel-edge);
+  border-bottom: 1px solid var(--panel-edge);
+  overflow: hidden;
   background: #05070c;
 }
-.map-legend {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
+#map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  background: #05070c;
+}
+#map-canvas:active { cursor: grabbing; }
+.map-legend-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  background: rgba(10, 13, 21, 0.82);
+  border: 1px solid var(--panel-edge);
+  border-radius: 999px;
   color: var(--ink-dim);
-  font-size: 13px;
-  margin-top: 8px;
+  font-size: 12px;
+  backdrop-filter: blur(2px);
+}
+.map-legend-pill summary {
+  cursor: pointer;
+  padding: 6px 12px;
+  list-style: none;
+  color: var(--gold-light);
+}
+.map-legend-pill summary::-webkit-details-marker { display: none; }
+.map-legend-pill[open] { border-radius: 10px; }
+.map-legend-body {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 2px 12px 10px;
+  max-width: 220px;
+}
+.map-zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-zoom button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-edge);
+  background: rgba(10, 13, 21, 0.85);
+  color: var(--gold-light);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(2px);
+}
+.map-zoom button:hover { border-color: var(--gold); }
+/* Bottom-sheet drawer */
+.drawer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; }
+.drawer[hidden] { display: none; }
+.drawer-card {
+  position: relative;
+  margin: 0 8px 8px;
+  background: rgba(21, 26, 38, 0.96);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55);
+}
+.drawer-card h3 { font-family: var(--serif); margin: 2px 40px 2px 0; font-size: 17px; }
+.drawer-card .progress-line { margin: 4px 0 8px; }
+.drawer-x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-dim);
+  font-size: 22px;
+  cursor: pointer;
+}
+.drawer-status {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  color: var(--gold-light);
+}
+.drawer-status--rumored { border-color: #8a93a8; color: #aab2c4; }
+.drawer-status--conquered { border-color: var(--ok); color: var(--ok); }
+.drawer-row { display: flex; align-items: center; gap: 8px; }
+.drawer-nav {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-edge);
+  background: #0a0d15;
+  color: var(--gold-light);
+  font-size: 22px;
+  cursor: pointer;
+}
+.drawer-nav:hover { border-color: var(--gold); }
+.drawer-cta { flex: 1; text-align: center; padding: 10px 8px; }
+@media (max-width: 640px) {
+  .map-headrow h2 { font-size: 17px; }
 }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 .dot--open { background: var(--gold); }
