@@ -38,8 +38,8 @@ import {
 } from "../map-drawer.js";
 import { DEMO_MARKERS, countyLabel, getMarker } from "../markers.js";
 import { groupQuestsVisibleOnly, mergeQuests, questProgress } from "../quests.js";
-import { HIGHWAYS, RIVERS, STATE_LINES } from "../data/us-detail.js";
-import { US_OUTLINE } from "../data/us-outline.js";
+import { HIGHWAYS, RIVERS } from "../data/us-detail.js";
+import { GREAT_LAKES, STATE_BORDERS, US_LAND } from "../data/us-geometry.js";
 import type { GameProgress, Marker } from "../types.js";
 import { escapeHtml, formatProgress, topnavHtml, wireTopnav } from "./common.js";
 
@@ -226,19 +226,29 @@ export function mountMap(
         else ctx.lineTo(s.x, s.y);
       });
     };
+    const traceRings = (rings: [number, number][][]): void => {
+      for (const ring of rings) {
+        traceLine(ring);
+        ctx.closePath();
+      }
+    };
 
-    // Land.
+    // Land (real boundary data: mainland + coastal islands, one path).
     ctx.beginPath();
-    US_OUTLINE.forEach(([lng, lat], i) => {
-      const s = toScreen(lat, lng);
-      if (i === 0) ctx.moveTo(s.x, s.y);
-      else ctx.lineTo(s.x, s.y);
-    });
-    ctx.closePath();
+    traceRings(US_LAND);
     ctx.fillStyle = "#1b2436";
     ctx.fill();
     ctx.strokeStyle = "#46587e";
     ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Great Lakes punch back to water.
+    ctx.beginPath();
+    traceRings(GREAT_LAKES);
+    ctx.fillStyle = "#05070c";
+    ctx.fill();
+    ctx.strokeStyle = "#46587e";
+    ctx.lineWidth = 1;
     ctx.stroke();
 
     // Lit circles in screen space.
@@ -267,7 +277,7 @@ export function mountMap(
       }
       ctx.lineWidth = 1;
       ctx.strokeStyle = "rgba(150,175,220,0.25)";
-      for (const line of STATE_LINES) {
+      for (const line of STATE_BORDERS) {
         ctx.beginPath();
         traceLine(line);
         ctx.stroke();
@@ -319,20 +329,20 @@ export function mountMap(
       ctx.fill();
     }
 
-    // Through-fog orientation: coastline ghost, state borders, rivers.
+    // Through-fog orientation: coastline ghost, state borders, lakes, rivers.
     ctx.beginPath();
-    US_OUTLINE.forEach(([lng, lat], i) => {
-      const s = toScreen(lat, lng);
-      if (i === 0) ctx.moveTo(s.x, s.y);
-      else ctx.lineTo(s.x, s.y);
-    });
-    ctx.closePath();
+    traceRings(US_LAND);
     ctx.strokeStyle = "rgba(140,165,210,0.28)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.beginPath();
+    traceRings(GREAT_LAKES);
+    ctx.strokeStyle = "rgba(140,165,210,0.28)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.lineWidth = 1;
     ctx.strokeStyle = "rgba(140,165,210,0.30)";
-    for (const line of STATE_LINES) {
+    for (const line of STATE_BORDERS) {
       ctx.beginPath();
       traceLine(line);
       ctx.stroke();

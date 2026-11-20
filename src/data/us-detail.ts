@@ -1,36 +1,11 @@
 /**
- * Coarse through-fog geography: state borders, a major river, and highways
- * for the demo slice (LA/MS/AL) plus a few national anchors. Hand-authored
- * [lng, lat] polylines — recognizable, not survey data. Drawn faintly
- * THROUGH the fog so players can orient in unlit territory, and brighter
- * inside lit zones as a reward texture. Fully offline.
+ * Hand-authored through-fog geography: major rivers and highways for the
+ * demo slice (LA/MS/AL) plus a few national anchors. [lng, lat] polylines —
+ * recognizable, not survey data. Drawn faintly THROUGH the fog so players
+ * can orient in unlit territory, and brighter inside lit zones as a reward
+ * texture. Fully offline. (State borders and the national outline are real
+ * boundary data in ./us-geometry.ts.)
  */
-
-/** State-border segments (demo slice + near neighbors). */
-export const STATE_LINES: [number, number][][] = [
-  // Louisiana north border (33rd parallel, TX line to the Mississippi).
-  [[-94.05, 33.0], [-91.15, 33.0]],
-  // Louisiana/Texas (Sabine meridian + river, coarse).
-  [[-94.05, 33.0], [-94.05, 32.0], [-93.85, 31.0], [-93.75, 29.7]],
-  // Louisiana/Mississippi: 31st parallel, then the Pearl down to the Gulf.
-  [[-91.2, 31.0], [-89.85, 31.0], [-89.75, 30.4], [-89.6, 29.9]],
-  // Mississippi north border (35th parallel).
-  [[-91.05, 35.0], [-88.1, 35.0]],
-  // Mississippi/Alabama meridian.
-  [[-88.1, 35.0], [-88.2, 33.5], [-88.35, 32.0], [-88.45, 31.0]],
-  // Mississippi/Alabama along 31N to the Pearl.
-  [[-88.45, 31.0], [-89.85, 31.0]],
-  // Alabama north border (35th parallel).
-  [[-88.1, 35.0], [-85.6, 35.0]],
-  // Alabama/Georgia (Chattahoochee, coarse).
-  [[-85.6, 35.0], [-85.3, 34.0], [-85.0, 33.0], [-85.0, 32.0], [-84.9, 31.0]],
-  // Alabama/Florida (31st parallel to the Perdido).
-  [[-84.9, 31.0], [-87.5, 31.0]],
-  // Tennessee/Mississippi river edge hint (Memphis up).
-  [[-90.3, 35.0], [-90.1, 36.0], [-89.6, 36.5]],
-  // Arkansas/Louisiana is the LA north border above; Texas Gulf hint.
-  [[-97.2, 25.9], [-94.7, 29.7], [-93.75, 29.7]],
-];
 
 /** Major rivers (Mississippi from Cairo to the Gulf + Red river stub). */
 export const RIVERS: [number, number][][] = [
