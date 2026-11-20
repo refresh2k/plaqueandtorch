@@ -3,6 +3,13 @@
  * gate → hometown → map ⇄ collection, map → plaque → game → quiz → conquered.
  */
 import "./style.css";
+import {
+  activeMarkerSet,
+  registerMarkerSetForTest,
+  setActiveMarkerSetId,
+  type MarkerSet,
+} from "./marker-sets.js";
+import { fetchActiveMarkerSetId } from "./remote-config.js";
 import { loadProgress, resetProgress, saveProgress } from "./store.js";
 import type { GameProgress, Marker } from "./types.js";
 import { showSaveWarning } from "./views/common.js";
@@ -34,6 +41,22 @@ async function boot(): Promise<void> {
   const view = app.querySelector("#view") as HTMLElement;
 
   let progress = await loadProgress();
+  // Config-driven marker sets: resolve the active set ID from Remote Config
+  // (in-app default + bundled set when offline), then load through the one
+  // set registry path. Never throws; never blocks boot.
+  try {
+    const { id } = await fetchActiveMarkerSetId();
+    setActiveMarkerSetId(id);
+  } catch {
+    // Unreachable (fetchActiveMarkerSetId never throws) — default stands.
+  }
+  if (import.meta.env.DEV) {
+    (window as unknown as { __ptMarkerSets?: unknown }).__ptMarkerSets = {
+      active: () => activeMarkerSet(),
+      setActive: (id: string) => setActiveMarkerSetId(id),
+      registerForTest: (set: MarkerSet) => registerMarkerSetForTest(set),
+    };
+  }
   let cleanup: (() => void) | null = null;
 
   const save = async (p: GameProgress): Promise<void> => {

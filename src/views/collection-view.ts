@@ -3,7 +3,8 @@
  * the shelf of unique reward cards earned from finished quests.
  */
 import { cardHtml } from "../cards.js";
-import { countyLabel, DEMO_MARKERS, getMarker } from "../markers.js";
+import { countyLabel, getMarker } from "../markers.js";
+import { activeMarkers, activeMarkerSet } from "../marker-sets.js";
 import type { GameProgress } from "../types.js";
 import { escapeHtml, topnavHtml, wireTopnav } from "./common.js";
 
@@ -39,7 +40,7 @@ export function mountCollection(
         ? "No counties lit yet."
         : progress.litCounties.map((k) => escapeHtml(countyLabel(k))).join(" · ")
     }</p>
-    <p class="progress-line">Demo map: ${progress.conquered.length}/${DEMO_MARKERS.length} markers.</p>
+    <p class="progress-line">${escapeHtml(activeMarkerSet().name)}: ${progress.conquered.length}/${activeMarkers().length} markers.</p>
   </div>
   <div class="panel">
     <h2>Reward-card shelf</h2>

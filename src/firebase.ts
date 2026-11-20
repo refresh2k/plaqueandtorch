@@ -2,7 +2,8 @@
  * Firebase app placeholder. Tonight: unconfigured by design (no project
  * exists yet — it lands with the Sprint 2 quota account on Thu Nov 19).
  * Tomorrow: fill `.env`, then wire AI Logic / App Check / rules through
- * the installed Firebase agent skills. Nothing tonight imports firebase/*.
+ * the installed Firebase agent skills. `src/remote-config.ts` lazily imports
+ * firebase/app + firebase/remote-config only when a project is configured.
  */
 
 interface FirebasePlaceholders {

@@ -36,7 +36,13 @@ import {
   orderNeighbors,
   STATUS_LABEL,
 } from "../map-drawer.js";
-import { DEMO_MARKERS, countyLabel, getMarker } from "../markers.js";
+import { countyLabel, getMarker } from "../markers.js";
+import {
+  activeMarkers,
+  activeMarkerSet,
+  onActiveSetChange,
+  type MarkerSet,
+} from "../marker-sets.js";
 import { groupQuestsVisibleOnly, mergeQuests, questProgress } from "../quests.js";
 import { HIGHWAYS, RIVERS } from "../data/us-detail.js";
 import { GREAT_LAKES, STATE_BORDERS, US_LAND } from "../data/us-geometry.js";
@@ -101,8 +107,10 @@ export function mountMap(
   progress: GameProgress,
   cb: MapCallbacks,
 ): () => void {
+  // Markers come from the ACTIVE set (Remote Config concept) — one path.
+  const setMarkers = activeMarkers();
   // Quest trigger: regenerate from the visible set only, merge w/ cache.
-  const visible = visibleMarkers(DEMO_MARKERS, progress);
+  const visible = visibleMarkers(setMarkers, progress);
   const merged = mergeQuests(progress.quests, groupQuestsVisibleOnly(visible));
   if (JSON.stringify(merged) !== JSON.stringify(progress.quests)) {
     progress = { ...progress, quests: merged };
@@ -110,7 +118,7 @@ export function mountMap(
   }
 
   const conquered = new Set(progress.conquered);
-  const uncovered = Math.round(uncoveredFraction(DEMO_MARKERS, progress) * 100);
+  const uncovered = Math.round(uncoveredFraction(setMarkers, progress) * 100);
 
   root.innerHTML = `<div class="map-screen">
     <div class="map-head">
@@ -118,8 +126,12 @@ export function mountMap(
         <h2>The dark, receding</h2>
         ${topnavHtml("map")}
       </div>
+      <p class="set-line" id="active-set">${setLineHtml(activeMarkerSet())}</p>
       <p class="progress-line">Home: ${escapeHtml(progress.hometown?.label ?? "—")} ·
-        ${formatProgress(progress, DEMO_MARKERS.length)} · ${uncovered}% of the demo map uncovered</p>
+        ${formatProgress(progress, setMarkers.length)} · ${uncovered}% of the ${escapeHtml(activeMarkerSet().name)} map uncovered</p>
+      <p class="sets-note">Curated for classrooms: each set covers one topic. Your teacher
+        picks the set that matches what the class is studying (e.g. the Civil War) —
+        not every marker in the country.</p>
     </div>
     <div class="map-bleed">
       <div class="map-stage" id="map-stage">
@@ -154,6 +166,11 @@ export function mountMap(
 
   wireTopnav(root, cb.go);
   root.querySelector("#change-home")!.addEventListener("click", cb.changeHome);
+  // Active-set name follows the config value while the map is mounted.
+  const offSet = onActiveSetChange((s) => {
+    const el = root.querySelector("#active-set");
+    if (el) el.innerHTML = setLineHtml(s);
+  });
 
   const stage = root.querySelector("#map-stage") as HTMLElement;
   const canvas = root.querySelector("#map-canvas") as HTMLCanvasElement;
@@ -729,6 +746,7 @@ export function mountMap(
   draw();
 
   return () => {
+    offSet();
     stopMotion();
     inertia = null;
     ro.disconnect();
@@ -738,6 +756,10 @@ export function mountMap(
     canvas.removeEventListener("pointercancel", onPointerUp);
     canvas.removeEventListener("wheel", onWheel);
   };
+}
+
+function setLineHtml(set: MarkerSet): string {
+  return `Marker set: <b>${escapeHtml(set.name)}</b> · ${escapeHtml(set.topic)}`;
 }
 
 function renderQuests(root: HTMLElement, progress: GameProgress): void {

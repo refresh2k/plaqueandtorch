@@ -24,7 +24,24 @@ npm run build    # tsc + production bundle
 
 - Firebase project: `plaque-and-torch` (separate from `local-sky-horoscope`)
 - Live URL: https://plaque-and-torch.web.app (mirror: https://plaque-and-torch.firebaseapp.com)
-- Hosting only, serves `dist/` (see `firebase.json` + `.firebaserc`); no Firestore, no App Check, no AI Logic yet
+- Hosting serves `dist/` (see `firebase.json` + `.firebaserc`); Remote Config holds the marker-set switch; no Firestore, no App Check, no AI Logic yet
+
+## Marker sets (Remote Config concept, Nov 20)
+
+The app loads ONE waypoint set at a time, resolved from the
+`active_marker_set` Remote Config parameter through the registry in
+`src/marker-sets.ts` (the single loading path). The current demo slice is
+the default and the ONLY real set (`gulf-south-demo`, "Gulf South
+Sampler"); the set mechanism is the feature, the second set comes later.
+
+- Offline (or with no Firebase project in `.env`), the app falls back to
+  the in-app default + bundled set — fully playable, no network needed.
+- To change the active set later: edit the value in
+  `remoteconfig.template.json` and run `firebase deploy --only
+  remoteconfig`, or open the
+  [Remote Config console](https://console.firebase.google.com/project/plaque-and-torch/config)
+  → `active_marker_set` → new value → Publish. Unknown IDs fall back to
+  the default set in-app.
 
 ## Tonight's build (Nov 18 — no quota accounts)
 

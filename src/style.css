@@ -169,6 +169,9 @@ input[type="text"], input[type="date"] {
 }
 .map-headrow .topnav { margin-bottom: 0; }
 .map-head .progress-line { margin: 2px 0 6px; }
+.map-head .set-line { margin: 4px 0 0; font-size: 13px; color: var(--gold-light); }
+.map-head .set-line b { color: var(--gold); }
+.map-head .sets-note { margin: 2px 0 6px; font-size: 12px; opacity: 0.75; line-height: 1.45; }
 /* Full viewport width at every size: escape the centered #view column. */
 .map-bleed {
   overflow: hidden;
