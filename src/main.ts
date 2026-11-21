@@ -10,6 +10,9 @@ import {
   type MarkerSet,
 } from "./marker-sets.js";
 import { fetchActiveMarkerSetId } from "./remote-config.js";
+import { generateFirstCardArt } from "./card-art.js";
+import { preferGeminiTts } from "./narrator.js";
+import { isQuotaConfigured } from "./quota-app.js";
 import { loadProgress, resetProgress, saveProgress } from "./store.js";
 import type { GameProgress, Marker } from "./types.js";
 import { showSaveWarning } from "./views/common.js";
@@ -41,6 +44,10 @@ async function boot(): Promise<void> {
   const view = app.querySelector("#view") as HTMLElement;
 
   let progress = await loadProgress();
+  // Quota window: the storyteller voice covers the sample marker run
+  // whenever the quota project is configured; Web Speech covers the
+  // rest and every failure. Never gates gameplay.
+  preferGeminiTts(isQuotaConfigured());
   // Config-driven marker sets: resolve the active set ID from Remote Config
   // (in-app default + bundled set when offline), then load through the one
   // set registry path. Never throws; never blocks boot.
@@ -65,7 +72,13 @@ async function boot(): Promise<void> {
       await saveProgress(p);
     } catch (err) {
       showSaveWarning(view, err);
+      return;
     }
+    // Card art arrives after the reveal — generation never gates
+    // gameplay, and the one-image cap + failure quiet period live in
+    // card-art. Retried on every save so an interrupted flight (reload,
+    // crash) still lands the art later.
+    void generateFirstCardArt(() => progress, save);
   };
 
   const show = (screen: Screen): void => {
@@ -88,6 +101,8 @@ async function boot(): Promise<void> {
         changeHome: () => show({ name: "home" }),
         save,
       }) ?? null;
+      // Retry card art on every map visit (interrupted flights land late).
+      void generateFirstCardArt(() => progress, save);
     } else if (screen.name === "collection") {
       mountCollection(
         view,
@@ -97,6 +112,8 @@ async function boot(): Promise<void> {
           void resetProgress().then(() => window.location.reload());
         },
       );
+      // Same retry on the shelf itself: art lands, revisit to see it.
+      void generateFirstCardArt(() => progress, save);
     } else if (screen.name === "plaque") {
       mountPlaque(
         view,

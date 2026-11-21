@@ -6,8 +6,10 @@
  * Clicking a visible marker opens its drawer. Quest generation triggers
  * here and sees only the visible set.
  */
+import { linkQuestsInCloud } from "../cloud.js";
 import { ERA_LABELS } from "../era.js";
 import { isLit, uncoveredFraction, visibleMarkers } from "../fog.js";
+import { isQuotaConfigured } from "../quota-app.js";
 import { STARTING_LIT_RADIUS_KM } from "../game-config.js";
 import {
   clampCamera,
@@ -110,8 +112,16 @@ export function mountMap(
   // Markers come from the ACTIVE set (Remote Config concept) — one path.
   const setMarkers = activeMarkers();
   // Quest trigger: regenerate from the visible set only, merge w/ cache.
+  // Cached uncompleted cloud chains ride along so the refresh never drops
+  // them (completed ones are preserved by mergeQuests itself).
   const visible = visibleMarkers(setMarkers, progress);
-  const merged = mergeQuests(progress.quests, groupQuestsVisibleOnly(visible));
+  const cachedCloud = progress.quests.filter(
+    (q) => q.origin === "cloud" && !q.completedAt,
+  );
+  const merged = mergeQuests(progress.quests, [
+    ...groupQuestsVisibleOnly(visible),
+    ...cachedCloud,
+  ]);
   if (JSON.stringify(merged) !== JSON.stringify(progress.quests)) {
     progress = { ...progress, quests: merged };
     void cb.save(progress);
@@ -745,7 +755,34 @@ export function mountMap(
   renderQuests(root.querySelector("#quests") as HTMLElement, progress);
   draw();
 
+  // Cloud quest linking (quota window): one async pass per mount while no
+  // uncompleted cloud chain is cached. Sees only the visible set, never
+  // gates the map, and failure keeps the local chains standing.
+  let cloudCancelled = false;
+  if (
+    isQuotaConfigured() &&
+    !progress.quests.some((q) => q.origin === "cloud" && !q.completedAt)
+  ) {
+    void linkQuestsInCloud(visible)
+      .then((cloudQuests) => {
+        if (cloudCancelled || cloudQuests.length === 0) return;
+        const next = mergeQuests(progress.quests, [
+          ...groupQuestsVisibleOnly(visible),
+          ...cloudQuests,
+        ]);
+        if (JSON.stringify(next) === JSON.stringify(progress.quests)) return;
+        progress = { ...progress, quests: next };
+        void cb.save(progress);
+        const questsEl = root.querySelector("#quests");
+        if (questsEl) renderQuests(questsEl as HTMLElement, progress);
+      })
+      .catch(() => {
+        // Cloud linking failed: the local chains stand.
+      });
+  }
+
   return () => {
+    cloudCancelled = true;
     offSet();
     stopMotion();
     inertia = null;

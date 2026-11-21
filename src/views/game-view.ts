@@ -44,11 +44,19 @@ export function mountGame(
   let narration: Promise<unknown> | null = null;
   let cleaned = false;
 
+  const engineKind = narratorKind(run.marker.id);
+  const engineLabel =
+    engineKind === "gemini-tts"
+      ? "Storyteller voice"
+      : engineKind === "web-speech"
+        ? "Web Speech"
+        : "silent";
+
   root.innerHTML = `<div class="panel game-panel" id="game-panel" tabindex="-1">
     <h2>${escapeHtml(run.marker.title)}</h2>
     <p class="progress-line" id="game-sub"></p>
     <p class="progress-line">Narration: ${badgeHtml(run.story.source, run.story.modelNote)} ·
-      engine: ${narratorKind() === "web-speech" ? "Web Speech" : narratorKind()}</p>
+      engine: ${engineLabel}</p>
     <div class="game-hud">
       <span id="game-clock">0.0s</span>
       <span id="game-stars">★ 0/0</span>
@@ -137,7 +145,7 @@ export function mountGame(
     narrLine.textContent = storyQuote;
     updateSub();
     music.start(run.marker.era, 1);
-    narration = narrate(run.story.text);
+    narration = narrate(run.story.text, run.marker.id);
     last = performance.now();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(frame);

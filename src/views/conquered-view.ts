@@ -29,8 +29,16 @@ export function applyConquer(
   const countiesBefore = progress.litCounties.length;
   let next = conquerMarker(progress, marker, DEMO_MARKERS);
   // Refresh quests from the new visible set, then check completion.
+  // Cached uncompleted cloud chains ride along so a cloud chain can
+  // complete (completed ones are preserved by mergeQuests itself).
   const visible = visibleMarkers(DEMO_MARKERS, next);
-  const quests = mergeQuests(next.quests, groupQuestsVisibleOnly(visible));
+  const cachedCloud = next.quests.filter(
+    (q) => q.origin === "cloud" && !q.completedAt,
+  );
+  const quests = mergeQuests(next.quests, [
+    ...groupQuestsVisibleOnly(visible),
+    ...cachedCloud,
+  ]);
   const completedQuests: Quest[] = [];
   const stamped = quests.map((q) => {
     if (!q.completedAt && questProgress(q, next.conquered).complete) {
