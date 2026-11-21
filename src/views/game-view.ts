@@ -1,7 +1,7 @@
 /**
  * Mini-game view: the parameterized runner core, era-skinned, with TTS
- * narration and the era motif playing through the run. Survive to the end
- * of the story to reach the quiz; crash and the whole run restarts.
+ * narration playing alone — no music. Survive to the end of the story to
+ * reach the quiz; crash and the whole run restarts.
  * Tap anywhere (or Space) to jump — the whole screen is the button.
  */
 import { RUN_DURATION_S } from "../game-config.js";
@@ -16,7 +16,6 @@ import {
   type RunState,
 } from "../engine.js";
 import { hashString } from "../geo.js";
-import { MotifPlayer } from "../music.js";
 import { narrate, narratorKind, stopNarration } from "../narrator.js";
 import { ERA_LABELS } from "../era.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "../types.js";
@@ -38,7 +37,6 @@ export function mountGame(
 ): () => void {
   const seed = hashString(`run:${run.marker.id}:${run.attempt}`);
   let state: RunState = createRun(seed);
-  const music = new MotifPlayer();
   let raf = 0;
   let last = 0;
   let narration: Promise<unknown> | null = null;
@@ -130,7 +128,6 @@ export function mountGame(
     cleaned = true;
     releaseFocus();
     cancelAnimationFrame(raf);
-    music.stop();
     stopNarration();
     window.removeEventListener("keydown", onKey);
     root.removeEventListener("pointerdown", onTap);
@@ -144,7 +141,6 @@ export function mountGame(
     hint.textContent = JUMP_HINT;
     narrLine.textContent = storyQuote;
     updateSub();
-    music.start(run.marker.era, 1);
     narration = narrate(run.story.text, run.marker.id);
     last = performance.now();
     cancelAnimationFrame(raf);
@@ -162,7 +158,6 @@ export function mountGame(
     if (state.status === "running") {
       raf = requestAnimationFrame(frame);
     } else if (state.status === "survived") {
-      music.stop();
       void narration?.then(() => {
         if (!cleaned) {
           cleanup();
@@ -177,7 +172,6 @@ export function mountGame(
         }
       }, 1200);
     } else {
-      music.stop();
       stopNarration();
       retryBtn.hidden = false;
       hint.textContent = "Crashed — run it back ↓";

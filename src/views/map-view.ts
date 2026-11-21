@@ -24,6 +24,7 @@ import {
   type Camera,
 } from "../map-camera.js";
 import {
+  CLUSTER_ZOOM_FACTOR,
   clusterDots,
   clusteringActive,
   hitTestScreen,
@@ -53,7 +54,7 @@ import {
 import { groupQuestsVisibleOnly, mergeQuests, questProgress } from "../quests.js";
 import { HIGHWAYS, RIVERS } from "../data/us-detail.js";
 import { GREAT_LAKES, STATE_BORDERS, US_LAND } from "../data/us-geometry.js";
-import type { GameProgress, Marker } from "../types.js";
+import type { GameProgress, Marker, Quest } from "../types.js";
 import { escapeHtml, formatProgress, topnavHtml, wireTopnav } from "./common.js";
 
 export interface MapCallbacks {
@@ -109,6 +110,22 @@ export function layoutDots(visible: Marker[]): Dot[] {
   return dots.sort((a, b) => a.marker.id.localeCompare(b.marker.id));
 }
 
+/**
+ * Session quest selection — the view's own state, not saved progress: it
+ * survives map remounts for the session, one quest at a time (null = none).
+ */
+let selectedQuestId: string | null = null;
+
+/** Reset the session selection (tests only — the view never calls this). */
+export function resetQuestSelectionForTest(): void {
+  selectedQuestId = null;
+}
+
+/** Canvas highlight for the selected quest's pins: a gold ring. */
+export const QUEST_HIGHLIGHT = "#ffd766";
+export const QUEST_PIN_RING_R = 10;
+export const QUEST_CLUSTER_RING_R = 17;
+
 export function mountMap(
   root: HTMLElement,
   progress: GameProgress,
@@ -130,6 +147,10 @@ export function mountMap(
   if (JSON.stringify(merged) !== JSON.stringify(progress.quests)) {
     progress = { ...progress, quests: merged };
     void cb.save(progress);
+  }
+  // A regenerated list can drop the session's quest — clear, don't dangle.
+  if (selectedQuestId !== null && !merged.some((q) => q.id === selectedQuestId)) {
+    selectedQuestId = null;
   }
 
   const conquered = new Set(progress.conquered);
@@ -211,6 +232,13 @@ export function mountMap(
   let items: ClusterItem[] = [];
   let raf = 0;
   let tween: { from: Camera; to: Camera; t0: number; ms: number } | null = null;
+  // Marker ids of the session-selected quest — ringed gold on the canvas.
+  let questIds: Set<string> = new Set();
+  const syncQuestIds = (): void => {
+    const q = progress.quests.find((x) => x.id === selectedQuestId);
+    questIds = new Set(q?.markerIds ?? []);
+  };
+  syncQuestIds();
 
   const viewSize = (): { w: number; h: number } => ({
     w: Math.max(1, stage.clientWidth),
@@ -421,6 +449,13 @@ export function mountMap(
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(String(n), p.x, p.y + 0.5);
+        if (questIds.size > 0 && item.members.some((mm) => questIds.has(mm.id))) {
+          ctx.strokeStyle = QUEST_HIGHLIGHT;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, QUEST_CLUSTER_RING_R, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         continue;
       }
       const m = byId.get(item.dot.id);
@@ -455,6 +490,13 @@ export function mountMap(
         ctx.beginPath();
         ctx.arc(x, y, 2.5, 0, Math.PI * 2);
         ctx.fill();
+      }
+      if (questIds.size > 0 && questIds.has(m.id)) {
+        ctx.strokeStyle = QUEST_HIGHLIGHT;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, QUEST_PIN_RING_R, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
 
@@ -550,6 +592,52 @@ export function mountMap(
     // enough to reveal the whole card. A no-op when it already fits.
     const card = drawer.querySelector(".drawer-card") as HTMLElement | null;
     if (card) scrollDrawerIntoView(card);
+  };
+
+  // ---- Quest selection: the list drives the map ----
+  const paintQuests = (): void => {
+    const questsEl = root.querySelector("#quests");
+    if (questsEl) {
+      renderQuests(questsEl as HTMLElement, progress, {
+        selectedId: selectedQuestId,
+        onSelect: selectQuest,
+        onMarker: openQuestMarker,
+      });
+    }
+  };
+
+  /** Pan/zoom to the quest's next unplayed marker (first stop when complete). */
+  const focusQuest = (q: Quest): void => {
+    const qp = questProgress(q, progress.conquered);
+    const targetId = qp.nextId ?? q.markerIds[0] ?? null;
+    const m = targetId ? (byId.get(targetId) ?? getMarker(targetId)) : undefined;
+    if (!m || m.lat === null || m.lng === null) return;
+    ensureCam();
+    const { w, h } = viewSize();
+    const p = projectWorld(m.lat, m.lng);
+    const declustered = usOverviewCamera(w, h).zoom * CLUSTER_ZOOM_FACTOR;
+    tweenTo({ cx: p.x, cy: p.y, zoom: Math.max(cam.zoom, declustered) }, 320);
+  };
+
+  const selectQuest = (id: string): void => {
+    const q = progress.quests.find((x) => x.id === id);
+    if (!q) return;
+    selectedQuestId = id;
+    syncQuestIds();
+    paintQuests();
+    focusQuest(q);
+    draw();
+  };
+
+  const openQuestMarker = (questId: string, markerId: string): void => {
+    const q = progress.quests.find((x) => x.id === questId);
+    if (q && selectedQuestId !== questId) {
+      selectedQuestId = questId;
+      syncQuestIds();
+      paintQuests();
+    }
+    openDrawer(markerId);
+    if (q) focusQuest(q);
   };
 
   // ---- Camera tweens (buttons, cluster taps) ----
@@ -765,7 +853,7 @@ export function mountMap(
   const ro = new ResizeObserver(() => draw());
   ro.observe(stage);
 
-  renderQuests(root.querySelector("#quests") as HTMLElement, progress);
+  paintQuests();
   draw();
   // The map owns the screen on arrival: head copy scrolls above the fold
   // (still reachable by scrolling up). A no-op when the stage already fits.
@@ -803,8 +891,12 @@ export function mountMap(
         if (JSON.stringify(next) === JSON.stringify(progress.quests)) return;
         progress = { ...progress, quests: next };
         void cb.save(progress);
-        const questsEl = root.querySelector("#quests");
-        if (questsEl) renderQuests(questsEl as HTMLElement, progress);
+        if (selectedQuestId !== null && !next.some((q) => q.id === selectedQuestId)) {
+          selectedQuestId = null;
+        }
+        syncQuestIds();
+        paintQuests();
+        draw();
       })
       .catch(() => {
         // Cloud linking failed: the local chains stand.
@@ -830,7 +922,29 @@ function setLineHtml(set: MarkerSet): string {
   return `Marker set: <b>${escapeHtml(set.name)}</b> · ${escapeHtml(set.topic)}`;
 }
 
-function renderQuests(root: HTMLElement, progress: GameProgress): void {
+export interface QuestListHooks {
+  /** Session-selected quest id (null = none). */
+  selectedId: string | null;
+  /** Card tap: select the quest. */
+  onSelect: (questId: string) => void;
+  /** Marker-name tap: open that marker's drawer. */
+  onMarker: (questId: string, markerId: string) => void;
+}
+
+/**
+ * Quest chains list: every quest is a real button (keyboard-focusable,
+ * aria-pressed), and every marker name inside is tappable. One delegated
+ * click listener per render — taps on a marker row open the marker, taps
+ * anywhere else on the card select the quest.
+ */
+export function renderQuests(
+  root: HTMLElement,
+  progress: GameProgress,
+  hooks: QuestListHooks,
+): void {
+  type HookedRoot = HTMLElement & { __ptQuestClick?: (e: Event) => void };
+  const hooked = root as HookedRoot;
+  if (hooked.__ptQuestClick) root.removeEventListener("click", hooked.__ptQuestClick);
   if (progress.quests.length === 0) {
     root.innerHTML = `<p class="progress-line">No quest threads in the lit lands yet —
       conquer markers to push the light outward and new chains will surface.</p>`;
@@ -839,22 +953,46 @@ function renderQuests(root: HTMLElement, progress: GameProgress): void {
   root.innerHTML = progress.quests
     .map((q) => {
       const qp = questProgress(q, progress.conquered);
+      const selected = hooks.selectedId === q.id;
       const items = q.markerIds
         .map((id) => {
           const m = getMarker(id);
           const name = m ? escapeHtml(m.title) : escapeHtml(id);
           const done = progress.conquered.includes(id);
           const next = !done && qp.nextId === id;
-          return `<li class="${done ? "q-done" : ""}">${next ? "→ " : ""}${name}${done ? " ✓" : ""}</li>`;
+          const cls = ["q-marker", done ? "q-done" : "", next ? "q-next" : ""]
+            .filter(Boolean)
+            .join(" ");
+          return `<li data-marker-id="${escapeHtml(id)}" class="${cls}">${next ? "→ " : ""}${name}${done ? " ✓" : ""}</li>`;
         })
         .join("");
-      return `<div class="quest ${qp.complete ? "" : "quest--next"}">
-        <h4>${escapeHtml(q.name)} ${qp.complete ? "✓" : ""}</h4>
+      const cls = ["quest", qp.complete ? "" : "quest--next", selected ? "quest--selected" : ""]
+        .filter(Boolean)
+        .join(" ");
+      return `<button type="button" class="${cls}" data-quest-id="${escapeHtml(q.id)}" aria-pressed="${selected ? "true" : "false"}" aria-label="${escapeHtml(q.name)}, ${qp.done} of ${qp.total} markers${selected ? ", selected" : ""}">
+        <h4>${escapeHtml(q.name)}${qp.complete ? " ✓" : ""}${selected ? ' <span class="quest-selected-label">Selected</span>' : ""}</h4>
         <p>${escapeHtml(q.theme)} · ${qp.done}/${qp.total} markers · ${escapeHtml(q.summary)}</p>
         <ol>${items}</ol>
-      </div>`;
+      </button>`;
     })
     .join("");
+  const onClick = (e: Event): void => {
+    const t = e.target as Element | null;
+    if (!t || typeof t.closest !== "function") return;
+    const card = t.closest("[data-quest-id]");
+    if (!card) return;
+    const qid = card.getAttribute("data-quest-id");
+    if (!qid) return;
+    const li = t.closest("li[data-marker-id]");
+    const mid = li?.getAttribute("data-marker-id");
+    if (li && mid) {
+      hooks.onMarker(qid, mid);
+      return;
+    }
+    hooks.onSelect(qid);
+  };
+  root.addEventListener("click", onClick);
+  hooked.__ptQuestClick = onClick;
 }
 
 export function litCountyLabels(progress: GameProgress): string[] {
