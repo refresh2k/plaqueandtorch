@@ -339,7 +339,9 @@ input[type="text"], input[type="date"] {
 }
 .plaque-text {
   position: absolute;
+  overflow-x: hidden;
   overflow-y: auto;
+  overflow-wrap: break-word;
   color: #f5e6bd;
   font-family: var(--serif);
   text-align: center;
@@ -357,8 +359,54 @@ input[type="text"], input[type="date"] {
   font-size: 0.62em;
   line-height: 1.35;
 }
-.plaque-text--landscape { font-size: clamp(13px, 2.6vw, 21px); padding: 1.5% 2%; }
-.plaque-text--portrait { font-size: clamp(11px, 1.9vw, 16px); padding: 2% 3%; }
+.plaque-text--landscape { font-size: clamp(15px, 5vw, 26px); padding: 1.5% 2%; }
+.plaque-text--portrait { font-size: clamp(14px, 4.6vw, 22px); padding: 2% 3%; }
+/* Big-view bases: the overlay card is larger, so text starts larger. */
+.plaque-text--focus.plaque-text--landscape { font-size: clamp(17px, 5.6vw, 38px); }
+.plaque-text--focus.plaque-text--portrait { font-size: clamp(16px, 5.2vw, 34px); }
+.plaque-frame--tap { cursor: zoom-in; }
+.plaque-frame--tap:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.plaque-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #5a4c33;
+  text-align: center;
+}
+/* Big plaque view: full-screen dim, centered card, tap or X to dismiss. */
+.plaque-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(4, 6, 12, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 12px;
+  overflow-y: auto;
+  cursor: zoom-out;
+}
+.plaque-focus-card {
+  width: min(96vw, 1000px);
+  margin: auto;
+  background: var(--parchment);
+  border-radius: 6px;
+  padding: 12px;
+  cursor: default;
+}
+.plaque-focus-x {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: rgba(10, 13, 21, 0.9);
+  color: var(--gold-light);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
 .plaque-meta {
   display: flex;
   justify-content: space-between;
