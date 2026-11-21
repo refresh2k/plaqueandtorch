@@ -38,6 +38,11 @@ import {
   orderNeighbors,
   STATUS_LABEL,
 } from "../map-drawer.js";
+import {
+  reassertStageFocus,
+  scrollDrawerIntoView,
+  scrollStageIntoView,
+} from "../map-focus.js";
 import { countyLabel, getMarker } from "../markers.js";
 import {
   activeMarkers,
@@ -130,6 +135,10 @@ export function mountMap(
   const conquered = new Set(progress.conquered);
   const uncovered = Math.round(uncoveredFraction(setMarkers, progress) * 100);
 
+  // Trailing room below the quests (see #view.view-map): guarantees the
+  // document is tall enough to scroll the head fully out of the way, so the
+  // mount focus can actually reach the stage top instead of clamping short.
+  root.classList.add("view-map");
   root.innerHTML = `<div class="map-screen">
     <div class="map-head">
       <div class="map-headrow">
@@ -537,6 +546,10 @@ export function mountMap(
     drawer.querySelector("#drawer-play")?.addEventListener("click", () => cb.play(m));
     ensureVisible(m);
     draw();
+    // The drawer stays anchored to the stage bottom — the PAGE scrolls just
+    // enough to reveal the whole card. A no-op when it already fits.
+    const card = drawer.querySelector(".drawer-card") as HTMLElement | null;
+    if (card) scrollDrawerIntoView(card);
   };
 
   // ---- Camera tweens (buttons, cluster taps) ----
@@ -754,6 +767,23 @@ export function mountMap(
 
   renderQuests(root.querySelector("#quests") as HTMLElement, progress);
   draw();
+  // The map owns the screen on arrival: head copy scrolls above the fold
+  // (still reachable by scrolling up). A no-op when the stage already fits.
+  const yBeforeMount = window.scrollY;
+  scrollStageIntoView(stage);
+  // Late layout shifts (font-driven line wraps above the stage) can nudge
+  // the stage down after the mount scroll — finish the job once layout
+  // settles. Never yanks: skipped on desktop (no mount scroll), after any
+  // user scroll, or once the stage unmounts (see reassertStageFocus).
+  const mountScrolled = window.scrollY !== yBeforeMount;
+  const lockedY = window.scrollY;
+  const reassertMount = (): void =>
+    reassertStageFocus(stage, lockedY, mountScrolled);
+  requestAnimationFrame(reassertMount);
+  const fontsReady = (
+    document as Document & { fonts?: { ready: Promise<unknown> } }
+  ).fonts?.ready;
+  if (fontsReady) void fontsReady.then(reassertMount, () => {});
 
   // Cloud quest linking (quota window): one async pass per mount while no
   // uncompleted cloud chain is cached. Sees only the visible set, never
@@ -783,6 +813,7 @@ export function mountMap(
 
   return () => {
     cloudCancelled = true;
+    root.classList.remove("view-map");
     offSet();
     stopMotion();
     inertia = null;

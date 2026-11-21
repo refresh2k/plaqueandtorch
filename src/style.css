@@ -299,8 +299,18 @@ input[type="text"], input[type="date"] {
 }
 .drawer-nav:hover { border-color: var(--gold); }
 .drawer-cta { flex: 1; text-align: center; padding: 10px 8px; }
+/* Map screen: trailing room below the quests so the document is always tall
+   enough to scroll the head fully out of the way (stage top CAN reach the
+   viewport top). 40vh covers the worst case (62vh stage + short quest list)
+   at every viewport size; desktop never scrolls so it never notices. */
+#view.view-map { padding-bottom: 40vh; }
 @media (max-width: 640px) {
   .map-headrow h2 { font-size: 17px; }
+  /* Compact head SPACING only (content untouched) so the map owns the screen. */
+  .map-head { padding: 6px 2px 4px; }
+  .map-head .set-line { margin: 2px 0 0; }
+  .map-head .progress-line { margin: 2px 0 4px; }
+  .map-head .sets-note { margin: 2px 0 4px; }
 }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 .dot--open { background: var(--gold); }
