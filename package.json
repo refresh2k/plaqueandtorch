@@ -10,9 +10,11 @@
     "preview": "vite preview",
     "test": "vitest run",
     "parse-seeds": "node scripts/parse-seeds.mjs",
-    "stories": "node scripts/generate-stories.mjs"
+    "stories": "node scripts/generate-stories.mjs",
+    "pregen-narration": "node scripts/pregenerate-narration.mjs"
   },
   "devDependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@types/node": "^26.6.6",
     "fake-indexeddb": "^6.2.5",
     "playwright-core": "^1.65.1",

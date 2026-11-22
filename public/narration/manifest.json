@@ -1,0 +1,3610 @@
+{
+ "generatedAt": "2026-11-22T23:12:13.516Z",
+ "model": "gemini-3.8-flash-tts",
+ "voice": "Charon",
+ "language": "en-US",
+ "encoder": "@breezystack/lamejs MP3 mono 32kbps",
+ "format": "mp3",
+ "entries": {
+  "al-01": {
+   "file": "al-01.mp3",
+   "durationS": 54.62,
+   "bytes": 218488,
+   "scriptSha256": "0256edb9f6db1fe3ccd02ffb786bf2f6f1a3da6c9cf53dcdf3b919db0b613bc6",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "al-02": {
+   "file": "al-02.mp3",
+   "durationS": 40.07,
+   "bytes": 160287,
+   "scriptSha256": "c8425b1985a5d9509cfb044705cec89d9ac5e3f577e797afe7ae05b713042669",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "al-03": {
+   "file": "al-03.mp3",
+   "durationS": 42.79,
+   "bytes": 171154,
+   "scriptSha256": "3cc919d8941ffae55e7b16778ed62e67b286c73e57071da8e9ff6bf3897ac1d0",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "al-04": {
+   "file": "al-04.mp3",
+   "durationS": 38.56,
+   "bytes": 154227,
+   "scriptSha256": "3c8c7a7f77bdcdb2a2b327a358c646075c36e8d981b06338402c2d1f9222c7a1",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "al-05": {
+   "file": "al-05.mp3",
+   "durationS": 41.8,
+   "bytes": 167184,
+   "scriptSha256": "391dd683b18aa9dc3b4fef5ef6745168f2f7fb4af59bea655c98e04257af974f",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "al-06": {
+   "file": "al-06.mp3",
+   "durationS": 46.55,
+   "bytes": 186201,
+   "scriptSha256": "42c8d5c38621b0ae7024818eabd57f2c9da1144490530a33293a159f6264edf8",
+   "scriptWords": 122,
+   "basis": "stored:plaque"
+  },
+  "al-07": {
+   "file": "al-07.mp3",
+   "durationS": 44.75,
+   "bytes": 178991,
+   "scriptSha256": "ff9a42550ff9ea78e2e90b16f2a7b342964cee5a995a1f84f83b518b99a5b102",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "al-08": {
+   "file": "al-08.mp3",
+   "durationS": 36.41,
+   "bytes": 145659,
+   "scriptSha256": "db95cd54536335b9e72ebc592fb0fbb3ef4b85d21f36dafee9901a538466056c",
+   "scriptWords": 87,
+   "basis": "stored:plaque"
+  },
+  "al-09": {
+   "file": "al-09.mp3",
+   "durationS": 39.05,
+   "bytes": 156212,
+   "scriptSha256": "a751aff3d0609116b26ceea6cacfff1a9e2273dcddc76b4fa8f8161040e2dea8",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ak-01": {
+   "file": "ak-01.mp3",
+   "durationS": 44.51,
+   "bytes": 178051,
+   "scriptSha256": "ba2f213e32917cb91df8bb4060eb58e2db58acd8942b7be7e867992795b21071",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "ak-02": {
+   "file": "ak-02.mp3",
+   "durationS": 47.83,
+   "bytes": 191321,
+   "scriptSha256": "c6ee5952e3d0d046fb6e23d7a4ed17542a8c2d9cc17510c87d13e658e4830f8b",
+   "scriptWords": 119,
+   "basis": "stored:plaque"
+  },
+  "ak-03": {
+   "file": "ak-03.mp3",
+   "durationS": 50.02,
+   "bytes": 200098,
+   "scriptSha256": "20086ac278c17d5e69b929f3fb88dc2058f1fb017f94a27c6162b65ae86d1fdf",
+   "scriptWords": 121,
+   "basis": "stored:plaque"
+  },
+  "ak-04": {
+   "file": "ak-04.mp3",
+   "durationS": 44.96,
+   "bytes": 179827,
+   "scriptSha256": "d0a862df7d48346ab26776147f0be3196b05981b99cda1d258be8468da4a50e4",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "ak-05": {
+   "file": "ak-05.mp3",
+   "durationS": 33.83,
+   "bytes": 135314,
+   "scriptSha256": "74f0f636234f0918a5e7402fb50e7cdd56f3d5a6047afb062979cde5ac41c257",
+   "scriptWords": 83,
+   "basis": "stored:wikipedia"
+  },
+  "ak-06": {
+   "file": "ak-06.mp3",
+   "durationS": 35.81,
+   "bytes": 143256,
+   "scriptSha256": "4ab78343cc89569c653e23c8b2972aabff024899a99ef9621a908f24f45e7303",
+   "scriptWords": 89,
+   "basis": "stored:plaque"
+  },
+  "ak-07": {
+   "file": "ak-07.mp3",
+   "durationS": 45.19,
+   "bytes": 180767,
+   "scriptSha256": "5f6ab2b90d780965c838225fada3dcecf2e2a85b35dad7f5e95bc3936466ad8a",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ak-08": {
+   "file": "ak-08.mp3",
+   "durationS": 41.82,
+   "bytes": 167288,
+   "scriptSha256": "2d20f215dd988a4ae660e3e339107a92c1e012199905e5f183f7b896af5f8cbe",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ak-09": {
+   "file": "ak-09.mp3",
+   "durationS": 37.22,
+   "bytes": 148898,
+   "scriptSha256": "367ee8dc0d1c7e46f2a7cdd68a0be4ef95190e9a2bd37f65ddd3ae610b68d306",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "az-01": {
+   "file": "az-01.mp3",
+   "durationS": 32.31,
+   "bytes": 129254,
+   "scriptSha256": "848579cd806c401baba876096ed9843c0010a56fa7bcb7768682303e989ab024",
+   "scriptWords": 83,
+   "basis": "stored:plaque"
+  },
+  "az-02": {
+   "file": "az-02.mp3",
+   "durationS": 46.94,
+   "bytes": 187768,
+   "scriptSha256": "6375d777155cd69e61b37d0b1fe0ae0d86099011bb6deac9850321eaaa5b8a43",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "az-03": {
+   "file": "az-03.mp3",
+   "durationS": 47.33,
+   "bytes": 189336,
+   "scriptSha256": "8b6109698f404466172be2b0550fda3d065453d1b3543e50cca59655cbfcf040",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "az-04": {
+   "file": "az-04.mp3",
+   "durationS": 42.81,
+   "bytes": 171259,
+   "scriptSha256": "391ca7c39cce8f6063ada85752c3ef53bce900ea22254b3fd4e3eb86550bb901",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "az-05": {
+   "file": "az-05.mp3",
+   "durationS": 45.19,
+   "bytes": 180767,
+   "scriptSha256": "b7392a2ce945f3709acd9dde9bf77f0082e9a705cf9bb6e12f48e7bcd985b51a",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "az-06": {
+   "file": "az-06.mp3",
+   "durationS": 32.26,
+   "bytes": 129045,
+   "scriptSha256": "da61b9f6f1d4c3f05823ceb03f2de7ad087506089da4ffa7cd1289956ea966c2",
+   "scriptWords": 96,
+   "basis": "stored:plaque"
+  },
+  "az-07": {
+   "file": "az-07.mp3",
+   "durationS": 40.02,
+   "bytes": 160078,
+   "scriptSha256": "e8c1dc351611fab073576ac0fe408979c5a32f848f718c467382a7d2943227ce",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "az-08": {
+   "file": "az-08.mp3",
+   "durationS": 35.47,
+   "bytes": 141897,
+   "scriptSha256": "aff18a8006655fd96d20ab15f1fa09a77e7a0243ccda5ab04731e585ef10bb81",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "az-09": {
+   "file": "az-09.mp3",
+   "durationS": 42.95,
+   "bytes": 171781,
+   "scriptSha256": "7897740bd80a41cb19b7e80ba02f800a3fd4017df974f2ae48e26c7b1345b51a",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "ar-01": {
+   "file": "ar-01.mp3",
+   "durationS": 45.22,
+   "bytes": 180872,
+   "scriptSha256": "203cb9ee3eb53aa550c23302cde9632eca7f3531256ae6cb6ced8f7b2f894d1a",
+   "scriptWords": 122,
+   "basis": "stored:plaque"
+  },
+  "ar-02": {
+   "file": "ar-02.mp3",
+   "durationS": 44.77,
+   "bytes": 179096,
+   "scriptSha256": "23520a83cbb4cec51de7c2e571136e22142277567fbe38cbca2cc9ca9239ae64",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ar-03": {
+   "file": "ar-03.mp3",
+   "durationS": 55.67,
+   "bytes": 222668,
+   "scriptSha256": "279aab873bf19b26f5050cccc723f58be7feddff4938a980d58b88526dee37fb",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "ar-04": {
+   "file": "ar-04.mp3",
+   "durationS": 43.31,
+   "bytes": 173244,
+   "scriptSha256": "f4d1fb8511fb237738e65b7621d349f287ec0f8779f734319e36138c6f521bf9",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ar-05": {
+   "file": "ar-05.mp3",
+   "durationS": 36.02,
+   "bytes": 144091,
+   "scriptSha256": "9d11b5ce9ce66aac2b7eb557a35991ef0e0c001583824b3382d7b1f60259808a",
+   "scriptWords": 89,
+   "basis": "stored:plaque"
+  },
+  "ar-06": {
+   "file": "ar-06.mp3",
+   "durationS": 48.98,
+   "bytes": 195918,
+   "scriptSha256": "dad75da3da8f6a3f74181905c507081820938415ae08f26feca590bb2db79d60",
+   "scriptWords": 126,
+   "basis": "stored:plaque"
+  },
+  "ar-07": {
+   "file": "ar-07.mp3",
+   "durationS": 43.15,
+   "bytes": 172617,
+   "scriptSha256": "9e87713007487ade38faf38dbd83816b55b80e428f49e9c03259eff4373fcdbb",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "ar-08": {
+   "file": "ar-08.mp3",
+   "durationS": 39.18,
+   "bytes": 156735,
+   "scriptSha256": "05746836618bbb14b6b09b17b98a0e9da72dad0b486709523e200c7f8423186b",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "ar-09": {
+   "file": "ar-09.mp3",
+   "durationS": 43.99,
+   "bytes": 175961,
+   "scriptSha256": "584e24fab216d00cb6caaa037a17adfd7e9dbe7331183ebd57825c36a7c25aab",
+   "scriptWords": 97,
+   "basis": "stored:plaque"
+  },
+  "ca-01": {
+   "file": "ca-01.mp3",
+   "durationS": 48.43,
+   "bytes": 193724,
+   "scriptSha256": "a337e57ac69ae73be1c2c5bb6834287d142dabd79e972ca925bd2098247c8345",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "ca-02": {
+   "file": "ca-02.mp3",
+   "durationS": 34.35,
+   "bytes": 137404,
+   "scriptSha256": "e3751ccbe04fd5a0e63fd916c7491944a1dc4254a8e2cd037d407a263e4c3f80",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "ca-03": {
+   "file": "ca-03.mp3",
+   "durationS": 38.82,
+   "bytes": 155272,
+   "scriptSha256": "d7d638a731df41358718dcfc4a3d86bf585bbd39ec2c9cc2f00d7eb4b54a5804",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "ca-04": {
+   "file": "ca-04.mp3",
+   "durationS": 44.36,
+   "bytes": 177424,
+   "scriptSha256": "97c5549173103f1d64d3a971f1ab560d6598d98c20ab26888403fd6ee410a465",
+   "scriptWords": 115,
+   "basis": "stored:plaque"
+  },
+  "ca-05": {
+   "file": "ca-05.mp3",
+   "durationS": 37.09,
+   "bytes": 148376,
+   "scriptSha256": "d9f69fe248e46cd9e6b55178b745a37c96d3eebcde1abf4b22cf6a92d032e350",
+   "scriptWords": 95,
+   "basis": "stored:plaque"
+  },
+  "ca-06": {
+   "file": "ca-06.mp3",
+   "durationS": 45.66,
+   "bytes": 182648,
+   "scriptSha256": "d9b1698a69f59f8d72ce3d88b3a9c7b45b158483b701308120f55ea14904b6ee",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "ca-07": {
+   "file": "ca-07.mp3",
+   "durationS": 38.06,
+   "bytes": 152242,
+   "scriptSha256": "1d09051685599943c96d37660c3130d9f5dc4cf10412b93223a55d741c748af1",
+   "scriptWords": 96,
+   "basis": "stored:plaque"
+  },
+  "ca-08": {
+   "file": "ca-08.mp3",
+   "durationS": 53.55,
+   "bytes": 214204,
+   "scriptSha256": "5336a60651b1ccf717f7beae3f8d95c52880ef9760a02b5a6a5059fa02c9aaf2",
+   "scriptWords": 130,
+   "basis": "stored:plaque"
+  },
+  "ca-09": {
+   "file": "ca-09.mp3",
+   "durationS": 37.36,
+   "bytes": 149420,
+   "scriptSha256": "b31cd68076d4bc0e17103b84ca1cdd1f1f5c54182605c9a6fb46326e6703cabc",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "co-01": {
+   "file": "co-01.mp3",
+   "durationS": 39.47,
+   "bytes": 157884,
+   "scriptSha256": "619bfcb7c2a0cd64a2ed2cb020be9ac3eee0b3b344226612d01f50d0e7d207d9",
+   "scriptWords": 91,
+   "basis": "stored:plaque"
+  },
+  "co-02": {
+   "file": "co-02.mp3",
+   "durationS": 49.19,
+   "bytes": 196754,
+   "scriptSha256": "a2e0681dce266b35c4585fee8c33660f31c18254e082b2e5cee9b931ac2f502e",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "co-03": {
+   "file": "co-03.mp3",
+   "durationS": 41.06,
+   "bytes": 164258,
+   "scriptSha256": "8bec55e6e1a8c71aed42b9d305d46ab979a22a698ad0f7cd0ade46fae6ead5ee",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "co-04": {
+   "file": "co-04.mp3",
+   "durationS": 40.15,
+   "bytes": 160601,
+   "scriptSha256": "14695deebbc9c58c12259e9f948dca123e5cae9ac14818b13915e1710038e27f",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "co-05": {
+   "file": "co-05.mp3",
+   "durationS": 44.54,
+   "bytes": 178155,
+   "scriptSha256": "e6fec9e1768f6e2ae2b53afc3b463eab08520d31fbd7fd96706e2612a905f245",
+   "scriptWords": 122,
+   "basis": "stored:plaque"
+  },
+  "co-06": {
+   "file": "co-06.mp3",
+   "durationS": 40.23,
+   "bytes": 160914,
+   "scriptSha256": "162199394745b71b46c1e172813ad294e332a66981d9d9f0511a58b5bb094498",
+   "scriptWords": 89,
+   "basis": "stored:wikipedia"
+  },
+  "co-07": {
+   "file": "co-07.mp3",
+   "durationS": 45.3,
+   "bytes": 181185,
+   "scriptSha256": "e89884cc993bca4408f05c7050d1cd6df1fdf29f41e44726b1d06e4b04c499e7",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "co-08": {
+   "file": "co-08.mp3",
+   "durationS": 41.61,
+   "bytes": 166452,
+   "scriptSha256": "73848551ff47b1e0de3be4578a67c4c63eb4441501845cd92d874348373ae540",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "co-09": {
+   "file": "co-09.mp3",
+   "durationS": 41.72,
+   "bytes": 166870,
+   "scriptSha256": "52b082461bccd42b5e04bf4293c601e4f7255d9654fe3f29d8751d47a57996b7",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "ct-01": {
+   "file": "ct-01.mp3",
+   "durationS": 39.84,
+   "bytes": 159347,
+   "scriptSha256": "78571fe3ccb8d752dacdd2ed35917eef789aa0565737af8d643882eff9627bed",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ct-02": {
+   "file": "ct-02.mp3",
+   "durationS": 37.59,
+   "bytes": 150361,
+   "scriptSha256": "41bc493b20a6a98c84e2699e2f03bb981e6585af421c3200151d28eb2debd501",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "ct-03": {
+   "file": "ct-03.mp3",
+   "durationS": 47.93,
+   "bytes": 191739,
+   "scriptSha256": "cb342663c5bc156f29aeeb26700732c8863278a7b4e5b33aad5478da6f01dcc7",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "ct-04": {
+   "file": "ct-04.mp3",
+   "durationS": 37.2,
+   "bytes": 148793,
+   "scriptSha256": "8faedc252f1632c9c24eb22ec54648fd602a44e121c71131e6632182b3b52625",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ct-05": {
+   "file": "ct-05.mp3",
+   "durationS": 45.37,
+   "bytes": 181499,
+   "scriptSha256": "75198e361f70f9f0636e3abc9432f3f82ca54079cfe885d422dc53353bf75712",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "ct-06": {
+   "file": "ct-06.mp3",
+   "durationS": 47.33,
+   "bytes": 189336,
+   "scriptSha256": "8e661607b3c25cd45b46a04a0d2c5313e03ff0915c2df846ca88d71c700e8ef7",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "ct-07": {
+   "file": "ct-07.mp3",
+   "durationS": 36.02,
+   "bytes": 144091,
+   "scriptSha256": "71cb67ad497d32304ae69657355debfd926fe2a4121f89b8fe7c886523b292bc",
+   "scriptWords": 86,
+   "basis": "stored:wikipedia"
+  },
+  "ct-08": {
+   "file": "ct-08.mp3",
+   "durationS": 38.64,
+   "bytes": 154540,
+   "scriptSha256": "5a65d53e43bf6d88496b958523555a20b6b06e70f2ed5ae2a2b587d1564244e2",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ct-09": {
+   "file": "ct-09.mp3",
+   "durationS": 40.44,
+   "bytes": 161750,
+   "scriptSha256": "38faf64f39e0601e9b987214c7324145e16849022b4fe509c057176e61cd4eba",
+   "scriptWords": 93,
+   "basis": "stored:plaque"
+  },
+  "de-01": {
+   "file": "de-01.mp3",
+   "durationS": 44.98,
+   "bytes": 179931,
+   "scriptSha256": "94b656d49e4e9939e8363fea05f5068304432dedd108c5b230dabeabe9239a5a",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "de-02": {
+   "file": "de-02.mp3",
+   "durationS": 38.03,
+   "bytes": 152137,
+   "scriptSha256": "03e6936f8acd8e50983ac777deae68c97c5777acd1487a95c91e48726c25978a",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "de-03": {
+   "file": "de-03.mp3",
+   "durationS": 38.5,
+   "bytes": 154018,
+   "scriptSha256": "1c9bf2e489eea9d990f690dc4c9d8f3417627640df4e0c2cffe92062ffbce332",
+   "scriptWords": 90,
+   "basis": "stored:plaque"
+  },
+  "de-04": {
+   "file": "de-04.mp3",
+   "durationS": 39.47,
+   "bytes": 157884,
+   "scriptSha256": "98b9e6686d8658396d231a0683accf75de64393f4e545327e65d95a02f94bcdf",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "de-05": {
+   "file": "de-05.mp3",
+   "durationS": 43,
+   "bytes": 171990,
+   "scriptSha256": "ef5e5b968082f82ce7dd4767b0b61e4ba1a3f9ffeef866d475d72466ead7adfd",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "de-06": {
+   "file": "de-06.mp3",
+   "durationS": 51.51,
+   "bytes": 206054,
+   "scriptSha256": "682ae4ce89a779cb32f25778ea15822384251df776dc125fc23364c9ae704af3",
+   "scriptWords": 123,
+   "basis": "stored:plaque"
+  },
+  "de-07": {
+   "file": "de-07.mp3",
+   "durationS": 47.52,
+   "bytes": 190067,
+   "scriptSha256": "0bc30db8a5a8a630be39ba8985405d8f404e8ce896ff4d79f7466222866b52f2",
+   "scriptWords": 127,
+   "basis": "stored:plaque"
+  },
+  "de-08": {
+   "file": "de-08.mp3",
+   "durationS": 40.39,
+   "bytes": 161541,
+   "scriptSha256": "406d8f263db1ade1f56ce0476e2905a4e738f267c23107458b44febecca8b197",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "de-09": {
+   "file": "de-09.mp3",
+   "durationS": 42.58,
+   "bytes": 170318,
+   "scriptSha256": "e26a1671098b99ebd689a5e571011617adce9e8d1432b8b336fea374e6131261",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "fl-01": {
+   "file": "fl-01.mp3",
+   "durationS": 41.12,
+   "bytes": 164467,
+   "scriptSha256": "4b9ac1580233a4945b7baef1cc06cf5ff411b6a0efb75a0231308882fc09c46d",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "fl-02": {
+   "file": "fl-02.mp3",
+   "durationS": 41.67,
+   "bytes": 166661,
+   "scriptSha256": "d4507b1b917388a5a847ba0e2e3efff49c3bebde0ff418afa876513c4fc261e2",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "fl-03": {
+   "file": "fl-03.mp3",
+   "durationS": 38.9,
+   "bytes": 155585,
+   "scriptSha256": "a5133315dec5c3a60f7e0f40cb2af89e168145ede4dcb4495d32b2b022129495",
+   "scriptWords": 95,
+   "basis": "stored:wikipedia"
+  },
+  "fl-04": {
+   "file": "fl-04.mp3",
+   "durationS": 44.17,
+   "bytes": 176692,
+   "scriptSha256": "72de1efbbb6cea21dca45190578ff973fab88f8be7a94034508ce42e3f79c902",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "fl-05": {
+   "file": "fl-05.mp3",
+   "durationS": 36,
+   "bytes": 143987,
+   "scriptSha256": "fcc17904f0eb5a95bb05d748634e7267a122666c56d5a62e54dbac9fb110a768",
+   "scriptWords": 94,
+   "basis": "stored:wikipedia"
+  },
+  "fl-06": {
+   "file": "fl-06.mp3",
+   "durationS": 41.46,
+   "bytes": 165825,
+   "scriptSha256": "220f648fa3f8ef8fb52f63d8839145f43a648f5c0f72ae4aba2aa59a8cfe8339",
+   "scriptWords": 99,
+   "basis": "stored:plaque"
+  },
+  "fl-07": {
+   "file": "fl-07.mp3",
+   "durationS": 44.3,
+   "bytes": 177215,
+   "scriptSha256": "6f2f182fbc14630ba290f59d81113c62fd6338740a87f113c4f84855e9c8c89c",
+   "scriptWords": 102,
+   "basis": "stored:wikipedia"
+  },
+  "fl-08": {
+   "file": "fl-08.mp3",
+   "durationS": 35.42,
+   "bytes": 141688,
+   "scriptSha256": "6f34caaf6a6910965a277bbe1a555668168c0168ac5bc99e225866ef951a926d",
+   "scriptWords": 91,
+   "basis": "stored:plaque"
+  },
+  "fl-09": {
+   "file": "fl-09.mp3",
+   "durationS": 43.47,
+   "bytes": 173871,
+   "scriptSha256": "8d287ea5cef79bfb2e948a361bdfb18b2c3f4f6386bf495c9914c44ab7b832af",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "ga-01": {
+   "file": "ga-01.mp3",
+   "durationS": 40.33,
+   "bytes": 161332,
+   "scriptSha256": "f8cff60291a456339a00db9b60a89fabda2607290a3ac86f920af7ebb02fc88d",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "ga-02": {
+   "file": "ga-02.mp3",
+   "durationS": 58.46,
+   "bytes": 233848,
+   "scriptSha256": "dd007677feee0e0ca4a9abc26d3c75345512d0b347bbb1679e9bc822f85478b4",
+   "scriptWords": 118,
+   "basis": "stored:plaque"
+  },
+  "ga-03": {
+   "file": "ga-03.mp3",
+   "durationS": 41.59,
+   "bytes": 166348,
+   "scriptSha256": "2a1b2d02f0fe4a1fd803fbeb380485d57b9fee3de40394d71185aa9aa4a6abfd",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "ga-04": {
+   "file": "ga-04.mp3",
+   "durationS": 41.2,
+   "bytes": 164780,
+   "scriptSha256": "cf47f9a5d07ff7d2c2db2747c3394c8f146b4ac00c219b7b8f100a9e5c00ee58",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ga-05": {
+   "file": "ga-05.mp3",
+   "durationS": 42.4,
+   "bytes": 169587,
+   "scriptSha256": "78895ce6e618f9776d94f2d26e9c588e2d91e9d0da41ee88220205b22727b5e0",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "ga-06": {
+   "file": "ga-06.mp3",
+   "durationS": 44.51,
+   "bytes": 178051,
+   "scriptSha256": "c3c027c2846dcd1b998fa93eaf8b99e4a71f87366e0e42c929a30012a293c8fe",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "ga-07": {
+   "file": "ga-07.mp3",
+   "durationS": 46.24,
+   "bytes": 184947,
+   "scriptSha256": "70dffd7a4b5ef27545b764f776052071456452b86f389c392ad236e51e6debdf",
+   "scriptWords": 119,
+   "basis": "stored:plaque"
+  },
+  "ga-08": {
+   "file": "ga-08.mp3",
+   "durationS": 54.75,
+   "bytes": 219011,
+   "scriptSha256": "89aac487d80e45980217c3f8259674bd5e7fb1506f4a722c2ff9f7ad90792175",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "ga-09": {
+   "file": "ga-09.mp3",
+   "durationS": 44.67,
+   "bytes": 178678,
+   "scriptSha256": "44c73c96c2b0b5db01fadc349e0afcecc7cd4f3e9d8c9d2c5844ec2b96e4956b",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "hi-01": {
+   "file": "hi-01.mp3",
+   "durationS": 38.35,
+   "bytes": 153391,
+   "scriptSha256": "e20f3c343b3641c3f5fae9cd6172b931e2677ca38632bef61b28c0dbabbc6318",
+   "scriptWords": 95,
+   "basis": "stored:wikipedia"
+  },
+  "hi-02": {
+   "file": "hi-02.mp3",
+   "durationS": 37.46,
+   "bytes": 149838,
+   "scriptSha256": "b6483661868bc48bee876c7584bad6e0cfee524276d65eda8ac00afd8b3b6d03",
+   "scriptWords": 99,
+   "basis": "stored:wikipedia"
+  },
+  "hi-03": {
+   "file": "hi-03.mp3",
+   "durationS": 37.43,
+   "bytes": 149734,
+   "scriptSha256": "dd28680ddaa99aebd87ac777f58ba2defaa18fd743508bcb29b8e17a2ce3f666",
+   "scriptWords": 89,
+   "basis": "stored:wikipedia"
+  },
+  "hi-04": {
+   "file": "hi-04.mp3",
+   "durationS": 33.99,
+   "bytes": 135941,
+   "scriptSha256": "72c4ece8525e960cc87cf84b2b459acca5c27e5fd80e1db47cef10ed7c60e75f",
+   "scriptWords": 92,
+   "basis": "stored:wikipedia"
+  },
+  "hi-05": {
+   "file": "hi-05.mp3",
+   "durationS": 34.3,
+   "bytes": 137195,
+   "scriptSha256": "7982e9fae24bd49f3bf3c2f41c47d8a5c1cb33388c5f8941b9ff455ded502a4d",
+   "scriptWords": 93,
+   "basis": "stored:wikipedia"
+  },
+  "hi-06": {
+   "file": "hi-06.mp3",
+   "durationS": 35.92,
+   "bytes": 143673,
+   "scriptSha256": "8e13f9b039f4fc5df3ab005f577a71cd52e28ec4a27abfe5b0376aa0776919b9",
+   "scriptWords": 92,
+   "basis": "stored:wikipedia"
+  },
+  "hi-07": {
+   "file": "hi-07.mp3",
+   "durationS": 37.88,
+   "bytes": 151510,
+   "scriptSha256": "b2c92075b3b363b5dc268ebd218418a1fad6d8d0d6728e3788eb2ee3752e2538",
+   "scriptWords": 84,
+   "basis": "stored:brief"
+  },
+  "hi-08": {
+   "file": "hi-08.mp3",
+   "durationS": 37.54,
+   "bytes": 150152,
+   "scriptSha256": "fc5468f6ffb4635bf547a6b9e91edaaa747e89ea0ec176dfa0c65259a0d564c4",
+   "scriptWords": 93,
+   "basis": "stored:wikipedia"
+  },
+  "hi-09": {
+   "file": "hi-09.mp3",
+   "durationS": 42.5,
+   "bytes": 170005,
+   "scriptSha256": "572f0bce17812df27a77ef5169ef208e47b4e422114b3c50a41979c145e7d909",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "id-01": {
+   "file": "id-01.mp3",
+   "durationS": 42.27,
+   "bytes": 169064,
+   "scriptSha256": "b3cd24749fb01d258d5f0b13997731fdf13f86df6fa339bd8403581d61cbf478",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "id-02": {
+   "file": "id-02.mp3",
+   "durationS": 44.67,
+   "bytes": 178678,
+   "scriptSha256": "d9b802e016f7f5e4956bf7aa8ac9291dc824066a8e9d94017ecbf570c72dd09f",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "id-03": {
+   "file": "id-03.mp3",
+   "durationS": 37.36,
+   "bytes": 149420,
+   "scriptSha256": "4aede040fae650ffe930e29df038b31ebea030cc691de4719593d2d4b4ed4783",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "id-04": {
+   "file": "id-04.mp3",
+   "durationS": 48.01,
+   "bytes": 192052,
+   "scriptSha256": "3828eb3ebb079dfbd40eb865f789f880b78b97a0c75d08181ff25d2c27f55108",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "id-05": {
+   "file": "id-05.mp3",
+   "durationS": 41.74,
+   "bytes": 166975,
+   "scriptSha256": "c43041ef7bb936f8e2fd210ca63a1367a570bcc61620004ed7d88295d32fae04",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "id-06": {
+   "file": "id-06.mp3",
+   "durationS": 41.67,
+   "bytes": 166661,
+   "scriptSha256": "90f5bcb23417616c713a9b7001516d92a493195f42975f12b6deb3e20fac6d9e",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "id-07": {
+   "file": "id-07.mp3",
+   "durationS": 44.07,
+   "bytes": 176274,
+   "scriptSha256": "fa3d492d119fcdc7f032a8e73570a58915530ce39ef477d4c0cc50b84d69c7e6",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "id-08": {
+   "file": "id-08.mp3",
+   "durationS": 37.96,
+   "bytes": 151824,
+   "scriptSha256": "bb9b5fefafb9340f3d2696a5edea9452ed482a42e20b5b8d17498a61a3dc39f9",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "id-09": {
+   "file": "id-09.mp3",
+   "durationS": 35.81,
+   "bytes": 143256,
+   "scriptSha256": "c86d280d02388c93bf65ef12b90451e16d4848a280c6b9cd976898f722e3dbc6",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "il-01": {
+   "file": "il-01.mp3",
+   "durationS": 49.74,
+   "bytes": 198949,
+   "scriptSha256": "15a087ef1e366e9c14e408afeb5d9b4fb4efe3deb5ccb2a2a28f3369ccf19bd3",
+   "scriptWords": 125,
+   "basis": "stored:plaque"
+  },
+  "il-02": {
+   "file": "il-02.mp3",
+   "durationS": 39.84,
+   "bytes": 159347,
+   "scriptSha256": "4b1575bff8dda24d99afbf594e4708765437c9ce25b369735f7beff93fce6a8f",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "il-03": {
+   "file": "il-03.mp3",
+   "durationS": 32.91,
+   "bytes": 131657,
+   "scriptSha256": "320dec164c24eb48c582863023b1a36a105ff0d8d423a2fdd229c964c333e758",
+   "scriptWords": 98,
+   "basis": "stored:wikipedia"
+  },
+  "il-04": {
+   "file": "il-04.mp3",
+   "durationS": 47.67,
+   "bytes": 190694,
+   "scriptSha256": "7b6ae17aa5c9494f28d7dae8576a0af799383ccafe6c52cfaddbab678c6eea9b",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "il-05": {
+   "file": "il-05.mp3",
+   "durationS": 41.53,
+   "bytes": 166139,
+   "scriptSha256": "eb696b39d5d6db0b6f7a6cf7d84f6d67f1062cf8e2ca73ab466f1eb7751ce7cb",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "il-06": {
+   "file": "il-06.mp3",
+   "durationS": 35.71,
+   "bytes": 142838,
+   "scriptSha256": "1e13ba60a1c4ed2f7d197d69a50d101c5183e7a7d2fbd3a59f479a5575ace029",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "il-07": {
+   "file": "il-07.mp3",
+   "durationS": 46.86,
+   "bytes": 187455,
+   "scriptSha256": "e7e62735a7bb2881f4fac6509b146853117e87c8af4fc9b38c2fec6a3afce060",
+   "scriptWords": 118,
+   "basis": "stored:plaque"
+  },
+  "il-08": {
+   "file": "il-08.mp3",
+   "durationS": 42.66,
+   "bytes": 170632,
+   "scriptSha256": "5a4cb5423603163810433ea71eaa55e58ea0e579bb6df5edd056bccbced1ea9f",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "il-09": {
+   "file": "il-09.mp3",
+   "durationS": 42.32,
+   "bytes": 169273,
+   "scriptSha256": "3c7a2f79e735bf968f99c8261e0f347072c088c584856e2310f983f965222671",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "in-01": {
+   "file": "in-01.mp3",
+   "durationS": 47.26,
+   "bytes": 189022,
+   "scriptSha256": "76251653c1499b6ae76a4091fd6eadded7584680b3745f317b0a04291369003e",
+   "scriptWords": 119,
+   "basis": "stored:plaque"
+  },
+  "in-02": {
+   "file": "in-02.mp3",
+   "durationS": 47.07,
+   "bytes": 188291,
+   "scriptSha256": "e2036208472a22878bc32f114079e7f4b599d169b4d9b4880842a248d5580fec",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "in-03": {
+   "file": "in-03.mp3",
+   "durationS": 45.3,
+   "bytes": 181185,
+   "scriptSha256": "de44c814ab624845bc813d95ea0cc68d0f4871dbbf903d9655c23e18cf450358",
+   "scriptWords": 107,
+   "basis": "stored:wikipedia"
+  },
+  "in-04": {
+   "file": "in-04.mp3",
+   "durationS": 37.54,
+   "bytes": 150152,
+   "scriptSha256": "4a3a014dab837d05eea6ba936f17860ce4bc45d3ae19d5c62c50dd405cdfa9cd",
+   "scriptWords": 91,
+   "basis": "stored:wikipedia"
+  },
+  "in-05": {
+   "file": "in-05.mp3",
+   "durationS": 34.46,
+   "bytes": 137822,
+   "scriptSha256": "ae3fc8f4f8be38543d82350313a54bb0c90d419d936bd0fb67a0d098268107e9",
+   "scriptWords": 90,
+   "basis": "stored:plaque"
+  },
+  "in-06": {
+   "file": "in-06.mp3",
+   "durationS": 44.3,
+   "bytes": 177215,
+   "scriptSha256": "dd1324d7b6aaa6f721c2adc61923fa3b1a2a8708a1c216615eea10f50005ef75",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "in-07": {
+   "file": "in-07.mp3",
+   "durationS": 46.16,
+   "bytes": 184633,
+   "scriptSha256": "d37fa91318b7f4c66265255f422b0f38101cb67af5b6a4b98e5cb06822661edb",
+   "scriptWords": 119,
+   "basis": "stored:plaque"
+  },
+  "in-08": {
+   "file": "in-08.mp3",
+   "durationS": 39.86,
+   "bytes": 159451,
+   "scriptSha256": "9006025e4af2e82715483a5577f625423ae71529684fcb1f019c18294e92e095",
+   "scriptWords": 97,
+   "basis": "stored:plaque"
+  },
+  "in-09": {
+   "file": "in-09.mp3",
+   "durationS": 39.11,
+   "bytes": 156421,
+   "scriptSha256": "99e11460099ba6cc874b1a6066d95d5ab624fc27457aac45a798b759b62a5a24",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "ia-01": {
+   "file": "ia-01.mp3",
+   "durationS": 46.86,
+   "bytes": 187455,
+   "scriptSha256": "5fc1abf30b3277fc0d281e809995ce5ca4d5c7c04a897e5b52fa41d8fa762033",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "ia-02": {
+   "file": "ia-02.mp3",
+   "durationS": 46.34,
+   "bytes": 185365,
+   "scriptSha256": "909f33a0760de99008a78c23413f6504a5ede4e20057271ff7a9b5af587a50f6",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ia-03": {
+   "file": "ia-03.mp3",
+   "durationS": 35.58,
+   "bytes": 142315,
+   "scriptSha256": "391905f9345dd60f1c2b59d2e7679d5a284982a86b625214fc195b2447e1abb2",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "ia-04": {
+   "file": "ia-04.mp3",
+   "durationS": 41.51,
+   "bytes": 166034,
+   "scriptSha256": "d0abf62bd4bbf1110cd7db5bd54db4628a38ffbd3adb91c4c8065897767b7899",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ia-05": {
+   "file": "ia-05.mp3",
+   "durationS": 42.19,
+   "bytes": 168751,
+   "scriptSha256": "4b0fa5a58ca562beb1c80024eab1fa400c87ad915834eb42910ceff58c634bf0",
+   "scriptWords": 119,
+   "basis": "stored:plaque"
+  },
+  "ia-06": {
+   "file": "ia-06.mp3",
+   "durationS": 42.66,
+   "bytes": 170632,
+   "scriptSha256": "25ed280caed3f97b86bf57244ac63eef36ff90708b606bcdd117f7998cf7b607",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "ia-07": {
+   "file": "ia-07.mp3",
+   "durationS": 44.17,
+   "bytes": 176692,
+   "scriptSha256": "8bb317a4ee4395827d46fd8d7bdfb7d77227fb2652a70d204b9cc603bd833758",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "ia-08": {
+   "file": "ia-08.mp3",
+   "durationS": 52.14,
+   "bytes": 208562,
+   "scriptSha256": "812b6420884e755820e549730da20b35aa13c204ebb938935c127e6dc57e4de9",
+   "scriptWords": 124,
+   "basis": "stored:plaque"
+  },
+  "ia-09": {
+   "file": "ia-09.mp3",
+   "durationS": 48.01,
+   "bytes": 192052,
+   "scriptSha256": "cdb3632ec817464f881d9373806bb0e5b37bf5dab09751888b09b262c2ed199b",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "ks-01": {
+   "file": "ks-01.mp3",
+   "durationS": 39.65,
+   "bytes": 158616,
+   "scriptSha256": "029d3880765d143b230f30f2e86f71ca677f4bcd437c6080ec4dbc60775f72db",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "ks-02": {
+   "file": "ks-02.mp3",
+   "durationS": 43.55,
+   "bytes": 174184,
+   "scriptSha256": "dd89e300609291f9d32ed0d5c53c5ae31a8b6c9fe33ca4a8d92f964de48b4c8b",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "ks-03": {
+   "file": "ks-03.mp3",
+   "durationS": 42.34,
+   "bytes": 169378,
+   "scriptSha256": "a866cda101cb96f685ad01e74d9313214a3f0011677594dae0ce530c8f07cf67",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ks-04": {
+   "file": "ks-04.mp3",
+   "durationS": 46.03,
+   "bytes": 184111,
+   "scriptSha256": "04642f1821923cb1649d89df6206777ca385098f6aec26f058f2044e1e398079",
+   "scriptWords": 122,
+   "basis": "stored:plaque"
+  },
+  "ks-05": {
+   "file": "ks-05.mp3",
+   "durationS": 37.77,
+   "bytes": 151092,
+   "scriptSha256": "53bd52274debdc3fbf7cf7125013cd2f9f0a6bc27c5369a05f3e247b8c3a3a92",
+   "scriptWords": 99,
+   "basis": "stored:plaque"
+  },
+  "ks-06": {
+   "file": "ks-06.mp3",
+   "durationS": 42.71,
+   "bytes": 170841,
+   "scriptSha256": "00251ec2e0c5030b5826ab0d84a11805f84867230272c6c9868696d507e27d41",
+   "scriptWords": 121,
+   "basis": "stored:plaque"
+  },
+  "ks-07": {
+   "file": "ks-07.mp3",
+   "durationS": 43.31,
+   "bytes": 173244,
+   "scriptSha256": "6733b0a0937de47337443dcc6eb3c9b59177f6313a6b7151a0c1b995a0857e1d",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "ks-08": {
+   "file": "ks-08.mp3",
+   "durationS": 51.38,
+   "bytes": 205531,
+   "scriptSha256": "892be448cc1a7969ae0f0200ca011bb8766ba7c4e3b081fe2853c2a159662df3",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "ks-09": {
+   "file": "ks-09.mp3",
+   "durationS": 45.56,
+   "bytes": 182230,
+   "scriptSha256": "febdab96d47e18e76e93c37f556cdbc7808f660ce9813ff4bbb9445bc75792b3",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "ky-01": {
+   "file": "ky-01.mp3",
+   "durationS": 34.22,
+   "bytes": 136882,
+   "scriptSha256": "11ed17db8960561ad09580e452fa9dd9d1f7b8a364ac300cd8461b0d594ade57",
+   "scriptWords": 81,
+   "basis": "stored:wikipedia"
+  },
+  "ky-02": {
+   "file": "ky-02.mp3",
+   "durationS": 50.63,
+   "bytes": 202501,
+   "scriptSha256": "90f1865c535d7e1c64abba51be88da672b42724a4434a6baf2329f1cdde209b0",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "ky-03": {
+   "file": "ky-03.mp3",
+   "durationS": 43.42,
+   "bytes": 173662,
+   "scriptSha256": "8ce03498dd8a16f1293665a3a479e04e2f4c2fc7109e41f9ca1fa0d360adcaa5",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "ky-04": {
+   "file": "ky-04.mp3",
+   "durationS": 50.99,
+   "bytes": 203964,
+   "scriptSha256": "27205b137e22b35a04bd736353e7cc160137738df0339f3304c4168a99b6f77e",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "ky-05": {
+   "file": "ky-05.mp3",
+   "durationS": 52.22,
+   "bytes": 208875,
+   "scriptSha256": "8e4c5907cafdae8c1342232b29e75a4500dedf1af9f0aa5d83b2ed154da5119e",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "ky-06": {
+   "file": "ky-06.mp3",
+   "durationS": 45.04,
+   "bytes": 180140,
+   "scriptSha256": "bc8a401472e657b9c360b9104e4c693f29688ef30549b902670340153f639a4b",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "ky-07": {
+   "file": "ky-07.mp3",
+   "durationS": 45.98,
+   "bytes": 183902,
+   "scriptSha256": "b76a22ef5617a3ddb2a93a5d4787e35e7c566259ea4101fae65ce28410323b23",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ky-08": {
+   "file": "ky-08.mp3",
+   "durationS": 41.95,
+   "bytes": 167811,
+   "scriptSha256": "df4c83bb3ec3cb6608f416cdd756ac9c98cad1c304f53e5516f070f60e97f0eb",
+   "scriptWords": 93,
+   "basis": "stored:plaque"
+  },
+  "ky-09": {
+   "file": "ky-09.mp3",
+   "durationS": 40.59,
+   "bytes": 162377,
+   "scriptSha256": "478593a7edfe55405f9a6e58818c87145dc32267cb0cc6f9418f2cb1fd4c13d8",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "la-01": {
+   "file": "la-01.mp3",
+   "durationS": 38.56,
+   "bytes": 154227,
+   "scriptSha256": "e26426c356704e913e1ef96d33871edc9dfcf1b759ef00abb125ae95b3f1f662",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "la-02": {
+   "file": "la-02.mp3",
+   "durationS": 45.04,
+   "bytes": 180140,
+   "scriptSha256": "a4b3335fed2d405a6734fa9d522d33656ca98e93403051e94f6fe4cede0f4979",
+   "scriptWords": 99,
+   "basis": "stored:wikipedia"
+  },
+  "la-03": {
+   "file": "la-03.mp3",
+   "durationS": 47.67,
+   "bytes": 190694,
+   "scriptSha256": "81cb777b18b3593908f4862da39598b0d066c3ec5860660e92f041b5d49faae2",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "la-04": {
+   "file": "la-04.mp3",
+   "durationS": 40.15,
+   "bytes": 160601,
+   "scriptSha256": "24481d3298ff946aded911cfb78d74c821e407e818cec109c0122de414c204ff",
+   "scriptWords": 108,
+   "basis": "stored:wikipedia"
+  },
+  "la-05": {
+   "file": "la-05.mp3",
+   "durationS": 45.45,
+   "bytes": 181812,
+   "scriptSha256": "0ac646581ebdf04281d16d21df5c27f43b874d50f65d2879e2020af1ed919d0f",
+   "scriptWords": 99,
+   "basis": "stored:plaque"
+  },
+  "la-06": {
+   "file": "la-06.mp3",
+   "durationS": 38.35,
+   "bytes": 153391,
+   "scriptSha256": "4c4034f799e31ef528b3fc0ea69792f912e85d9074fc98b3b3fb15a512095062",
+   "scriptWords": 93,
+   "basis": "stored:plaque"
+  },
+  "la-07": {
+   "file": "la-07.mp3",
+   "durationS": 46.47,
+   "bytes": 185887,
+   "scriptSha256": "8d3440f5169760f8844b258fdc6e436fada10db9641be0f4590ea3a9e11f5c3f",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "la-08": {
+   "file": "la-08.mp3",
+   "durationS": 35.34,
+   "bytes": 141375,
+   "scriptSha256": "92c5048b4372777d1ec064014ae10f8161fd627ae4224b523b6285309ed2f55a",
+   "scriptWords": 82,
+   "basis": "stored:plaque"
+  },
+  "la-09": {
+   "file": "la-09.mp3",
+   "durationS": 42.32,
+   "bytes": 169273,
+   "scriptSha256": "e581a192b07590b7cba7004c0c404875d2cad75f35d59f2fd1604936da6bd2da",
+   "scriptWords": 119,
+   "basis": "stored:plaque"
+  },
+  "me-01": {
+   "file": "me-01.mp3",
+   "durationS": 36.15,
+   "bytes": 144614,
+   "scriptSha256": "1274572ebb9c7f4b192384bae55bb570005094cd910c9709bcfcf1ff4f254e75",
+   "scriptWords": 92,
+   "basis": "stored:wikipedia"
+  },
+  "me-02": {
+   "file": "me-02.mp3",
+   "durationS": 37.15,
+   "bytes": 148584,
+   "scriptSha256": "ff63c3a282878e2f590cfb34d061613c4602bc28a51dc43a52af1f340831afbf",
+   "scriptWords": 93,
+   "basis": "stored:wikipedia"
+  },
+  "me-03": {
+   "file": "me-03.mp3",
+   "durationS": 41.46,
+   "bytes": 165825,
+   "scriptSha256": "0d63d94046c228f911ccc9262cc6faa4f7e7a58ead58dadf0b60e985459e7994",
+   "scriptWords": 110,
+   "basis": "stored:wikipedia"
+  },
+  "me-04": {
+   "file": "me-04.mp3",
+   "durationS": 39.84,
+   "bytes": 159347,
+   "scriptSha256": "b643d0a5f14c1c118e35e5107c5faafbfcae2feefa177b110ad3e9fb5ee2b659",
+   "scriptWords": 95,
+   "basis": "stored:wikipedia"
+  },
+  "me-05": {
+   "file": "me-05.mp3",
+   "durationS": 37.22,
+   "bytes": 148898,
+   "scriptSha256": "7d064d4a74b9c41b29baac9c82de0b2faadabbb2f3748d9dbcf52ea7f70efe30",
+   "scriptWords": 100,
+   "basis": "stored:wikipedia"
+  },
+  "me-06": {
+   "file": "me-06.mp3",
+   "durationS": 33.99,
+   "bytes": 135941,
+   "scriptSha256": "1801c3443504007b008bda49aea1b6359c47d6ce78ba5331a3a38fde9f092102",
+   "scriptWords": 93,
+   "basis": "stored:wikipedia"
+  },
+  "me-07": {
+   "file": "me-07.mp3",
+   "durationS": 34.51,
+   "bytes": 138031,
+   "scriptSha256": "3a0f52fc7f6fc0db9ed58b2d85fa7a9afe02555fe59aad9808e59cb8e02d2406",
+   "scriptWords": 85,
+   "basis": "stored:wikipedia"
+  },
+  "me-08": {
+   "file": "me-08.mp3",
+   "durationS": 26.54,
+   "bytes": 106162,
+   "scriptSha256": "915a0206b56971cb71154b0e81a56172f31febb21145ae263407d27e473b0fc3",
+   "scriptWords": 71,
+   "basis": "stored:wikipedia"
+  },
+  "me-09": {
+   "file": "me-09.mp3",
+   "durationS": 35.81,
+   "bytes": 143256,
+   "scriptSha256": "d0f0e42cd9a5e351b8419fdd6461298043ab2354df7968b04fbece1a47cd46b3",
+   "scriptWords": 90,
+   "basis": "stored:wikipedia"
+  },
+  "md-01": {
+   "file": "md-01.mp3",
+   "durationS": 41.38,
+   "bytes": 165512,
+   "scriptSha256": "e42c9c51bd48d2a697de23c7ad931a17af6e0a22a3bfa5b03e214af3e8c29dc4",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "md-02": {
+   "file": "md-02.mp3",
+   "durationS": 44.59,
+   "bytes": 178364,
+   "scriptSha256": "892503a32c2027c92a69311bb5a84418ae8feec5ba318977ec10b9f9b6afff2b",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "md-03": {
+   "file": "md-03.mp3",
+   "durationS": 41.27,
+   "bytes": 165094,
+   "scriptSha256": "0d7173ff0ebc9fa7af94fd1332e85454ba30782b5808bbad7c49e41c3aa85b63",
+   "scriptWords": 97,
+   "basis": "stored:plaque"
+  },
+  "md-04": {
+   "file": "md-04.mp3",
+   "durationS": 47.23,
+   "bytes": 188918,
+   "scriptSha256": "8391ac07f37ec872a95d581c88d125f0a46d3392b38ddc7bf56ccc666b0438ba",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "md-05": {
+   "file": "md-05.mp3",
+   "durationS": 37.69,
+   "bytes": 150779,
+   "scriptSha256": "56eeead26261cf9cbc3eeb83867699afa481e27ed7e7c57e0b281cbbc825c643",
+   "scriptWords": 90,
+   "basis": "stored:wikipedia"
+  },
+  "md-06": {
+   "file": "md-06.mp3",
+   "durationS": 37.09,
+   "bytes": 148376,
+   "scriptSha256": "9066e65d1e1ee2f1d8304cc5f794802eb14f8dcbbd39c0592d5165376ec24be5",
+   "scriptWords": 93,
+   "basis": "stored:plaque"
+  },
+  "md-07": {
+   "file": "md-07.mp3",
+   "durationS": 42.79,
+   "bytes": 171154,
+   "scriptSha256": "fb161ed5ac1313ec43bf3a567af524ba6f948f23c6d9f2e50a31e0d70c5fdfa2",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "md-08": {
+   "file": "md-08.mp3",
+   "durationS": 37.22,
+   "bytes": 148898,
+   "scriptSha256": "0ab21ddcfb7255ec15dbd6974e97cae425a4a001e9b3212b40bc83c940389370",
+   "scriptWords": 93,
+   "basis": "stored:wikipedia"
+  },
+  "md-09": {
+   "file": "md-09.mp3",
+   "durationS": 39.78,
+   "bytes": 159138,
+   "scriptSha256": "2a830c6bc3929375d51990f5d146e756135e6ea606e95b94418013c01094829d",
+   "scriptWords": 91,
+   "basis": "stored:wikipedia"
+  },
+  "ma-01": {
+   "file": "ma-01.mp3",
+   "durationS": 41.27,
+   "bytes": 165094,
+   "scriptSha256": "5b8cdece8e85c0ac3be2bfdea594cd302321169da5ea32b57c0aef234defaf29",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "ma-02": {
+   "file": "ma-02.mp3",
+   "durationS": 43.26,
+   "bytes": 173035,
+   "scriptSha256": "afaa80d337957937acbab9d24b497715cf370b35e73f7e1bfb9bade12757fa4e",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ma-03": {
+   "file": "ma-03.mp3",
+   "durationS": 33.93,
+   "bytes": 135732,
+   "scriptSha256": "785c6ee6c604d790dde0468d019014d9208fd04c3ba5bf62bb06df84ae75bc9b",
+   "scriptWords": 89,
+   "basis": "stored:wikipedia"
+  },
+  "ma-04": {
+   "file": "ma-04.mp3",
+   "durationS": 38.9,
+   "bytes": 155585,
+   "scriptSha256": "84c030cef0600b04aaa802fcfecde5a9276fbaf693f8f3d8e537975a93a0c27d",
+   "scriptWords": 94,
+   "basis": "stored:plaque"
+  },
+  "ma-05": {
+   "file": "ma-05.mp3",
+   "durationS": 46.16,
+   "bytes": 184633,
+   "scriptSha256": "7829eb83120d105f8d981e9a8e9b4fe937b12e71a5e60f586f7e7fb455608956",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "ma-06": {
+   "file": "ma-06.mp3",
+   "durationS": 40.18,
+   "bytes": 160705,
+   "scriptSha256": "f4930ef85d2b8ea3f2a8598c30c86574a5151dc1ed884aba68f453655344bf09",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "ma-07": {
+   "file": "ma-07.mp3",
+   "durationS": 52.72,
+   "bytes": 210860,
+   "scriptSha256": "f1f84479697446924bb4b531a87bf063c042e1b91d72ac726ae9951dc95d8f8b",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "ma-08": {
+   "file": "ma-08.mp3",
+   "durationS": 51.54,
+   "bytes": 206158,
+   "scriptSha256": "14f1edf88f683987d2f0be4e2bdb0033a6372918b45a5c4bef80aff4cd0825cf",
+   "scriptWords": 115,
+   "basis": "stored:plaque"
+  },
+  "ma-09": {
+   "file": "ma-09.mp3",
+   "durationS": 36.47,
+   "bytes": 145868,
+   "scriptSha256": "7399c8204a190511b6e7343313c213ce2ee61078c4d39d2f2cb43c05396c8b51",
+   "scriptWords": 90,
+   "basis": "stored:plaque"
+  },
+  "mi-01": {
+   "file": "mi-01.mp3",
+   "durationS": 46.03,
+   "bytes": 184111,
+   "scriptSha256": "0ca8c500eee550a683473058296b1b30c1b5beaecdab718143fca3b070de1373",
+   "scriptWords": 124,
+   "basis": "stored:plaque"
+  },
+  "mi-02": {
+   "file": "mi-02.mp3",
+   "durationS": 49.4,
+   "bytes": 197590,
+   "scriptSha256": "5fc61df3417f56b38d1a6faedd40bdc3cc81cb23007c4d2dfa3bfec808ee8512",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "mi-03": {
+   "file": "mi-03.mp3",
+   "durationS": 45.14,
+   "bytes": 180558,
+   "scriptSha256": "6724ea9c6bcb90955ad99a49efed01650c8c3be6a66d96bdd969a7a2fe25316d",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "mi-04": {
+   "file": "mi-04.mp3",
+   "durationS": 46.86,
+   "bytes": 187455,
+   "scriptSha256": "cf8ceed62e3c5663fee29b2212dbb0b18bf3a57ae712d39fd09b7869e5a6ea69",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "mi-05": {
+   "file": "mi-05.mp3",
+   "durationS": 42.27,
+   "bytes": 169064,
+   "scriptSha256": "a29a795cddc4d9673935c0fc511b98a85c903f9180bcd2f32f5b61546b14a95b",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "mi-06": {
+   "file": "mi-06.mp3",
+   "durationS": 58.54,
+   "bytes": 234162,
+   "scriptSha256": "c93f83378bde07aed402f27ec3fd547f0fe292526e817b7de912b333b29af037",
+   "scriptWords": 120,
+   "basis": "stored:plaque"
+  },
+  "mi-07": {
+   "file": "mi-07.mp3",
+   "durationS": 42.71,
+   "bytes": 170841,
+   "scriptSha256": "c500ce7bbab99283c93de3325d3eb55b521a42b8ff1cbfb77d1e9c9e923565db",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "mi-08": {
+   "file": "mi-08.mp3",
+   "durationS": 40.39,
+   "bytes": 161541,
+   "scriptSha256": "f88003a85e4a6c85af522206f1449ffafd1d7ad7c0de2394e1323388d6097571",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "mi-09": {
+   "file": "mi-09.mp3",
+   "durationS": 45.74,
+   "bytes": 182962,
+   "scriptSha256": "51a509063c04ea686532df64bc4ff68cf10319b6a7b56979f408852d461c6431",
+   "scriptWords": 115,
+   "basis": "stored:plaque"
+  },
+  "mn-01": {
+   "file": "mn-01.mp3",
+   "durationS": 41.12,
+   "bytes": 164467,
+   "scriptSha256": "63cd157b906582013316d0845286373c32c6f1a8e3b070d68eb5ccfba0650918",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "mn-02": {
+   "file": "mn-02.mp3",
+   "durationS": 43.23,
+   "bytes": 172931,
+   "scriptSha256": "cdc01f910dbeca566885d660226d203b8fe32b27d88905f7a204a24e26ecb8b0",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "mn-03": {
+   "file": "mn-03.mp3",
+   "durationS": 47.7,
+   "bytes": 190798,
+   "scriptSha256": "67be345136eec24ac124a7d56c01e224864d7c76b51ef83c3ce91038dfb0b3fc",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "mn-04": {
+   "file": "mn-04.mp3",
+   "durationS": 43.18,
+   "bytes": 172722,
+   "scriptSha256": "9fb8453c5cf7003b56114e6156c7c6e40182e56de5cee3614114817b99437967",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "mn-05": {
+   "file": "mn-05.mp3",
+   "durationS": 47.67,
+   "bytes": 190694,
+   "scriptSha256": "f7167a5b08a236165a4ce5147cdb7676f19df96834958367d936276b478ca3e2",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "mn-06": {
+   "file": "mn-06.mp3",
+   "durationS": 44.62,
+   "bytes": 178469,
+   "scriptSha256": "59b3c3f8522f0fb22d10cc5c371d2b9369c9324789f6251f09715b6d62ff5c78",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "mn-07": {
+   "file": "mn-07.mp3",
+   "durationS": 41.59,
+   "bytes": 166348,
+   "scriptSha256": "f419b635b397b028659001cfdde68a9bd597c14377deb1fa22bcdc2cc5ea244d",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "mn-08": {
+   "file": "mn-08.mp3",
+   "durationS": 43.68,
+   "bytes": 174707,
+   "scriptSha256": "54715850f35eff30108b7d7d936090fba0c92e86e985d99749e4a33bc10f12d6",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "mn-09": {
+   "file": "mn-09.mp3",
+   "durationS": 46.63,
+   "bytes": 186514,
+   "scriptSha256": "1807aa4e3d784efce160b4624f5e6f7dfbd4a86e6bdd2077706aa2e39852ece2",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "ms-01": {
+   "file": "ms-01.mp3",
+   "durationS": 41.22,
+   "bytes": 164885,
+   "scriptSha256": "292db434fe339b7336a7e0f4780d3fb9f3c8e1eebb2ffe51b39c1d94278dde87",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "ms-02": {
+   "file": "ms-02.mp3",
+   "durationS": 43.94,
+   "bytes": 175752,
+   "scriptSha256": "6276645bf0ec387b797b1b7dc6b8660ae7bd5fb748214fdf756d74b3ea932e6b",
+   "scriptWords": 118,
+   "basis": "stored:plaque"
+  },
+  "ms-03": {
+   "file": "ms-03.mp3",
+   "durationS": 38.11,
+   "bytes": 152451,
+   "scriptSha256": "c3eddc8482f085dcc481bc5f95b65174bad7bd26ef74097988281a136e0ea7e9",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "ms-04": {
+   "file": "ms-04.mp3",
+   "durationS": 47.86,
+   "bytes": 191425,
+   "scriptSha256": "989a9c291bfbe2545b35d6117e9721c08db031873bf30b66f9e36e928c5a962b",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "ms-05": {
+   "file": "ms-05.mp3",
+   "durationS": 44.46,
+   "bytes": 177842,
+   "scriptSha256": "918b2bc3ca59439468d3dc4f5739de6825e20b1c5ab5214623c7dd1caa86592f",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "ms-06": {
+   "file": "ms-06.mp3",
+   "durationS": 59.45,
+   "bytes": 237819,
+   "scriptSha256": "da0bc58221cec2b6a1079da54f95ec337d721cf50b144df1cb7f8a42d01838ee",
+   "scriptWords": 126,
+   "basis": "stored:plaque"
+  },
+  "ms-07": {
+   "file": "ms-07.mp3",
+   "durationS": 39.92,
+   "bytes": 159660,
+   "scriptSha256": "77e4f3d29349c2739610fdde8cafa965509659277d55957566e3268e89d0fc04",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "ms-08": {
+   "file": "ms-08.mp3",
+   "durationS": 48.54,
+   "bytes": 194142,
+   "scriptSha256": "fbebfb09a1d94d2b23c721e384560b1d99d2d7e366035765dd9ceffc43784977",
+   "scriptWords": 115,
+   "basis": "stored:plaque"
+  },
+  "ms-09": {
+   "file": "ms-09.mp3",
+   "durationS": 40.33,
+   "bytes": 161332,
+   "scriptSha256": "479582359e0a1aba878c4fcc2a7dab956956563d8f9a9f13134325d903b2be82",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "mo-01": {
+   "file": "mo-01.mp3",
+   "durationS": 37.22,
+   "bytes": 148898,
+   "scriptSha256": "767ef11cd3801e4115b1b4b335f8b1a5041a48167a530ea93989c71c2435447f",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "mo-02": {
+   "file": "mo-02.mp3",
+   "durationS": 32.08,
+   "bytes": 128313,
+   "scriptSha256": "b4b960dca5e218f0af4c12c72b7ad3a364303b37852f5b9185d81c6d9c8f95d7",
+   "scriptWords": 99,
+   "basis": "stored:wikipedia"
+  },
+  "mo-03": {
+   "file": "mo-03.mp3",
+   "durationS": 40.59,
+   "bytes": 162377,
+   "scriptSha256": "ff00d4d6aa8f8b83eaec6f634f316f80054b87b33918a47c1c46d549ad083381",
+   "scriptWords": 98,
+   "basis": "stored:wikipedia"
+  },
+  "mo-04": {
+   "file": "mo-04.mp3",
+   "durationS": 39.11,
+   "bytes": 156421,
+   "scriptSha256": "010ac97cc8c228c0a294e08dce027fa1dd0a326715bf3cc45a29285bf6696290",
+   "scriptWords": 97,
+   "basis": "stored:plaque"
+  },
+  "mo-05": {
+   "file": "mo-05.mp3",
+   "durationS": 41.2,
+   "bytes": 164780,
+   "scriptSha256": "5d250cbc70812e998cc462195e5bc8059578bc9d661748f06199802e9b344c7c",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "mo-06": {
+   "file": "mo-06.mp3",
+   "durationS": 41.38,
+   "bytes": 165512,
+   "scriptSha256": "d9076e37718e0d688b796aa6f01f2eae33a17d18bca56380df151b3fc2acff92",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "mo-07": {
+   "file": "mo-07.mp3",
+   "durationS": 41.04,
+   "bytes": 164153,
+   "scriptSha256": "4f1869116c8c960e0c1fd87b8b5a6b80cb4f2169de6044dd1babf0b1a05617b3",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "mo-08": {
+   "file": "mo-08.mp3",
+   "durationS": 36.68,
+   "bytes": 146704,
+   "scriptSha256": "d6d82257a5b7179b2661692ea9b8fa26e560e57b4ab8b752d128d8cf3d96d522",
+   "scriptWords": 97,
+   "basis": "stored:wikipedia"
+  },
+  "mo-09": {
+   "file": "mo-09.mp3",
+   "durationS": 44.15,
+   "bytes": 176588,
+   "scriptSha256": "16a5a3d3276499f99ac8e1d911048c8d8793e7b37797dbde10eeab4e3fe3ef28",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "mt-01": {
+   "file": "mt-01.mp3",
+   "durationS": 36.31,
+   "bytes": 145241,
+   "scriptSha256": "40372b7ae5ba273e55fc0a73be05d4474864b2c5e9c4f47225ea173966db5d35",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "mt-02": {
+   "file": "mt-02.mp3",
+   "durationS": 41.72,
+   "bytes": 166870,
+   "scriptSha256": "b347844fa1cd710e0576c95aea3efb37948f61fe540dd9efedc55c8ac3e4b5a0",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "mt-03": {
+   "file": "mt-03.mp3",
+   "durationS": 41.8,
+   "bytes": 167184,
+   "scriptSha256": "25a261b705376f95dab0c323ef42f1f13693f16f41527d4e96f438516bc05ac6",
+   "scriptWords": 121,
+   "basis": "stored:plaque"
+  },
+  "mt-04": {
+   "file": "mt-04.mp3",
+   "durationS": 46.92,
+   "bytes": 187664,
+   "scriptSha256": "a8ec067e1a457a8585421c1247101fba43dba916bfb252b315ca8e2c75d1410b",
+   "scriptWords": 118,
+   "basis": "stored:plaque"
+  },
+  "mt-05": {
+   "file": "mt-05.mp3",
+   "durationS": 42.58,
+   "bytes": 170318,
+   "scriptSha256": "68c782ae4f820d5432fa7654d94c2c0912580a5ae7b925da473e6100f828eb01",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "mt-06": {
+   "file": "mt-06.mp3",
+   "durationS": 57.31,
+   "bytes": 229251,
+   "scriptSha256": "eddd089fc4411f23f8dbe12c419bd1928413c96fd02e33647a788a508229a9ad",
+   "scriptWords": 125,
+   "basis": "stored:plaque"
+  },
+  "mt-07": {
+   "file": "mt-07.mp3",
+   "durationS": 45.11,
+   "bytes": 180454,
+   "scriptSha256": "9a3d03b0f29087812e4a5804129fd2d3437ccaf5fed3887bf792e75f8eddda31",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "mt-08": {
+   "file": "mt-08.mp3",
+   "durationS": 38.37,
+   "bytes": 153496,
+   "scriptSha256": "59136efe5ee7d0df70660c834844d7728b9ccfe34bc3cff9b89f43f546f709b6",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "mt-09": {
+   "file": "mt-09.mp3",
+   "durationS": 46.92,
+   "bytes": 187664,
+   "scriptSha256": "2b811f55677528ff24e7ad874a2f22473a2a3c87934b39746bca3aa858bb52b4",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "ne-01": {
+   "file": "ne-01.mp3",
+   "durationS": 43.6,
+   "bytes": 174393,
+   "scriptSha256": "fa31e5e167335f9e222ef8e2532becf858403b30eb8343d6750281ee8e7681ba",
+   "scriptWords": 119,
+   "basis": "stored:plaque"
+  },
+  "ne-02": {
+   "file": "ne-02.mp3",
+   "durationS": 48.88,
+   "bytes": 195500,
+   "scriptSha256": "c3e52b6a4738fb1caba7c5f7a2489e4577d9faa2f1d963bdc5098579bf278294",
+   "scriptWords": 126,
+   "basis": "stored:plaque"
+  },
+  "ne-03": {
+   "file": "ne-03.mp3",
+   "durationS": 45.22,
+   "bytes": 180872,
+   "scriptSha256": "a200d4b418115ea10a7bd2fa28f126a587116b9cc3ab65be6f6fd7051ac5049f",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "ne-04": {
+   "file": "ne-04.mp3",
+   "durationS": 39.11,
+   "bytes": 156421,
+   "scriptSha256": "b143a6fc147bb07f33e1cbfb66c3c4ec0f1194cffd45cbc22842475c9ad4a5fc",
+   "scriptWords": 100,
+   "basis": "stored:wikipedia"
+  },
+  "ne-05": {
+   "file": "ne-05.mp3",
+   "durationS": 46.92,
+   "bytes": 187664,
+   "scriptSha256": "8fc8b803a780e8119c32ccbe1e7eaadbce78788d64637bac42e78391c200caf8",
+   "scriptWords": 115,
+   "basis": "stored:plaque"
+  },
+  "ne-06": {
+   "file": "ne-06.mp3",
+   "durationS": 41.3,
+   "bytes": 165198,
+   "scriptSha256": "56008d6de3b46fff1403296f7d214b9177c724dc1bea6472b96cb952d3b870ff",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "ne-07": {
+   "file": "ne-07.mp3",
+   "durationS": 43.78,
+   "bytes": 175125,
+   "scriptSha256": "8e17928c8fdd9f99322870479e212cae8ecc6d9f40df959a85092df6ed2588a3",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "ne-08": {
+   "file": "ne-08.mp3",
+   "durationS": 41.12,
+   "bytes": 164467,
+   "scriptSha256": "a9ac28384403042eab7f1eea557da3b8b871099f3a53275bf5f34831bde5a643",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "ne-09": {
+   "file": "ne-09.mp3",
+   "durationS": 38.74,
+   "bytes": 154958,
+   "scriptSha256": "3a01326291662e68c3f3f7124e648a89fa094151f2268f7870503cf183bb2f64",
+   "scriptWords": 99,
+   "basis": "stored:wikipedia"
+  },
+  "nv-01": {
+   "file": "nv-01.mp3",
+   "durationS": 48.98,
+   "bytes": 195918,
+   "scriptSha256": "f03085d23d602731c390e752aeeb9c8ca473277290003e27314fce43b8451bbf",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "nv-02": {
+   "file": "nv-02.mp3",
+   "durationS": 30.8,
+   "bytes": 123193,
+   "scriptSha256": "4ba70a44d58add64eff84c9b67d1533caed74631d3517b2c206822a0f140514a",
+   "scriptWords": 81,
+   "basis": "stored:wikipedia"
+  },
+  "nv-03": {
+   "file": "nv-03.mp3",
+   "durationS": 43.7,
+   "bytes": 174811,
+   "scriptSha256": "8df37379368e1aeb17a9561f416d27be8a37e7d09bdb0124f3f31dbce4ba6445",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "nv-04": {
+   "file": "nv-04.mp3",
+   "durationS": 38.64,
+   "bytes": 154540,
+   "scriptSha256": "b2129d5dfee78b780aecd37e6977c2e694d4c5d2db299870b28ad07b5ac5e4f8",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "nv-05": {
+   "file": "nv-05.mp3",
+   "durationS": 32.65,
+   "bytes": 130612,
+   "scriptSha256": "349692fcff9d554a1f87f8713da61d0f2092ea50f5f685b9efd84f98efa2429f",
+   "scriptWords": 87,
+   "basis": "stored:plaque"
+  },
+  "nv-06": {
+   "file": "nv-06.mp3",
+   "durationS": 37.77,
+   "bytes": 151092,
+   "scriptSha256": "bb6f2ede84ef772590f88b74f05e02e8b44cefc806771916f4ce6bc3d667b243",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "nv-07": {
+   "file": "nv-07.mp3",
+   "durationS": 44.36,
+   "bytes": 177424,
+   "scriptSha256": "b8ea1fb04ca55fdcb7879f7f0ee6b74f3cd0da0dc291f097e8128d601c1be4b8",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "nv-08": {
+   "file": "nv-08.mp3",
+   "durationS": 43.02,
+   "bytes": 172095,
+   "scriptSha256": "dcd4380505d1f490f2502cf74e13c727fb27a459abd57f15ce61e7b7062843dd",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "nv-09": {
+   "file": "nv-09.mp3",
+   "durationS": 43.26,
+   "bytes": 173035,
+   "scriptSha256": "2d74cbfbe2b46fd41dbbe526aa716c7f002f61e12abbe99ada13b48477e2b88e",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "nh-01": {
+   "file": "nh-01.mp3",
+   "durationS": 43.26,
+   "bytes": 173035,
+   "scriptSha256": "d81b21d009bb21e7dbb5bc3cd70134ba49e4616e5b772a2e4d7a88de80d8324f",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "nh-02": {
+   "file": "nh-02.mp3",
+   "durationS": 41.38,
+   "bytes": 165512,
+   "scriptSha256": "967f67cebd69844817ebd6ea6fdee2b32867f0f6269004bd4a8c4d49784512d6",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "nh-03": {
+   "file": "nh-03.mp3",
+   "durationS": 37.38,
+   "bytes": 149525,
+   "scriptSha256": "ac1feb960bdc2dbf301162c61cbba95f5cc5bfa245d9ae95a4c9516196bc2838",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "nh-04": {
+   "file": "nh-04.mp3",
+   "durationS": 40.25,
+   "bytes": 161019,
+   "scriptSha256": "67f20b3d4c5ad438e0cb9d11cedaf04cd0094003e6e68711643c77f80857fa57",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "nh-05": {
+   "file": "nh-05.mp3",
+   "durationS": 37.36,
+   "bytes": 149420,
+   "scriptSha256": "243638dbbba9b0de8c2130b48a3c06aa6a37a2d7b1bca85bfc42b559f6f1e618",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "nh-06": {
+   "file": "nh-06.mp3",
+   "durationS": 41.04,
+   "bytes": 164153,
+   "scriptSha256": "49131c8284559e63102c80954a7b6ee0bf52dbef98fe601f0d32fc26bb1b48a0",
+   "scriptWords": 97,
+   "basis": "stored:plaque"
+  },
+  "nh-07": {
+   "file": "nh-07.mp3",
+   "durationS": 44.43,
+   "bytes": 177737,
+   "scriptSha256": "4c986097e32c92a73888e4329e7f55db3b367ea8e6eb49231af1cfd148a4e83f",
+   "scriptWords": 94,
+   "basis": "stored:plaque"
+  },
+  "nh-08": {
+   "file": "nh-08.mp3",
+   "durationS": 40.44,
+   "bytes": 161750,
+   "scriptSha256": "a00314ea630d38b40c8f4a089fe03c3f43ecde5df75f81e6d81ff7447930a585",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "nh-09": {
+   "file": "nh-09.mp3",
+   "durationS": 44.02,
+   "bytes": 176065,
+   "scriptSha256": "9300ce83b00c5ed1f7d0453322b836687be5d238dbe23a1ddbdaa6f284279567",
+   "scriptWords": 119,
+   "basis": "stored:plaque"
+  },
+  "nj-01": {
+   "file": "nj-01.mp3",
+   "durationS": 29.47,
+   "bytes": 117864,
+   "scriptSha256": "60fbf810dc033f518b01ea6329ff631dcc787cfd68fde72b96cd37a7696731ea",
+   "scriptWords": 78,
+   "basis": "stored:wikipedia"
+  },
+  "nj-02": {
+   "file": "nj-02.mp3",
+   "durationS": 35.11,
+   "bytes": 140434,
+   "scriptSha256": "787478aa5bb4e83f20046bc8c139c4b5db2e07af8b3ab1aa122ff071f546427f",
+   "scriptWords": 83,
+   "basis": "stored:wikipedia"
+  },
+  "nj-03": {
+   "file": "nj-03.mp3",
+   "durationS": 37.36,
+   "bytes": 149420,
+   "scriptSha256": "d780b4e01c3ed32d33a9dcb8fa580c1a4a17fc71943b5193ee0609760ce25fe2",
+   "scriptWords": 97,
+   "basis": "stored:wikipedia"
+  },
+  "nj-04": {
+   "file": "nj-04.mp3",
+   "durationS": 32.31,
+   "bytes": 129254,
+   "scriptSha256": "89817bf2ed0ebb7afdcf41b189dfcd90dc0913becfaae8907b2481bd28c28e70",
+   "scriptWords": 89,
+   "basis": "stored:wikipedia"
+  },
+  "nj-05": {
+   "file": "nj-05.mp3",
+   "durationS": 38.03,
+   "bytes": 152137,
+   "scriptSha256": "36b1620e745801f48d83652d4656ca2fcbfb21f93b5aa5bfa0d9f5bb86fc41c6",
+   "scriptWords": 104,
+   "basis": "stored:wikipedia"
+  },
+  "nj-06": {
+   "file": "nj-06.mp3",
+   "durationS": 38.74,
+   "bytes": 154958,
+   "scriptSha256": "939de574f3cc0513d1ce2a91b3e9e516402e07c7bd3a76fea98819954b736f93",
+   "scriptWords": 88,
+   "basis": "stored:wikipedia"
+  },
+  "nj-07": {
+   "file": "nj-07.mp3",
+   "durationS": 32.76,
+   "bytes": 131030,
+   "scriptSha256": "9bb5f907ace9758c11e9bf4a1a7e9a2298361e9acb51ad19369aa19cdc3b471f",
+   "scriptWords": 92,
+   "basis": "stored:wikipedia"
+  },
+  "nj-08": {
+   "file": "nj-08.mp3",
+   "durationS": 34.22,
+   "bytes": 136882,
+   "scriptSha256": "ac259cca1dc27e9ed0258062109c046d8bcd0548f8ec6f8c890b8fe7b0bc4379",
+   "scriptWords": 83,
+   "basis": "stored:wikipedia"
+  },
+  "nj-09": {
+   "file": "nj-09.mp3",
+   "durationS": 36.83,
+   "bytes": 147331,
+   "scriptSha256": "d3ff653b6303a4fde344f9422358b9167a1b6d8ce551e20dc30c26161cdbf402",
+   "scriptWords": 83,
+   "basis": "stored:wikipedia"
+  },
+  "nm-01": {
+   "file": "nm-01.mp3",
+   "durationS": 44.51,
+   "bytes": 178051,
+   "scriptSha256": "49c4a95c1894ed7f344f392a17cd017b8d950ebf5cee2ddd7c560889deab00e8",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "nm-02": {
+   "file": "nm-02.mp3",
+   "durationS": 44.02,
+   "bytes": 176065,
+   "scriptSha256": "d9956a051bd46c81b104b16eefa6c1a1658525b0e93443bca473d2e0a25f9ffa",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "nm-03": {
+   "file": "nm-03.mp3",
+   "durationS": 33.52,
+   "bytes": 134060,
+   "scriptSha256": "83f2fa7032277e949564348f2937739650e31451b17f26f9c8c60fd9f30ddb1d",
+   "scriptWords": 90,
+   "basis": "stored:plaque"
+  },
+  "nm-04": {
+   "file": "nm-04.mp3",
+   "durationS": 39.94,
+   "bytes": 159765,
+   "scriptSha256": "717800460420fa86dbf75ae83be8db8cf40f0093f4bb6e4017d52d575f8fbda8",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "nm-05": {
+   "file": "nm-05.mp3",
+   "durationS": 44.83,
+   "bytes": 179304,
+   "scriptSha256": "dea0558cb6e6f32a6521fad4344f33a01f7f2ce982445de05d74c7ade010e94e",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "nm-06": {
+   "file": "nm-06.mp3",
+   "durationS": 52.35,
+   "bytes": 209398,
+   "scriptSha256": "6a733776db3e29b66cc16293b8fac5debeff4b4c02f1d54c26052f7b8cf3ef25",
+   "scriptWords": 122,
+   "basis": "stored:plaque"
+  },
+  "nm-07": {
+   "file": "nm-07.mp3",
+   "durationS": 50.47,
+   "bytes": 201874,
+   "scriptSha256": "f0a21114bf63cd85815db20e1b7ed4d784663f40fc0e403281b889e5022aadf5",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "nm-08": {
+   "file": "nm-08.mp3",
+   "durationS": 44.51,
+   "bytes": 178051,
+   "scriptSha256": "f66adcd60619cbde4d7eda8f11297c9f76aa4632fda6635fd86643e1afbd971c",
+   "scriptWords": 99,
+   "basis": "stored:plaque"
+  },
+  "nm-09": {
+   "file": "nm-09.mp3",
+   "durationS": 46.18,
+   "bytes": 184738,
+   "scriptSha256": "8f3da400a2713367f1680b2f0a2b3913fc265007e54af90545d1d9eb768537ad",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "ny-01": {
+   "file": "ny-01.mp3",
+   "durationS": 38.37,
+   "bytes": 153496,
+   "scriptSha256": "737608c9bbb0d50bc9f46db807278ccda1d1e0eae5db738f866dda0d3b9fe86d",
+   "scriptWords": 90,
+   "basis": "stored:plaque"
+  },
+  "ny-02": {
+   "file": "ny-02.mp3",
+   "durationS": 46.42,
+   "bytes": 185678,
+   "scriptSha256": "d2bdc7b0aefe3bb5d4eba63efe86142d4ec227878f506df031300bebb871b8e8",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "ny-03": {
+   "file": "ny-03.mp3",
+   "durationS": 45.79,
+   "bytes": 183171,
+   "scriptSha256": "fd905855a986412d7ff7576118a4b5346f48d52bcc294c0f43a4d9d62aa7893c",
+   "scriptWords": 120,
+   "basis": "stored:plaque"
+  },
+  "ny-04": {
+   "file": "ny-04.mp3",
+   "durationS": 37.83,
+   "bytes": 151301,
+   "scriptSha256": "5745230f561efdfe3fd9ace4d0f98ed8df5f3fe5b0d58ffcccf910dd2cc145d6",
+   "scriptWords": 97,
+   "basis": "stored:wikipedia"
+  },
+  "ny-05": {
+   "file": "ny-05.mp3",
+   "durationS": 33.7,
+   "bytes": 134792,
+   "scriptSha256": "75d68b0ba7453814b5c083bb10fdae530edc0e066d03c9855b6b185b4896de71",
+   "scriptWords": 91,
+   "basis": "stored:wikipedia"
+  },
+  "ny-06": {
+   "file": "ny-06.mp3",
+   "durationS": 46.79,
+   "bytes": 187141,
+   "scriptSha256": "279c5ef0ba9ab717365aaa4af12a604b8efdcff88efe326dc2f41bce44697fd8",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ny-07": {
+   "file": "ny-07.mp3",
+   "durationS": 43.91,
+   "bytes": 175647,
+   "scriptSha256": "5fe60f63896a8fd7062cfadb2365ab313321683cb44517d06d7a295059b3a26b",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "ny-08": {
+   "file": "ny-08.mp3",
+   "durationS": 44.9,
+   "bytes": 179618,
+   "scriptSha256": "434ea7af9872db812310408b5a128276fe0972f28d11e67a3d800ebb5e7d340c",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ny-09": {
+   "file": "ny-09.mp3",
+   "durationS": 34.3,
+   "bytes": 137195,
+   "scriptSha256": "6943b6c3ec90da7920ef7807e6b0611f41a3b616ce6daf63aaaaed0f41c10c09",
+   "scriptWords": 102,
+   "basis": "stored:wikipedia"
+  },
+  "nc-01": {
+   "file": "nc-01.mp3",
+   "durationS": 38.74,
+   "bytes": 154958,
+   "scriptSha256": "d52b9f5a0e05dde7ace9104472d070eb803afd74fd7237da31eec0cd66535b12",
+   "scriptWords": 91,
+   "basis": "stored:wikipedia"
+  },
+  "nc-02": {
+   "file": "nc-02.mp3",
+   "durationS": 33.83,
+   "bytes": 135314,
+   "scriptSha256": "cbe5ce0982de38ed71535b54e2ef264579113ed45f486b04b891e503cc98c498",
+   "scriptWords": 99,
+   "basis": "stored:wikipedia"
+  },
+  "nc-03": {
+   "file": "nc-03.mp3",
+   "durationS": 36.99,
+   "bytes": 147958,
+   "scriptSha256": "1c969db670b20500ae58818dda8efac3b472856e3109de4f18c327ee82214c16",
+   "scriptWords": 88,
+   "basis": "stored:wikipedia"
+  },
+  "nc-04": {
+   "file": "nc-04.mp3",
+   "durationS": 45.71,
+   "bytes": 182857,
+   "scriptSha256": "8372a02ef2f43f4875d77ed88150c5d1006c33e0d0922468b26db00aff7c7270",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "nc-05": {
+   "file": "nc-05.mp3",
+   "durationS": 43,
+   "bytes": 171990,
+   "scriptSha256": "3417f320055cc3b026efde32caf7f2824e5bfd67c6ae2547456a61ae1c0c69d0",
+   "scriptWords": 103,
+   "basis": "stored:wikipedia"
+  },
+  "nc-06": {
+   "file": "nc-06.mp3",
+   "durationS": 45.43,
+   "bytes": 181708,
+   "scriptSha256": "e3268dbc5ee8b7d39b78044044fac61cf15393b413f8e94f6b350233b9417243",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "nc-07": {
+   "file": "nc-07.mp3",
+   "durationS": 34.06,
+   "bytes": 136255,
+   "scriptSha256": "c5d6095b7e5fb1db1c6f7e20214110fbc084f31bc092e0fba6f595686c02d910",
+   "scriptWords": 84,
+   "basis": "stored:wikipedia"
+  },
+  "nc-08": {
+   "file": "nc-08.mp3",
+   "durationS": 32.26,
+   "bytes": 129045,
+   "scriptSha256": "4dbbb7c5fdf4594359464e06474adfdb78bb33901eb305a7d992477c1c9240df",
+   "scriptWords": 87,
+   "basis": "stored:brief"
+  },
+  "nc-09": {
+   "file": "nc-09.mp3",
+   "durationS": 41.82,
+   "bytes": 167288,
+   "scriptSha256": "a9c209b7a5ee3796a04b5c80b731e0a00bc6b4afb519b6ec250f99c0927aa267",
+   "scriptWords": 98,
+   "basis": "stored:wikipedia"
+  },
+  "nd-01": {
+   "file": "nd-01.mp3",
+   "durationS": 41.2,
+   "bytes": 164780,
+   "scriptSha256": "24dbac6148888c7fd3a3d7b937e5a1fc1f4644efbfd2d18274fb77871f4b72d0",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "nd-02": {
+   "file": "nd-02.mp3",
+   "durationS": 50.26,
+   "bytes": 201038,
+   "scriptSha256": "16698d2695ad3336fbeb7203356678d54afce9deaae07b2d6f70ddf656772025",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "nd-03": {
+   "file": "nd-03.mp3",
+   "durationS": 40.1,
+   "bytes": 160392,
+   "scriptSha256": "f4e6a0e876b91e0e1db8879d9291c51957c9db003f0341993cceb6303b269baf",
+   "scriptWords": 99,
+   "basis": "stored:wikipedia"
+  },
+  "nd-04": {
+   "file": "nd-04.mp3",
+   "durationS": 36.23,
+   "bytes": 144927,
+   "scriptSha256": "336aa7bb5fd44104fdb041d36c30df3cc6c1931b3181b3baf9f3aa6ca0033caa",
+   "scriptWords": 97,
+   "basis": "stored:plaque"
+  },
+  "nd-05": {
+   "file": "nd-05.mp3",
+   "durationS": 39.05,
+   "bytes": 156212,
+   "scriptSha256": "35b425f01447073b2bb56aff01635519d806b76c0f37feba69d012bf94b36f25",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "nd-06": {
+   "file": "nd-06.mp3",
+   "durationS": 37.59,
+   "bytes": 150361,
+   "scriptSha256": "e7178596479361311a1e30bfe1ee613e03a55acb86afa181a121f0d893f5006c",
+   "scriptWords": 90,
+   "basis": "stored:brief"
+  },
+  "nd-07": {
+   "file": "nd-07.mp3",
+   "durationS": 34.8,
+   "bytes": 139180,
+   "scriptSha256": "85454c52d7395ac584c9809b2cf8aab8ae676903938b3bc1d85460514d4af45b",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "nd-08": {
+   "file": "nd-08.mp3",
+   "durationS": 36.6,
+   "bytes": 146390,
+   "scriptSha256": "1c669fef65816dd4cd8c126530dae59b21335f1b54581469819ade27f654c74c",
+   "scriptWords": 95,
+   "basis": "stored:brief"
+  },
+  "nd-09": {
+   "file": "nd-09.mp3",
+   "durationS": 41.2,
+   "bytes": 164780,
+   "scriptSha256": "d8b646c0962bd1b835b500d1dfcef3f2114db1565e0c3a5dbf9ae56f446b0ccc",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "oh-01": {
+   "file": "oh-01.mp3",
+   "durationS": 35.03,
+   "bytes": 140121,
+   "scriptSha256": "534c4dbf2747332f42d5c2dddb5eadeea807b94eabc53ac63000a768863515f5",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "oh-02": {
+   "file": "oh-02.mp3",
+   "durationS": 43.39,
+   "bytes": 173558,
+   "scriptSha256": "4730cad9220ea7933f5011d448a62140973ca788c256643900dc0690a4128371",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "oh-03": {
+   "file": "oh-03.mp3",
+   "durationS": 46.11,
+   "bytes": 184424,
+   "scriptSha256": "a88ac4236ce368609a6bc52d69733aaef9dce975b1c298c9f5594222416926fb",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "oh-04": {
+   "file": "oh-04.mp3",
+   "durationS": 36.83,
+   "bytes": 147331,
+   "scriptSha256": "8b67811c4980dc310635e6c5bc585da0236c27ab65786ce563429e2beb00994e",
+   "scriptWords": 96,
+   "basis": "stored:plaque"
+  },
+  "oh-05": {
+   "file": "oh-05.mp3",
+   "durationS": 40.18,
+   "bytes": 160705,
+   "scriptSha256": "6bba874e3463c3840455c020b68f0c53588f8ba5f5d596b7de00c79cb5e4a31c",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "oh-06": {
+   "file": "oh-06.mp3",
+   "durationS": 40.1,
+   "bytes": 160392,
+   "scriptSha256": "c6d7c1e1130d78c286cb1a42e8707f0aba752ccb45d8dc330ce41d8229641fdb",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "oh-07": {
+   "file": "oh-07.mp3",
+   "durationS": 35.19,
+   "bytes": 140748,
+   "scriptSha256": "eb6e1c4bec928e022669ac1c49b164ec0c06783f52d21d12c63c1342f4ca9662",
+   "scriptWords": 86,
+   "basis": "stored:wikipedia"
+  },
+  "oh-08": {
+   "file": "oh-08.mp3",
+   "durationS": 34.82,
+   "bytes": 139285,
+   "scriptSha256": "1407bca8653b47a1911c2f9ffcdeb7fc60147caa9d31e0fe14f705aea1f9d2ef",
+   "scriptWords": 91,
+   "basis": "stored:plaque"
+  },
+  "oh-09": {
+   "file": "oh-09.mp3",
+   "durationS": 46.94,
+   "bytes": 187768,
+   "scriptSha256": "1c6fd91bdf45bc3118393df1f56fd2a3b5007567cbe9351e545561b920e0457b",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "ok-01": {
+   "file": "ok-01.mp3",
+   "durationS": 45.79,
+   "bytes": 183171,
+   "scriptSha256": "49b74b99aa66f5962b3e811d617509feb212a4cc93779c575cdce1693d660ded",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "ok-02": {
+   "file": "ok-02.mp3",
+   "durationS": 39.78,
+   "bytes": 159138,
+   "scriptSha256": "598abe9be4a73c1ab4d2796bbd482903fbfdc48e67d27ffeddceeb5b3248a627",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ok-03": {
+   "file": "ok-03.mp3",
+   "durationS": 34.51,
+   "bytes": 138031,
+   "scriptSha256": "448c0e73955faa2cff8869f0c60bca42c9c83ddb2744ae6ab52ea7d405420674",
+   "scriptWords": 87,
+   "basis": "stored:plaque"
+  },
+  "ok-04": {
+   "file": "ok-04.mp3",
+   "durationS": 39.92,
+   "bytes": 159660,
+   "scriptSha256": "9efea12162dacf0bc40d62a3b9a0f6fa1c10dcffd86e0d4dc37cb97559facc24",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "ok-05": {
+   "file": "ok-05.mp3",
+   "durationS": 43.34,
+   "bytes": 173349,
+   "scriptSha256": "777fa2db1ec6f0db397d048a23c27d6e297add985a15ab4b142cb385b429ef36",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "ok-06": {
+   "file": "ok-06.mp3",
+   "durationS": 45.43,
+   "bytes": 181708,
+   "scriptSha256": "0f5642675a43602539d60f7dfd54eaa9689f1ec83c9e49f99c086e64bfab2b91",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "ok-07": {
+   "file": "ok-07.mp3",
+   "durationS": 42.21,
+   "bytes": 168856,
+   "scriptSha256": "a339be46f3d1598a68f2bed81304d2e7716d1139dcbed4a9ce9974333952c5d2",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "ok-08": {
+   "file": "ok-08.mp3",
+   "durationS": 46.84,
+   "bytes": 187350,
+   "scriptSha256": "2b5ccfd44bf3eccca3967f81b8eb7278b0494d6f824aeb43956fc545a91de404",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "ok-09": {
+   "file": "ok-09.mp3",
+   "durationS": 33.36,
+   "bytes": 133433,
+   "scriptSha256": "2a3ada68c410d779731674a640150c9253a60f4117f7be7044742381df0b64e2",
+   "scriptWords": 97,
+   "basis": "stored:plaque"
+  },
+  "or-01": {
+   "file": "or-01.mp3",
+   "durationS": 44.54,
+   "bytes": 178155,
+   "scriptSha256": "a6f688027ec7056a83ac20c4c066732005b115f0a31b673bf3b41f3cd6310d5a",
+   "scriptWords": 116,
+   "basis": "stored:wikipedia"
+  },
+  "or-02": {
+   "file": "or-02.mp3",
+   "durationS": 44.77,
+   "bytes": 179096,
+   "scriptSha256": "7f473a4be87ad09dbb9d2840ecd832fcb6000e6ba12484500ff374ab69637819",
+   "scriptWords": 93,
+   "basis": "stored:plaque"
+  },
+  "or-03": {
+   "file": "or-03.mp3",
+   "durationS": 42.81,
+   "bytes": 171259,
+   "scriptSha256": "b8924515acb0016256d32baead1c1a187802db8636ad5484a8782156cd00ce1c",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "or-04": {
+   "file": "or-04.mp3",
+   "durationS": 42.66,
+   "bytes": 170632,
+   "scriptSha256": "0b1f5e4d51642479d0e2be949359960a77b584f3d573b24b563f77330b2edaae",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "or-05": {
+   "file": "or-05.mp3",
+   "durationS": 44.98,
+   "bytes": 179931,
+   "scriptSha256": "a8098bb02408db0cc93c756590a1fd85858b2c98ce1c67f580feb3eb2a776cee",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "or-06": {
+   "file": "or-06.mp3",
+   "durationS": 38.9,
+   "bytes": 155585,
+   "scriptSha256": "a6382e29ea285d666c102ae49a17d85cf2e2a4eb2957e0c09923de4463693527",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "or-07": {
+   "file": "or-07.mp3",
+   "durationS": 36.99,
+   "bytes": 147958,
+   "scriptSha256": "2f72475d0b9f65762d5d2948e943d0155b1d5da44578515f4d42ed4b96340f1f",
+   "scriptWords": 89,
+   "basis": "stored:wikipedia"
+  },
+  "or-08": {
+   "file": "or-08.mp3",
+   "durationS": 42.06,
+   "bytes": 168229,
+   "scriptSha256": "7694116a37bbd5958d859a2e1155261c256e329e6fc38c602e07695663e5e2a0",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "or-09": {
+   "file": "or-09.mp3",
+   "durationS": 34.9,
+   "bytes": 139598,
+   "scriptSha256": "53c3a6ccee3dcbc115d2d24b0ebdfea4f3f716a74a2da338f26bf228b78011f4",
+   "scriptWords": 92,
+   "basis": "stored:brief"
+  },
+  "pa-01": {
+   "file": "pa-01.mp3",
+   "durationS": 40.59,
+   "bytes": 162377,
+   "scriptSha256": "52b5a0c8cf3bfbccb3f5eeef2bece8b697b40b44daafa11363a3cd044a5bb26b",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "pa-02": {
+   "file": "pa-02.mp3",
+   "durationS": 29.99,
+   "bytes": 119954,
+   "scriptSha256": "c6544a43458212ed626daca885ca3fa7820d09c2ce997f59870a9f33b0f34f04",
+   "scriptWords": 88,
+   "basis": "stored:wikipedia"
+  },
+  "pa-03": {
+   "file": "pa-03.mp3",
+   "durationS": 45.04,
+   "bytes": 180140,
+   "scriptSha256": "9c60874f21222dae05cd372ee0773d658dce858fab2b13bed2e7b7058e95e392",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "pa-04": {
+   "file": "pa-04.mp3",
+   "durationS": 41.38,
+   "bytes": 165512,
+   "scriptSha256": "8230fa3570196248ae902c15b4d599f7ea9e9605ef5c36e0157cac6e1b192c6a",
+   "scriptWords": 94,
+   "basis": "stored:wikipedia"
+  },
+  "pa-05": {
+   "file": "pa-05.mp3",
+   "durationS": 47.39,
+   "bytes": 189544,
+   "scriptSha256": "9fad28800dcf5dd11fc3627a7b5cfd7f38376d86102d65feae4461602b9ef3fd",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "pa-06": {
+   "file": "pa-06.mp3",
+   "durationS": 34.66,
+   "bytes": 138658,
+   "scriptSha256": "17e97b627306657c867be5d5a29e7429e605e0826e7cd613ed77fbc0bc2bdcb0",
+   "scriptWords": 83,
+   "basis": "stored:plaque"
+  },
+  "pa-07": {
+   "file": "pa-07.mp3",
+   "durationS": 42.87,
+   "bytes": 171468,
+   "scriptSha256": "63cb08b5f08ebe5e83d315dca2e36d7d03f687b38ca7a9f4c7a9162378004181",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "pa-08": {
+   "file": "pa-08.mp3",
+   "durationS": 36.1,
+   "bytes": 144405,
+   "scriptSha256": "696eac4052fdd98a51789ac6b176c0e4f3489e005975c318874dd04e4ff916b0",
+   "scriptWords": 91,
+   "basis": "stored:wikipedia"
+  },
+  "pa-09": {
+   "file": "pa-09.mp3",
+   "durationS": 35.42,
+   "bytes": 141688,
+   "scriptSha256": "17d196b1d575b505c7ea4d819fc93473634855e98181f241f27ade48d5651b47",
+   "scriptWords": 94,
+   "basis": "stored:plaque"
+  },
+  "ri-01": {
+   "file": "ri-01.mp3",
+   "durationS": 39.11,
+   "bytes": 156421,
+   "scriptSha256": "63d3c743dbae7a0f6d6312b0793915d9e6d14e95075e243b23e06ae50c9d8b5e",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "ri-02": {
+   "file": "ri-02.mp3",
+   "durationS": 45.04,
+   "bytes": 180140,
+   "scriptSha256": "9b4c1025ed109a7e50c689ce610cb2c3f35dbe3a62ea15638d01c32cab16edc2",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "ri-03": {
+   "file": "ri-03.mp3",
+   "durationS": 40.78,
+   "bytes": 163109,
+   "scriptSha256": "10a011d8f12da792f016fb16e9a5f4721c132a8b7b5521858d3466e862a63ee3",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "ri-04": {
+   "file": "ri-04.mp3",
+   "durationS": 33.1,
+   "bytes": 132389,
+   "scriptSha256": "7d7c00185db32cc9673bac858220a39cfcb09801eb0543c6dc49c33a976ba537",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "ri-05": {
+   "file": "ri-05.mp3",
+   "durationS": 41.3,
+   "bytes": 165198,
+   "scriptSha256": "382c38f5c39e04ebde56273a18032dd714530a42f4dcffa87eef43a7ec19206d",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ri-06": {
+   "file": "ri-06.mp3",
+   "durationS": 37.83,
+   "bytes": 151301,
+   "scriptSha256": "4c1f1ce915c8a1d6117b3134d31c368577f834abf560b362747936edb2b1d095",
+   "scriptWords": 97,
+   "basis": "stored:plaque"
+  },
+  "ri-07": {
+   "file": "ri-07.mp3",
+   "durationS": 43.76,
+   "bytes": 175020,
+   "scriptSha256": "58ce69ae67df5e227e1ef066659603166f7ea0811222fcfefd04c59367a9a1fb",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "ri-08": {
+   "file": "ri-08.mp3",
+   "durationS": 33.67,
+   "bytes": 134687,
+   "scriptSha256": "932fbf7780cead5b511cd2ac2b2fdfac9da26b0d9771540369b97889693a28d6",
+   "scriptWords": 87,
+   "basis": "stored:plaque"
+  },
+  "ri-09": {
+   "file": "ri-09.mp3",
+   "durationS": 39.42,
+   "bytes": 157675,
+   "scriptSha256": "0bb854e1821f5603bc105786ef59f3825035cc4aeee3f6405b0041e967cf8c11",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "sc-01": {
+   "file": "sc-01.mp3",
+   "durationS": 42.5,
+   "bytes": 170005,
+   "scriptSha256": "4d6527f0e6c99392152734c1036df9125539ae8b388a28e3a3a1eedb788c7f44",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "sc-02": {
+   "file": "sc-02.mp3",
+   "durationS": 44.36,
+   "bytes": 177424,
+   "scriptSha256": "832c7a266d96d7630965e634bfd8177ee1e315c1e79f582682783880af8efdd4",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "sc-03": {
+   "file": "sc-03.mp3",
+   "durationS": 41.98,
+   "bytes": 167915,
+   "scriptSha256": "bc4cdaefe4f3d42a89886ecaa93a84c6ec828697a13889cf3e30286cbc0347f4",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "sc-04": {
+   "file": "sc-04.mp3",
+   "durationS": 37.28,
+   "bytes": 149107,
+   "scriptSha256": "7667d16575771e61743bc84cfb2145834fe5c3060b04ac9a3364aeedf5c96084",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "sc-05": {
+   "file": "sc-05.mp3",
+   "durationS": 41.3,
+   "bytes": 165198,
+   "scriptSha256": "bda921c35f626e418a6eb261e145b38eba14f02e0a725681050fa725ad770b9f",
+   "scriptWords": 100,
+   "basis": "stored:wikipedia"
+  },
+  "sc-06": {
+   "file": "sc-06.mp3",
+   "durationS": 38.48,
+   "bytes": 153913,
+   "scriptSha256": "44a224b180a996dc1877f7edd7c08211f6e4dd75729c02e571e953838486efc9",
+   "scriptWords": 95,
+   "basis": "stored:plaque"
+  },
+  "sc-07": {
+   "file": "sc-07.mp3",
+   "durationS": 34.66,
+   "bytes": 138658,
+   "scriptSha256": "5593816b44876c84a4c0d3b1be94622088142694875e37c4cc0722018061ea16",
+   "scriptWords": 95,
+   "basis": "stored:plaque"
+  },
+  "sc-08": {
+   "file": "sc-08.mp3",
+   "durationS": 40.44,
+   "bytes": 161750,
+   "scriptSha256": "9a70c7a5c1d568475ba30753fbd787903d8177c469ded50b1aefd6211c77ef2a",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "sc-09": {
+   "file": "sc-09.mp3",
+   "durationS": 52.82,
+   "bytes": 211278,
+   "scriptSha256": "476872be7094dd56301e21c5555fec0e3ec9ffc55a0c746d1536f24bb4dd9256",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "sd-01": {
+   "file": "sd-01.mp3",
+   "durationS": 37.59,
+   "bytes": 150361,
+   "scriptSha256": "e188913b6a00b86466b9c47b617763fedd3a54ec7d07c494d047886e9bcb1df0",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "sd-02": {
+   "file": "sd-02.mp3",
+   "durationS": 41.38,
+   "bytes": 165512,
+   "scriptSha256": "07f39ec51739d7d93241b70e9830696e37837e52b21ed6773b394ffb26f552dc",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "sd-03": {
+   "file": "sd-03.mp3",
+   "durationS": 44.3,
+   "bytes": 177215,
+   "scriptSha256": "80f00ab518ab6532d4d57476e8cc34186ab4e15850cc87a3623ac78cc74fcbe2",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "sd-04": {
+   "file": "sd-04.mp3",
+   "durationS": 44.07,
+   "bytes": 176274,
+   "scriptSha256": "2484dd309328b20ed45040932c1bf0fe15fcc8bfec76d3a2f53cd868f85b5b5d",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "sd-05": {
+   "file": "sd-05.mp3",
+   "durationS": 44.75,
+   "bytes": 178991,
+   "scriptSha256": "1c0a813cdd1cbadb0cc4fa0754925162e247ebe0af3c534c03e71b07a1b1d42d",
+   "scriptWords": 117,
+   "basis": "stored:plaque"
+  },
+  "sd-06": {
+   "file": "sd-06.mp3",
+   "durationS": 40.7,
+   "bytes": 162795,
+   "scriptSha256": "2a5c597d9c3c20a3ab461fe93fc2f4441ed2f8744c93658ae078361748c61cda",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "sd-07": {
+   "file": "sd-07.mp3",
+   "durationS": 45.87,
+   "bytes": 183484,
+   "scriptSha256": "4fbaad8c56a3b3fd23183e08449a7a4dfc278ee594490a7c194e35cca1763ab6",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "sd-08": {
+   "file": "sd-08.mp3",
+   "durationS": 50.08,
+   "bytes": 200307,
+   "scriptSha256": "aa580bbc4f082ea1489bdddfc8a128bed08253e8299356abf4664ba7a885e7fa",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "sd-09": {
+   "file": "sd-09.mp3",
+   "durationS": 44.15,
+   "bytes": 176588,
+   "scriptSha256": "1b144fe98fb148e479eb565ec6a7be6cc86dc8b4c1735ee61c485472623034a8",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "tn-01": {
+   "file": "tn-01.mp3",
+   "durationS": 42.48,
+   "bytes": 169900,
+   "scriptSha256": "fa572e256f0ec2ceac502ecd27a2dde8a2362a0c7d866701724825bd232cdbc3",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "tn-02": {
+   "file": "tn-02.mp3",
+   "durationS": 45.74,
+   "bytes": 182962,
+   "scriptSha256": "5759b024cf1ee5576c272048494e13c2d733760c60ff7b22cabbe4b4dcd975a0",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "tn-03": {
+   "file": "tn-03.mp3",
+   "durationS": 47.78,
+   "bytes": 191112,
+   "scriptSha256": "542e79ba85787c220032c63c05a664ec892a517d337cf3719e34cb5efe9c941c",
+   "scriptWords": 123,
+   "basis": "stored:plaque"
+  },
+  "tn-04": {
+   "file": "tn-04.mp3",
+   "durationS": 37.96,
+   "bytes": 151824,
+   "scriptSha256": "911accd040adf0bcfc1d63c43c98622bb09af61abd78b3f9b3d1ee7bd275d642",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "tn-05": {
+   "file": "tn-05.mp3",
+   "durationS": 42.11,
+   "bytes": 168438,
+   "scriptSha256": "c6239ffdab55688c921cc1a0feedd8bdbb3500edd1a25b4450e699a4d163c542",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "tn-06": {
+   "file": "tn-06.mp3",
+   "durationS": 40.99,
+   "bytes": 163944,
+   "scriptSha256": "704be95a175a179dc71b634c932b80a4d357212d01ae7576d804d78f84e15389",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "tn-07": {
+   "file": "tn-07.mp3",
+   "durationS": 41.87,
+   "bytes": 167497,
+   "scriptSha256": "b18ce469bb6c09ce2f5aa8d4b5daf6aed000e694cfda33781242ad5b257d975f",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "tn-08": {
+   "file": "tn-08.mp3",
+   "durationS": 40.78,
+   "bytes": 163109,
+   "scriptSha256": "b24fd58fb387c304a848a63f04bd2d703a2dc5691eb5e65b3726963dd34fecbd",
+   "scriptWords": 112,
+   "basis": "stored:plaque"
+  },
+  "tn-09": {
+   "file": "tn-09.mp3",
+   "durationS": 36.55,
+   "bytes": 146181,
+   "scriptSha256": "693b9d4959223331cc5accb9c90a73c53b92bcaed651528e948d640d274556e5",
+   "scriptWords": 89,
+   "basis": "stored:plaque"
+  },
+  "tx-01": {
+   "file": "tx-01.mp3",
+   "durationS": 49.82,
+   "bytes": 199262,
+   "scriptSha256": "03267719a00af05720438b1974b34658074321a6d35e4fe90792660a1ef9af94",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "tx-02": {
+   "file": "tx-02.mp3",
+   "durationS": 43.78,
+   "bytes": 175125,
+   "scriptSha256": "07eefdfb323c6ba2d6baa300d9a4af399ced9140210b30c413b79bf1391b3d00",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "tx-03": {
+   "file": "tx-03.mp3",
+   "durationS": 55.14,
+   "bytes": 220578,
+   "scriptSha256": "b9a4b6b1a7800485b0e8e2049f64fb7f792e328049480589f4f3f076ad293be6",
+   "scriptWords": 130,
+   "basis": "stored:plaque"
+  },
+  "tx-04": {
+   "file": "tx-04.mp3",
+   "durationS": 39.42,
+   "bytes": 157675,
+   "scriptSha256": "c96cc615d5782d4619c9fc04901ee119bdf79bdddc5b5de95d6c7c6515bd1c5d",
+   "scriptWords": 95,
+   "basis": "stored:wikipedia"
+  },
+  "tx-05": {
+   "file": "tx-05.mp3",
+   "durationS": 40.15,
+   "bytes": 160601,
+   "scriptSha256": "92aef96e8737ffd1d781765071b1c7e77c788bf5dfbbc783ff45d52077fa7ab4",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "tx-06": {
+   "file": "tx-06.mp3",
+   "durationS": 35.63,
+   "bytes": 142524,
+   "scriptSha256": "6627bcc93338f95fc35e581d71cbde49eeb28af9eb400b876bbcbe9806ca51db",
+   "scriptWords": 83,
+   "basis": "stored:wikipedia"
+  },
+  "tx-07": {
+   "file": "tx-07.mp3",
+   "durationS": 39.76,
+   "bytes": 159033,
+   "scriptSha256": "43d5c00d38d50fc344f0ec71d5291e4c30986b3f211cef31e2045669f2cc4ef9",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "tx-08": {
+   "file": "tx-08.mp3",
+   "durationS": 43.08,
+   "bytes": 172304,
+   "scriptSha256": "0d908b8b8dbee5911b92229d3fb2f44acc3191e7637060d9ef6a11f74bf8165e",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "tx-09": {
+   "file": "tx-09.mp3",
+   "durationS": 53.03,
+   "bytes": 212114,
+   "scriptSha256": "22f1b98d5cdc80d44795e1d4599a4e868c596736614d2afeb661ecf595778324",
+   "scriptWords": 115,
+   "basis": "stored:plaque"
+  },
+  "ut-01": {
+   "file": "ut-01.mp3",
+   "durationS": 42.71,
+   "bytes": 170841,
+   "scriptSha256": "73fcd46412a8921bcc4779a4e6cee217903b48cacd1146e6d4d2c5994f5d3486",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "ut-02": {
+   "file": "ut-02.mp3",
+   "durationS": 48.98,
+   "bytes": 195918,
+   "scriptSha256": "e83bbd75bb59a6e92b1a53b4a6988905beed968501ed3778df5cb69184c53b44",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "ut-03": {
+   "file": "ut-03.mp3",
+   "durationS": 51.15,
+   "bytes": 204591,
+   "scriptSha256": "d48375cba6b6aaf69a124896cf00029c06c6aa35c4f80b56f0774a7fbe206c29",
+   "scriptWords": 121,
+   "basis": "stored:plaque"
+  },
+  "ut-04": {
+   "file": "ut-04.mp3",
+   "durationS": 48.14,
+   "bytes": 192575,
+   "scriptSha256": "15418082fa3541a486b9c3c0cc4a097a03438dab3effbfb2bbfb9b24bcc57016",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "ut-05": {
+   "file": "ut-05.mp3",
+   "durationS": 43.83,
+   "bytes": 175334,
+   "scriptSha256": "deef7ab71936342abcc00c78319a422578d5afab8c4ed7bb0f742202a101ccce",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "ut-06": {
+   "file": "ut-06.mp3",
+   "durationS": 40.15,
+   "bytes": 160601,
+   "scriptSha256": "226b59f232518d95b94923fee82e934b18dea93e9eac546e28f74a411a251995",
+   "scriptWords": 99,
+   "basis": "stored:plaque"
+  },
+  "ut-07": {
+   "file": "ut-07.mp3",
+   "durationS": 40.67,
+   "bytes": 162691,
+   "scriptSha256": "0f48abef64a9f26e50ae6bef0a41769e9a15e9f34752d03c9bd88ec5b505829e",
+   "scriptWords": 103,
+   "basis": "stored:plaque"
+  },
+  "ut-08": {
+   "file": "ut-08.mp3",
+   "durationS": 39.31,
+   "bytes": 157257,
+   "scriptSha256": "60ed4d5fd0029d48ca26bc13b20868b8184ae19fd36eb1e6745f7dc3e5300ba6",
+   "scriptWords": 94,
+   "basis": "stored:plaque"
+  },
+  "ut-09": {
+   "file": "ut-09.mp3",
+   "durationS": 44.9,
+   "bytes": 179618,
+   "scriptSha256": "0641ec53e4267d57a85ffbbb0b13b84cabd4a6409d747a441246efdc54edc847",
+   "scriptWords": 118,
+   "basis": "stored:plaque"
+  },
+  "vt-01": {
+   "file": "vt-01.mp3",
+   "durationS": 44.75,
+   "bytes": 178991,
+   "scriptSha256": "06ca76dc5fcdfab7155a500aac39e7b6b3c082daabb5be13d787d9146ce1217f",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "vt-02": {
+   "file": "vt-02.mp3",
+   "durationS": 41.22,
+   "bytes": 164885,
+   "scriptSha256": "0b72d0b7625cfbfab3520143906a6adc0b91ea9fe280b5c2e128955fd0d6fb19",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "vt-03": {
+   "file": "vt-03.mp3",
+   "durationS": 39.92,
+   "bytes": 159660,
+   "scriptSha256": "7c59ee4acde0928f87c6d42728d05438101f7bb545d9d01695bf21aa4af6b4bd",
+   "scriptWords": 102,
+   "basis": "stored:plaque"
+  },
+  "vt-04": {
+   "file": "vt-04.mp3",
+   "durationS": 41.06,
+   "bytes": 164258,
+   "scriptSha256": "aa1c0b1189bf6c487a0de11ca0584e0a9cc10a2e306cee4c69024d9e03849eab",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "vt-05": {
+   "file": "vt-05.mp3",
+   "durationS": 45.14,
+   "bytes": 180558,
+   "scriptSha256": "0a551ccdb549a97c2ea325dfdfb6fe55be81e92ce8bbe147ceb55c559ed79985",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "vt-06": {
+   "file": "vt-06.mp3",
+   "durationS": 36.26,
+   "bytes": 145032,
+   "scriptSha256": "1b4ae7f159fbbecc3e3e8f16df4187bbb5c744c229c9bcd0aa3a372d0ba231a1",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "vt-07": {
+   "file": "vt-07.mp3",
+   "durationS": 42.03,
+   "bytes": 168124,
+   "scriptSha256": "0971545730f958c1eda3c02419e956749df489547bc5ceafcbdfdf3f2de4291c",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "vt-08": {
+   "file": "vt-08.mp3",
+   "durationS": 45.27,
+   "bytes": 181081,
+   "scriptSha256": "561fd8b4a252e1e23a1f2be595a089a34be7701216519efafe6b889947e0bc36",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "vt-09": {
+   "file": "vt-09.mp3",
+   "durationS": 34.53,
+   "bytes": 138136,
+   "scriptSha256": "949b425cf98f660c0b1c9c2b6a268bd0ee213332651b435036fe27f66b44955e",
+   "scriptWords": 99,
+   "basis": "stored:plaque"
+  },
+  "va-01": {
+   "file": "va-01.mp3",
+   "durationS": 44.62,
+   "bytes": 178469,
+   "scriptSha256": "52b4113ac1b4cf012677a3c46e2b6cc3c0a14cad0b57c777890a3dc0249a921c",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "va-02": {
+   "file": "va-02.mp3",
+   "durationS": 45.79,
+   "bytes": 183171,
+   "scriptSha256": "3233189c059c208b73e5e7a5ed1e7183d16490416fac797be69d061ad3182ff8",
+   "scriptWords": 118,
+   "basis": "stored:plaque"
+  },
+  "va-03": {
+   "file": "va-03.mp3",
+   "durationS": 45.98,
+   "bytes": 183902,
+   "scriptSha256": "fe830a6a64034c18a46dc6669dd2a5b235dbd7546debbea9bea985ec00b3b183",
+   "scriptWords": 123,
+   "basis": "stored:plaque"
+  },
+  "va-04": {
+   "file": "va-04.mp3",
+   "durationS": 42.63,
+   "bytes": 170527,
+   "scriptSha256": "268d1737a0ef78e6839b7388055e2397e43ed2ebcb36134f310a157d6fefccaf",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "va-05": {
+   "file": "va-05.mp3",
+   "durationS": 38.35,
+   "bytes": 153391,
+   "scriptSha256": "bfd0db7c82b76dca11e903e102a19a6ef6ac574cc7389cc54d68fc520dd46aff",
+   "scriptWords": 98,
+   "basis": "stored:plaque"
+  },
+  "va-06": {
+   "file": "va-06.mp3",
+   "durationS": 39.92,
+   "bytes": 159660,
+   "scriptSha256": "5b4ab050bde677102ef596cd2130596c140909a6e02f0bb5cb6fca2eb69bad4b",
+   "scriptWords": 91,
+   "basis": "stored:plaque"
+  },
+  "va-07": {
+   "file": "va-07.mp3",
+   "durationS": 43.42,
+   "bytes": 173662,
+   "scriptSha256": "7d82413c005bcb07909aa8641a48a52337b87da256baddbfae14fda4cfbae315",
+   "scriptWords": 121,
+   "basis": "stored:plaque"
+  },
+  "va-08": {
+   "file": "va-08.mp3",
+   "durationS": 52.56,
+   "bytes": 210233,
+   "scriptSha256": "ed9f210ff7bb9a24416cd653e899a0bb9a16796535fcad95168fc01158eb7955",
+   "scriptWords": 115,
+   "basis": "stored:plaque"
+  },
+  "va-09": {
+   "file": "va-09.mp3",
+   "durationS": 50.42,
+   "bytes": 201665,
+   "scriptSha256": "9e2de4a5eba130cf15b71796cae39fdc9ed01345838db6d37e9ca5cbe5661143",
+   "scriptWords": 123,
+   "basis": "stored:plaque"
+  },
+  "wa-01": {
+   "file": "wa-01.mp3",
+   "durationS": 40.15,
+   "bytes": 160601,
+   "scriptSha256": "6c6b2ad56aba66947bbfaab68e76b8e558891444ae49b21116b6799a7509db29",
+   "scriptWords": 93,
+   "basis": "stored:plaque"
+  },
+  "wa-02": {
+   "file": "wa-02.mp3",
+   "durationS": 39.71,
+   "bytes": 158824,
+   "scriptSha256": "46ce0ef695a1d94a15c05a73732871b4daaf09b8a3d53dd7db59a66b7a4d5a39",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "wa-03": {
+   "file": "wa-03.mp3",
+   "durationS": 38.19,
+   "bytes": 152764,
+   "scriptSha256": "33de5dc68df29ec5f1c837e4dafe742a874ae6e3bfa00ad0cbe08c8dd25b1289",
+   "scriptWords": 94,
+   "basis": "stored:plaque"
+  },
+  "wa-04": {
+   "file": "wa-04.mp3",
+   "durationS": 53.32,
+   "bytes": 213264,
+   "scriptSha256": "dc8aa86a1d6fe54f4a69b66651ff70b05b5ea9c2e0ddc60b686c6607e3bc8869",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "wa-05": {
+   "file": "wa-05.mp3",
+   "durationS": 37.77,
+   "bytes": 151092,
+   "scriptSha256": "5277500d837e40446cf3a30e8316a7717df3a7e0c45fdea0aa7cbb899ed662a8",
+   "scriptWords": 96,
+   "basis": "stored:plaque"
+  },
+  "wa-06": {
+   "file": "wa-06.mp3",
+   "durationS": 42.66,
+   "bytes": 170632,
+   "scriptSha256": "16946d613ec279d81c1dfb1b78a38af55907a1d70a83ac8579feaab0caea6cac",
+   "scriptWords": 96,
+   "basis": "stored:plaque"
+  },
+  "wa-07": {
+   "file": "wa-07.mp3",
+   "durationS": 44.83,
+   "bytes": 179304,
+   "scriptSha256": "2862f5f50823bbcc7e18294a703022d6adfbf69251848d8b326dc27add36d7c5",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "wa-08": {
+   "file": "wa-08.mp3",
+   "durationS": 35.4,
+   "bytes": 141584,
+   "scriptSha256": "7116565338085c452af4aa0b55cdeae4a95520e34c0704df8f2d25243c8cad25",
+   "scriptWords": 84,
+   "basis": "stored:wikipedia"
+  },
+  "wa-09": {
+   "file": "wa-09.mp3",
+   "durationS": 44.59,
+   "bytes": 178364,
+   "scriptSha256": "3af785386927c25fe7e7c14ca0c689c4849d3b09daf11ba12f62ee31640fc1a8",
+   "scriptWords": 101,
+   "basis": "stored:plaque"
+  },
+  "wv-01": {
+   "file": "wv-01.mp3",
+   "durationS": 48.95,
+   "bytes": 195814,
+   "scriptSha256": "8d2c389e6aa41610e14436c46dcb2430032df909252784c687b4d34090ff7fb5",
+   "scriptWords": 115,
+   "basis": "stored:plaque"
+  },
+  "wv-02": {
+   "file": "wv-02.mp3",
+   "durationS": 46.39,
+   "bytes": 185574,
+   "scriptSha256": "c68b72fc8702dd09b5f7474a7ba12c0390f1267dfa2a7ec290d06aa2873cf4b2",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "wv-03": {
+   "file": "wv-03.mp3",
+   "durationS": 40.07,
+   "bytes": 160287,
+   "scriptSha256": "5bab6bd649f4f80e61fdc2e85738d45d1e6268860fd9351887892dbbd73e600c",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "wv-04": {
+   "file": "wv-04.mp3",
+   "durationS": 38.35,
+   "bytes": 153391,
+   "scriptSha256": "c323f66577e28c0da44188f0fb0def1965a01c56c48f468f08ff1bdac2493b5a",
+   "scriptWords": 95,
+   "basis": "stored:plaque"
+  },
+  "wv-05": {
+   "file": "wv-05.mp3",
+   "durationS": 41.8,
+   "bytes": 167184,
+   "scriptSha256": "6832fcb4f1fa3f3d43716c302ccaf8406ac03f6ffd48d75086daebdd2db2b556",
+   "scriptWords": 104,
+   "basis": "stored:plaque"
+  },
+  "wv-06": {
+   "file": "wv-06.mp3",
+   "durationS": 41.43,
+   "bytes": 165721,
+   "scriptSha256": "4f945d92162beca75ffb1eca35b085c6a4e7a0a539d36fda513f5a09f9b9fc71",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "wv-07": {
+   "file": "wv-07.mp3",
+   "durationS": 39.31,
+   "bytes": 157257,
+   "scriptSha256": "ca0efc77fc6f6e39b1879e52cbe7b5322f0259b55c37621ea4ad9bc28d9d04a3",
+   "scriptWords": 105,
+   "basis": "stored:wikipedia"
+  },
+  "wv-08": {
+   "file": "wv-08.mp3",
+   "durationS": 46.32,
+   "bytes": 185260,
+   "scriptSha256": "e0c50a8ffab9d3270a4b5094149b8963c3aa3b2dce134a0931993eba299878d4",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "wv-09": {
+   "file": "wv-09.mp3",
+   "durationS": 41.2,
+   "bytes": 164780,
+   "scriptSha256": "974b207e55994bae348bfb3f9bdf2836161eb22e8063d86da39d3664444481c8",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "wi-01": {
+   "file": "wi-01.mp3",
+   "durationS": 40.44,
+   "bytes": 161750,
+   "scriptSha256": "9fdc51ab948ffa3053b471ac0c8ccd93ff5c05f248ff8f4587277b2de59c2ecc",
+   "scriptWords": 106,
+   "basis": "stored:plaque"
+  },
+  "wi-02": {
+   "file": "wi-02.mp3",
+   "durationS": 38.95,
+   "bytes": 155794,
+   "scriptSha256": "c2096c819d8ba5b78b782e395188ac8a13a29b4fb2f318c796191a0567ce4890",
+   "scriptWords": 95,
+   "basis": "stored:wikipedia"
+  },
+  "wi-03": {
+   "file": "wi-03.mp3",
+   "durationS": 46.11,
+   "bytes": 184424,
+   "scriptSha256": "1cf73d59fa09beacce237988afba766ff6cea8759395c908685b5cd17893e1e6",
+   "scriptWords": 109,
+   "basis": "stored:plaque"
+  },
+  "wi-04": {
+   "file": "wi-04.mp3",
+   "durationS": 55.98,
+   "bytes": 223922,
+   "scriptSha256": "97b94578309f22e109095f98f5f2e50586f7780ed8cd7c10eb46a90c6bad26ae",
+   "scriptWords": 124,
+   "basis": "stored:plaque"
+  },
+  "wi-05": {
+   "file": "wi-05.mp3",
+   "durationS": 45.43,
+   "bytes": 181708,
+   "scriptSha256": "1f38fbc59465796e4766a3cbd8402d052328f7fa9764adef180b343600a745a4",
+   "scriptWords": 111,
+   "basis": "stored:plaque"
+  },
+  "wi-06": {
+   "file": "wi-06.mp3",
+   "durationS": 37.54,
+   "bytes": 150152,
+   "scriptSha256": "426a1465f21ba833e45e836bb72675533ce78b00958579f11e9f5e1893642fef",
+   "scriptWords": 93,
+   "basis": "stored:plaque"
+  },
+  "wi-07": {
+   "file": "wi-07.mp3",
+   "durationS": 39.55,
+   "bytes": 158198,
+   "scriptSha256": "72d3d1d1005cc63da4837c892a16795a674ef20633dc64805ceaf9ee86628c4f",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "wi-08": {
+   "file": "wi-08.mp3",
+   "durationS": 48.3,
+   "bytes": 193202,
+   "scriptSha256": "cbe760cf1b31721fe1233b40a6d72d5e2dddde4044bc6d6deab4b8ea1f37873d",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "wi-09": {
+   "file": "wi-09.mp3",
+   "durationS": 41.06,
+   "bytes": 164258,
+   "scriptSha256": "0884b7bc518066a05fb349b5628e2c48030856d513ac7458dce2aef55ac3e839",
+   "scriptWords": 107,
+   "basis": "stored:plaque"
+  },
+  "wy-01": {
+   "file": "wy-01.mp3",
+   "durationS": 45.87,
+   "bytes": 183484,
+   "scriptSha256": "d703a692305fc33a3d9862613c1e109192600a3a8b704ad616b99aedfabc1796",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "wy-02": {
+   "file": "wy-02.mp3",
+   "durationS": 47.18,
+   "bytes": 188709,
+   "scriptSha256": "ebe147a36d466f9889dadcdaf2a3689831f5d51d3a3fc6d5bf16e5648a1ce4dd",
+   "scriptWords": 114,
+   "basis": "stored:plaque"
+  },
+  "wy-03": {
+   "file": "wy-03.mp3",
+   "durationS": 47.44,
+   "bytes": 189753,
+   "scriptSha256": "74ebf97ebad74503a77052d3a15ef03382d63ab12c84134840dcce8451e3f6ec",
+   "scriptWords": 110,
+   "basis": "stored:plaque"
+  },
+  "wy-04": {
+   "file": "wy-04.mp3",
+   "durationS": 42.55,
+   "bytes": 170214,
+   "scriptSha256": "74b2a24afbdc84fecd8ccd51a83038a7f5da7c5abc109a4325f36fca07475ed4",
+   "scriptWords": 105,
+   "basis": "stored:plaque"
+  },
+  "wy-05": {
+   "file": "wy-05.mp3",
+   "durationS": 33.46,
+   "bytes": 133851,
+   "scriptSha256": "82baf4682f572d39f88b9555e3ca43c164fcdcd6cfde40ab99816775ae82f1e9",
+   "scriptWords": 100,
+   "basis": "stored:plaque"
+  },
+  "wy-06": {
+   "file": "wy-06.mp3",
+   "durationS": 49.03,
+   "bytes": 196127,
+   "scriptSha256": "41af4799f62c3c2eeb04d56e5ac23d7e4a8a7f74385ea0d26a9f9a18daab0ce9",
+   "scriptWords": 116,
+   "basis": "stored:plaque"
+  },
+  "wy-07": {
+   "file": "wy-07.mp3",
+   "durationS": 53.92,
+   "bytes": 215667,
+   "scriptSha256": "e28f02afcfd401f7b4fd15192f25786cf29996fd5bcdb47c4e3338f278e15e80",
+   "scriptWords": 113,
+   "basis": "stored:plaque"
+  },
+  "wy-08": {
+   "file": "wy-08.mp3",
+   "durationS": 41.12,
+   "bytes": 164467,
+   "scriptSha256": "62be923479bf5cd526c6a35a77622d7237a287a16b7bd5fb6458b9327b6fd510",
+   "scriptWords": 108,
+   "basis": "stored:plaque"
+  },
+  "wy-09": {
+   "file": "wy-09.mp3",
+   "durationS": 43.23,
+   "bytes": 172931,
+   "scriptSha256": "7d8d435227f3b03a576215186bc70a2f8671fa12d44bb7fca94759b7bcab2654",
+   "scriptWords": 120,
+   "basis": "stored:plaque"
+  }
+ }
+}
