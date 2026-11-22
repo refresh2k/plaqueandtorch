@@ -1,0 +1,29 @@
+muse: workspace root: /home/refresh/plaque-torch (explicit)
+muse: The Linux sandbox uses Bubblewrap and needs access to create user namespaces.
+muse: Skills: 27 loaded · 1 warning
+muse:   .agents: project-skills-untrusted: project skills skipped because workspace is untrusted
+muse:   Run `muse skills list --source all` for full diagnostics.
+muse: Agent delegation: auto unavailable: workspace is untrusted.
+muse: warning: project MCP servers from .mcp.json, if any, are not loaded because the workspace is untrusted; restart with --trust-workspace to load them
+Done — the gate is gone and the game is live without it.
+
+**What changed** (commit `085a4b6`, snapshot `89b4b96` was already HEAD with a clean tree):
+- Deleted [gate-view.ts](/home/refresh/plaque-torch/src/views/gate-view.ts) entirely.
+- [main.ts](/home/refresh/plaque-torch/src/main.ts): gate import, `{ name: "gate" }` route, and boot check removed; boot is now hometown screen (or map when a hometown is saved); flow comment updated.
+- [game-config.ts](/home/refresh/plaque-torch/src/game-config.ts): `MINOR_REDIRECT` and `ADULT_FLAG_KEY` removed. The stale `plaque-torch-adult` key in existing storage is inert — nothing reads or writes it.
+- [style.css](/home/refresh/plaque-torch/src/style.css): orphaned `.gate-wrap` rules removed.
+- [build-brief.md](/home/refresh/plaque-torch/build-brief.md): both gate notes record the Nov 21 removal and reason (kid-safe by design: no chatbot, no accounts, no user-generated content, historical markers only).
+- No gate tests existed to remove; nothing on the do-not-touch list was modified. The Booth's gate (separate app) is untouched.
+
+**Tests:** 247/247 green — baseline 243/243 re-run at `89b4b96`, plus 4 new in [no-gate.test.ts](/home/refresh/plaque-torch/src/no-gate.test.ts), which boots the real `main.ts` against a fresh IndexedDB profile and asserts it lands on hometown with no birthdate prompt and no redirect path. `tsc` clean, `npm run build` passes, deploy bundle greps zero for gate strings.
+
+**Headless** (system Chrome, 29/29): fresh profile loads straight to "Where is home?" at 390/320/desktop — no date input, no disney reference, no redirect; stale adult flag still lands on home; saved profile (Natchez, MS + 2 conquered) reloads into the lit map with counts intact. Zero console/page errors, zero overflow. Screenshots inspected: `/tmp/plaque-no-gate-390.png`, `/tmp/plaque-no-gate-320.png`, `/tmp/plaque-no-gate-desktop.png` (plus `/tmp/plaque-no-gate-map.png`). One environmental note: `recaptcha/enterprise.js` aborts in the sandbox on the untouched quota App Check path — not a console error.
+
+**Deploy:** [plaque-and-torch.web.app](https://plaque-and-torch.web.app), live bundle `index-B16QjJNF.js` verified 200 (matches local `dist/` hash, zero gate strings); live headless smoke 5/5.
+
+**Deferred:** quota App Check 403s (pre-existing, quota dies Nov 23, point-back run owns it); storyteller measured-duration pre-sizing (prior standing item, untouched path).
+
+The run log is in [remove-age-gate.log](/home/refresh/plaque-torch/remove-age-gate.log), left uncommitted with the `.firebase` cache for the next snapshot per repo convention.
+.js` verified 200 (825,930 B, matches local `dist/` hash) with zero gate strings; live headless smoke 5/5 (home screen, no date input, no disney/18+, zero console errors).
+
+**Deferred**: quota App Check `exchangeDebugToken` 403s (pre-existing, quota dies Nov 23, point-back run owns it); storyteller measured-duration pre-sizing (prior run's standing item, untouched path).
