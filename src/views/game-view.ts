@@ -134,6 +134,9 @@ export function mountGame(
   };
 
   const startRun = (): void => {
+    // Silence any in-flight or playing narration first: a restart must
+    // produce exactly one voice, never the dead run's plus the new one.
+    stopNarration();
     // First, while the run-start gesture is still fresh for the API.
     engageFocus();
     state = createRun(seed + (state.t > 0 ? 7919 : 0));

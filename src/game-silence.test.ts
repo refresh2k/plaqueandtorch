@@ -71,6 +71,7 @@ interface SilenceHarness {
   audioCreates: string[];
   runFramesUntilSettled: () => string;
   clickRetry: () => void;
+  clickQuit: () => void;
   clock: () => string;
   hint: () => string;
   retryVisible: () => boolean;
@@ -115,6 +116,7 @@ function mountGameWithAudioSpy(): SilenceHarness {
   const sub = { textContent: "" };
   const narrLine = { textContent: "" };
   const retry = stubEl({ hidden: true, scrollIntoView: () => {} });
+  const quit = stubEl({});
   const bySelector: Record<string, unknown> = {
     "#game-panel": stubEl({
       setAttribute: () => {},
@@ -129,7 +131,7 @@ function mountGameWithAudioSpy(): SilenceHarness {
     "#game-sub": sub,
     "#narr-line": narrLine,
     "#game-retry": retry,
-    "#game-quit": stubEl({}),
+    "#game-quit": quit,
   };
   const root = stubEl({
     innerHTML: "",
@@ -187,6 +189,9 @@ function mountGameWithAudioSpy(): SilenceHarness {
     clickRetry: () => {
       retry.fire("click", {} as never);
     },
+    clickQuit: () => {
+      quit.fire("click", {} as never);
+    },
     clock: () => clock.textContent,
     hint: () => hint.textContent,
     retryVisible: () => (retry.hidden as boolean) === false,
@@ -236,6 +241,16 @@ describe("game run without music", () => {
     h.clickRetry();
     expect(h.runFramesUntilSettled()).toBe("crashed");
     expect(narrateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("quitting mid-run stops the narration voice", () => {
+    const h = mountedSilence();
+    // startRun silences any previous voice before narrating the new run.
+    expect(stopNarrationMock).toHaveBeenCalledTimes(1);
+    h.clickQuit();
+    // Quitting runs cleanup, which stops the voice — leaving mid-run
+    // never leaves a narration behind.
+    expect(stopNarrationMock).toHaveBeenCalledTimes(2);
   });
 
   it("the run itself still advances and crashes honestly", () => {

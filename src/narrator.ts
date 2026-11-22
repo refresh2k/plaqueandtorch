@@ -39,6 +39,29 @@ export function narratorKind(markerId?: string): NarratorKind {
   return "silent";
 }
 
+/**
+ * Narration generation: every `narrate` captures the current value, every
+ * `stopNarration` bumps it. Cloud synthesis is async, so a stop usually
+ * lands while synthesis is still in flight — no AudioContext exists yet
+ * to close. The token is what reaches that voice anyway: when the stale
+ * synthesis resolves, its generation no longer matches and it never
+ * plays. Firebase AI Logic `generateContent` takes no AbortSignal, so
+ * the in-flight synthesis itself cannot be cancelled — the token check
+ * at play time is the guarantee, not the abort.
+ *
+ * RUN-TTS-TIMING PROTOCOL (next run): the run ends when the narration
+ * promise resolves, so a stale narration resolving late must never end
+ * a new run. Capture `narrationGeneration()` next to the `narrate` call
+ * and only end the run when the captured token still matches at resolve
+ * time — the token below is what makes that safe.
+ */
+let narrationGen = 0;
+
+/** Current narration generation for the run-tts-timing protocol above. */
+export function narrationGeneration(): number {
+  return narrationGen;
+}
+
 function speakWeb(text: string, onend: () => void): void {
   try {
     const utter = new SpeechSynthesisUtterance(text);
@@ -52,28 +75,49 @@ function speakWeb(text: string, onend: () => void): void {
   }
 }
 
+/** Resolver for the in-flight Web Speech narration, if any. */
+let pendingWebResolve: (() => void) | null = null;
+
+function speakWebTracked(text: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    pendingWebResolve = resolve;
+    speakWeb(text, () => {
+      if (pendingWebResolve === resolve) pendingWebResolve = null;
+      resolve();
+    });
+  });
+}
+
 /**
  * Narrate a story script for `markerId`. Resolves when narration ends
  * (or immediately when silent). The game run does not wait on this
- * promise — it plays alongside.
+ * promise — it plays alongside. A narration stopped before its voice
+ * starts still resolves — promptly, never hanging — but plays nothing.
  */
 export async function narrate(
   text: string,
   markerId?: string,
 ): Promise<NarratorKind> {
   const kind = narratorKind(markerId);
+  const gen = narrationGen;
   if (kind === "web-speech") {
-    await new Promise<void>((resolve) => speakWeb(text, () => resolve()));
+    await speakWebTracked(text);
     return kind;
   }
   if (kind === "gemini-tts") {
     try {
       const audio = await synthesizeNarrationInCloud(text);
-      await playBuffer(audio);
+      // Stale synthesis (a stop landed mid-flight): never play the dead
+      // run's narration, never fall through to playback.
+      if (gen !== narrationGen) return kind;
+      await playBuffer(audio, gen);
       return kind;
     } catch {
+      // Stale failure (stop landed mid-flight): stay silent — a fallback
+      // here would speak the dead run's script over the new run's voice.
+      if (gen !== narrationGen) return kind;
       // Quota or wiring issue: fall back to Web Speech, never fail the run.
-      await new Promise<void>((resolve) => speakWeb(text, () => resolve()));
+      await speakWebTracked(text);
       return "web-speech";
     }
   }
@@ -81,48 +125,95 @@ export async function narrate(
 }
 
 let activeCtx: AudioContext | null = null;
+let activeSource: AudioBufferSourceNode | null = null;
+/** Resolver for the in-flight `playBuffer` wait, if any. */
+let pendingPlayResolve: (() => void) | null = null;
 
-async function playBuffer(buf: ArrayBuffer): Promise<void> {
+async function playBuffer(buf: ArrayBuffer, gen: number): Promise<void> {
+  if (gen !== narrationGen) return;
   const Ctor: typeof AudioContext | undefined =
     window.AudioContext ??
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return;
   const ctx = new Ctor();
   activeCtx = ctx;
+  let src: AudioBufferSourceNode | null = null;
   try {
     await ctx.resume().catch(() => undefined);
+    if (gen !== narrationGen) return;
     const data = await ctx.decodeAudioData(buf.slice(0));
+    // A stop that landed during decode still wins: never start playback.
+    if (gen !== narrationGen) return;
     await new Promise<void>((resolve) => {
-      const src = ctx.createBufferSource();
+      pendingPlayResolve = resolve;
+      let capId = 0;
+      const done = (): void => {
+        clearTimeout(capId);
+        if (pendingPlayResolve === resolve) pendingPlayResolve = null;
+        resolve();
+      };
+      src = ctx.createBufferSource();
+      activeSource = src;
       src.buffer = data;
-      src.onended = () => resolve();
+      src.onended = done;
       src.connect(ctx.destination);
       try {
         src.start();
       } catch {
-        resolve();
+        done();
         return;
       }
       // A suspended context (no gesture yet) never fires onended: cap
       // the wait at the clip length plus a tail so we never hang.
       const capMs = Math.min(120000, data.duration * 1000 + 4000);
-      window.setTimeout(resolve, capMs);
+      capId = window.setTimeout(done, capMs);
     });
   } finally {
+    // A newer voice may have taken over since: only release our own.
+    if (src && activeSource === src) activeSource = null;
     if (activeCtx === ctx) activeCtx = null;
     await ctx.close().catch(() => undefined);
   }
 }
 
 export function stopNarration(): void {
+  // Bump first: any in-flight synthesis whose generation no longer
+  // matches is stale and will never play (see `narrate`).
+  narrationGen++;
   try {
     speechSynthesis?.cancel();
   } catch {
     // No speech engine — nothing to stop.
   }
+  // `speechSynthesis.cancel()` is unreliable on some Android Chrome
+  // builds — the utterance end/error event may never fire. Resolve the
+  // tracked Web Speech wait directly so a stopped narration never hangs
+  // its `narrate` promise; a late engine event re-resolves harmlessly.
+  if (pendingWebResolve) {
+    const resolve = pendingWebResolve;
+    pendingWebResolve = null;
+    resolve();
+  }
+  if (activeSource) {
+    const src = activeSource;
+    activeSource = null;
+    try {
+      src.onended = null;
+      src.stop();
+    } catch {
+      // Already stopped — the context close below still silences.
+    }
+  }
   if (activeCtx) {
     const ctx = activeCtx;
     activeCtx = null;
     void ctx.close().catch(() => undefined);
+  }
+  // Drop the pending playback wait so the stopped `narrate` promise
+  // resolves now instead of hanging to its 120 s cap — without playing.
+  if (pendingPlayResolve) {
+    const resolve = pendingPlayResolve;
+    pendingPlayResolve = null;
+    resolve();
   }
 }
