@@ -5,3 +5,22 @@ muse:   .agents: project-skills-untrusted: project skills skipped because worksp
 muse:   Run `muse skills list --source all` for full diagnostics.
 muse: Agent delegation: auto unavailable: workspace is untrusted.
 muse: warning: project MCP servers from .mcp.json, if any, are not loaded because the workspace is untrusted; restart with --trust-workspace to load them
+Done and live. After a failed run the page now lands on the "Run it back" button at the bottom of the panel.
+
+**What changed** (snapshot `d4d07b1` committed first; fix left uncommitted):
+- [run-focus.ts](/home/refresh/plaque-torch/src/run-focus.ts): new `releaseRunFocusThenScroll` — releases focus first, then scrolls with `block: "end"` after the fullscreen exit settles (`fullscreenchange`, 500ms timeout fallback) or, in fallback mode, after the lock drops and a frame passes. Fires at most once; skipped on cancel or detached target.
+- [game-view.ts](/home/refresh/plaque-torch/src/views/game-view.ts): `failRun` uses the helper with cancel on cleanup/navigate/retry. Synchronous `block: "nearest"` scroll removed.
+- [run-focus.test.ts](/home/refresh/plaque-torch/src/run-focus.test.ts): 6 new tests (deferred exit, fallback, cleanup, detached target, timeout, null focus). [run-timing.test.ts](/home/refresh/plaque-torch/src/run-timing.test.ts) and [game-silence.test.ts](/home/refresh/plaque-torch/src/game-silence.test.ts): fake documents extended with the listener/fullscreen surface (3 lines each).
+
+**Tests:** 287/287 green across 32 files (281 baseline + 6 new, all failing pre-fix). `tsc` clean, `npm run build` passes.
+
+**Headless** (system Chrome, 390px, true fullscreen held): all 22 checks pass on crash and star-shortfall legs — button fully on screen with bottom exactly at viewport bottom, focus released, retry re-engages. Baseline drive reproduces James's bug (button fully off-screen, scrollY=0). Zero app errors; only 2 sandbox-blocked Firebase App Check 403s, byte-identical on baseline. Screenshots at `/tmp/plaque-fail-scroll-390-crash.png` and `/tmp/plaque-fail-scroll-390-shortfall.png` (verified numerically in-page).
+
+**Deploy:** [plaque-and-torch.web.app](https://plaque-and-torch.web.app), live bundle `assets/index-zSYYG1lX.js` (HTTP 200, byte-identical to local build). Live smoke passes.
+
+**Deferred:** none — all 8 steps done. Standing note: James's phone remains final acceptance for real-device fullscreen behavior.
+server, script at `/tmp/plaque-fail-scroll-check.mjs`; narration held pending to mirror a real ~35s story since headless ends speech chunks instantly): run holds TRUE fullscreen (`game-panel`) in headless, so the async-exit path is genuinely exercised. All 22 checks pass on both legs — crash and star shortfall: button fully on screen with bottom=844=vh (exact block-"end" signature), panel bottom at fold, focus released, retry re-engages fullscreen. On the pre-fix baseline the same drive reproduces James's bug (button top=891/bottom=933, fully off-screen, scrollY=0). Screenshots: `/tmp/plaque-fail-scroll-390-crash.png`, `/tmp/plaque-fail-scroll-390-shortfall.png` (geometry verified numerically in-page; no image viewer here). Zero app console/page errors; the only console errors are 2 sandbox-blocked Firebase App Check 403s, byte-identical on the pre-fix baseline (environmental, pre-existing).
+
+**Deploy:** [plaque-and-torch.web.app](https://plaque-and-torch.web.app), live bundle `assets/index-zSYYG1lX.js` (HTTP 200, byte-identical to local build). Live smoke passes: start screen renders, 0 app errors.
+
+**Deferred:** none — all 8 steps done. Standing note: real-device fullscreen behavior varies, so James's phone remains final acceptance, as with all run-focus work. State note: the fix itself is left uncommitted (only the safety snapshot commit was authorized); say the word if you want it committed.
