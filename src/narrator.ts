@@ -79,17 +79,125 @@ export function estimateNarrationS(text: string): number {
   );
 }
 
-function speakWeb(text: string, onend: () => void): void {
-  try {
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = 1.0;
-    utter.onend = onend;
-    utter.onerror = onend;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(utter);
-  } catch {
-    onend();
+/**
+ * Longest single Web Speech utterance in characters. Android Chrome's
+ * speech engine truncates long single utterances mid-sentence (typically
+ * past ~15–20 s of audio), so scripts are split into sentence-aligned
+ * chunks under this cap and queued back to back instead of spoken whole.
+ */
+export const SPEECH_CHUNK_MAX = 180;
+
+/**
+ * Split a narration script into sentence-aligned chunks of at most
+ * SPEECH_CHUNK_MAX characters: whole sentences pack greedily into each
+ * chunk, and a single sentence longer than the cap splits at a word
+ * boundary. Order is preserved — `chunks.join(" ")` is the script back
+ * for the single-space scripts the story writers emit.
+ */
+export function chunkSpeechScript(text: string): string[] {
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  // A lone over-long sentence splits at word boundaries first, so the
+  // pack step below only ever joins pieces that fit the cap.
+  const pieces: string[] = [];
+  for (const sentence of sentences) {
+    if (sentence.length <= SPEECH_CHUNK_MAX) {
+      pieces.push(sentence);
+      continue;
+    }
+    let words = "";
+    for (const word of sentence.split(/\s+/).filter(Boolean)) {
+      // A single word past the cap cannot split at a boundary — hard-cut
+      // it so no chunk ever exceeds the cap.
+      let rest = word;
+      while (rest.length > SPEECH_CHUNK_MAX) {
+        if (words) {
+          pieces.push(words);
+          words = "";
+        }
+        pieces.push(rest.slice(0, SPEECH_CHUNK_MAX));
+        rest = rest.slice(SPEECH_CHUNK_MAX);
+      }
+      const candidate = words ? `${words} ${rest}` : rest;
+      if (candidate.length <= SPEECH_CHUNK_MAX) {
+        words = candidate;
+      } else {
+        pieces.push(words);
+        words = rest;
+      }
+    }
+    if (words) pieces.push(words);
   }
+  const chunks: string[] = [];
+  let current = "";
+  for (const piece of pieces) {
+    const candidate = current ? `${current} ${piece}` : piece;
+    if (candidate.length <= SPEECH_CHUNK_MAX) {
+      current = candidate;
+    } else {
+      if (current) chunks.push(current);
+      current = piece;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+function speakWeb(text: string, onend: () => void): void {
+  const gen = narrationGen;
+  const chunks = chunkSpeechScript(text);
+  // An empty script has no voice: resolve without touching the engine.
+  if (chunks.length === 0) {
+    onend();
+    return;
+  }
+  let index = 0;
+  let done = false;
+  const finish = (): void => {
+    if (done) return;
+    done = true;
+    onend();
+  };
+  // A chunk ending — or erroring — advances the queue; the tracked
+  // promise resolves only after the LAST chunk. A stop (or a newer
+  // narration) bumps the generation, and a stale queue never speaks
+  // another chunk — matching the stale-synthesis guarantee in `narrate`.
+  const advance = (): void => {
+    if (done || gen !== narrationGen) {
+      finish();
+      return;
+    }
+    index++;
+    if (index >= chunks.length) {
+      finish();
+      return;
+    }
+    speakChunk();
+  };
+  const speakChunk = (): void => {
+    if (done || gen !== narrationGen) {
+      finish();
+      return;
+    }
+    try {
+      const utter = new SpeechSynthesisUtterance(chunks[index]);
+      utter.rate = 1.0;
+      utter.onend = advance;
+      utter.onerror = advance;
+      speechSynthesis.speak(utter);
+    } catch {
+      // A chunk the engine rejects must not hang the run: skip it.
+      advance();
+    }
+  };
+  try {
+    speechSynthesis.cancel();
+  } catch {
+    // No speech engine — the chunk attempts below still resolve.
+  }
+  speakChunk();
 }
 
 /** Resolver for the in-flight Web Speech narration, if any. */

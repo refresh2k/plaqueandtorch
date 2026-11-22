@@ -337,6 +337,221 @@ describe("narration length estimate (run sizing)", () => {
   });
 });
 
+// Three ~100-char sentences: no two fit a single 180-char chunk, so a
+// correct splitter speaks exactly these three, in order.
+const CHUNK_S1 =
+  "Fort Concho stood guard over the west Texas frontier from high ground above the Concho River valley.";
+const CHUNK_S2 =
+  "Buffalo soldiers of the Tenth Cavalry drilled on the parade ground there each morning before patrol.";
+const CHUNK_S3 =
+  "The army abandoned the lonely frontier post in eighteen eighty-nine after twenty-two years of service.";
+const CHUNK_TRIO = [CHUNK_S1, CHUNK_S2, CHUNK_S3].join(" ");
+
+describe("speech chunk splitter", () => {
+  it("packs sentences into chunks of at most the cap", async () => {
+    const { chunkSpeechScript, SPEECH_CHUNK_MAX } =
+      await import("./narrator.js");
+    expect(SPEECH_CHUNK_MAX).toBe(180);
+    const chunks = chunkSpeechScript(CHUNK_TRIO);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const c of chunks) {
+      expect(c.length).toBeLessThanOrEqual(SPEECH_CHUNK_MAX);
+    }
+  });
+
+  it("keeps sentence boundaries and preserves order", async () => {
+    const { chunkSpeechScript } = await import("./narrator.js");
+    const chunks = chunkSpeechScript(CHUNK_TRIO);
+    // No sentence is ever broken across chunks.
+    for (const s of [CHUNK_S1, CHUNK_S2, CHUNK_S3]) {
+      expect(chunks.filter((c) => c.includes(s))).toHaveLength(1);
+    }
+    expect(chunks.join(" ")).toBe(CHUNK_TRIO);
+    // Short sentences ride together, in order, in a single chunk.
+    const tiny = "The fort stood tall. The river ran near.";
+    expect(chunkSpeechScript(tiny)).toEqual([tiny]);
+  });
+
+  it("splits an over-long sentence at a word boundary", async () => {
+    const { chunkSpeechScript, SPEECH_CHUNK_MAX } =
+      await import("./narrator.js");
+    const long =
+      Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ") + ".";
+    expect(long.length).toBeGreaterThan(SPEECH_CHUNK_MAX);
+    const chunks = chunkSpeechScript(long);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const c of chunks) {
+      expect(c.length).toBeLessThanOrEqual(SPEECH_CHUNK_MAX);
+    }
+    // Split only at spaces: the word list survives verbatim, in order.
+    expect(chunks.join(" ")).toBe(long);
+    expect(chunks.flatMap((c) => c.split(" "))).toEqual(long.split(" "));
+  });
+
+  it("chunks Fort Concho (tx-08) into more than one chunk", async () => {
+    const { getMarker } = await import("./markers.js");
+    const { condenseLocally } = await import("./story.js");
+    const { chunkSpeechScript, SPEECH_CHUNK_MAX } =
+      await import("./narrator.js");
+    const marker = getMarker("tx-08");
+    expect(marker).toBeDefined();
+    if (!marker) throw new Error("tx-08 fixture marker missing");
+    const script = condenseLocally(marker);
+    const chunks = chunkSpeechScript(script);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const c of chunks) {
+      expect(c.length).toBeLessThanOrEqual(SPEECH_CHUNK_MAX);
+    }
+    expect(chunks.join(" ")).toBe(script);
+  });
+
+  it("produces no chunks for an empty script", async () => {
+    const { chunkSpeechScript } = await import("./narrator.js");
+    expect(chunkSpeechScript("")).toEqual([]);
+    expect(chunkSpeechScript("   ")).toEqual([]);
+  });
+});
+
+describe("chunked web-speech narration", () => {
+  interface ChunkUtterance {
+    text: string;
+    onend: (() => void) | null;
+    onerror: (() => void) | null;
+    rate: number;
+  }
+
+  /** Stub speech engine where the test completes each chunk by hand. */
+  function stubChunkedSpeech(spy: {
+    utterances: ChunkUtterance[];
+    cancelled: number;
+  }): void {
+    vi.stubGlobal("speechSynthesis", {
+      cancel: vi.fn(() => {
+        spy.cancelled++;
+      }),
+      speak: vi.fn((u: ChunkUtterance) => spy.utterances.push(u)),
+    });
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        text: string;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        rate = 0;
+        constructor(text: string) {
+          this.text = text;
+        }
+      },
+    );
+  }
+
+  async function expectPrompt<T>(p: Promise<T>, what: string): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        p,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${what} hung`)), 2000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function waitFor(cond: () => boolean, what: string): Promise<void> {
+    const start = Date.now();
+    while (!cond()) {
+      if (Date.now() - start > 2000) {
+        throw new Error(`timed out waiting for ${what}`);
+      }
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  }
+
+  it("speaks every chunk in order and resolves only after the last", async () => {
+    // Self-check the fixture: each sentence stands alone under the cap.
+    for (const s of [CHUNK_S1, CHUNK_S2, CHUNK_S3]) {
+      expect(s.length).toBeLessThanOrEqual(180);
+    }
+    expect(CHUNK_S1.length + 1 + CHUNK_S2.length).toBeGreaterThan(180);
+    expect(CHUNK_S2.length + 1 + CHUNK_S3.length).toBeGreaterThan(180);
+
+    const web = { utterances: [] as ChunkUtterance[], cancelled: 0 };
+    stubChunkedSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    let resolved = false;
+    const p = narrate(CHUNK_TRIO, "tx-08").then((kind) => {
+      resolved = true;
+      return kind;
+    });
+    await waitFor(() => web.utterances.length === 1, "first chunk");
+    expect(web.utterances[0].text).toBe(CHUNK_S1);
+    web.utterances[0].onend?.();
+    await waitFor(() => web.utterances.length === 2, "second chunk");
+    expect(resolved).toBe(false);
+    expect(web.utterances[1].text).toBe(CHUNK_S2);
+    web.utterances[1].onend?.();
+    await waitFor(() => web.utterances.length === 3, "third chunk");
+    expect(resolved).toBe(false);
+    expect(web.utterances[2].text).toBe(CHUNK_S3);
+    expect(web.utterances.map((u) => u.rate)).toEqual([1, 1, 1]);
+    web.utterances[2].onend?.();
+    await expectPrompt(p, "chunked narrate");
+    expect(resolved).toBe(true);
+    expect(web.utterances.map((u) => u.text).join(" ")).toBe(CHUNK_TRIO);
+  });
+
+  it("a mid-queue stop resolves promptly and speaks no further chunks", async () => {
+    const web = { utterances: [] as ChunkUtterance[], cancelled: 0 };
+    stubChunkedSpeech(web);
+    const { narrate, stopNarration } = await import("./narrator.js");
+
+    const p = narrate(CHUNK_TRIO, "tx-08");
+    await waitFor(() => web.utterances.length === 1, "first chunk");
+    web.utterances[0].onend?.();
+    await waitFor(() => web.utterances.length === 2, "second chunk");
+    stopNarration();
+    await expectPrompt(p, "stopped mid-queue narrate");
+    // A late engine event racing the stop must not speak chunk three.
+    web.utterances[1].onend?.();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(web.utterances.length).toBe(2);
+    expect(web.cancelled).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a chunk error advances the queue instead of hanging", async () => {
+    const web = { utterances: [] as ChunkUtterance[], cancelled: 0 };
+    stubChunkedSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    const p = narrate(CHUNK_TRIO, "tx-08");
+    await waitFor(() => web.utterances.length === 1, "first chunk");
+    web.utterances[0].onerror?.();
+    await waitFor(
+      () => web.utterances.length === 2,
+      "second chunk after error",
+    );
+    web.utterances[1].onerror?.();
+    await waitFor(
+      () => web.utterances.length === 3,
+      "third chunk after error",
+    );
+    web.utterances[2].onerror?.();
+    await expectPrompt(p, "erroring narrate");
+  });
+
+  it("an empty script resolves without speaking", async () => {
+    const web = { utterances: [] as ChunkUtterance[], cancelled: 0 };
+    stubChunkedSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    await expectPrompt(narrate("", "tx-08"), "empty narrate");
+    expect(web.utterances).toHaveLength(0);
+  });
+});
+
 describe("narrator selection + TTS fallback (playback)", () => {
   it("plays synthesized audio through AudioContext when TTS succeeds", async () => {
     synthesizeNarrationInCloud.mockResolvedValueOnce(new ArrayBuffer(8));
