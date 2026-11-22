@@ -1,6 +1,6 @@
 /**
  * Plaque & Torch — app shell and router.
- * gate → hometown → map ⇄ collection, map → plaque → game → quiz → conquered.
+ * hometown → map ⇄ collection, map → plaque → game → quiz → conquered.
  */
 import "./style.css";
 import {
@@ -16,7 +16,6 @@ import { isQuotaConfigured } from "./quota-app.js";
 import { loadProgress, resetProgress, saveProgress } from "./store.js";
 import type { GameProgress, Marker } from "./types.js";
 import { showSaveWarning } from "./views/common.js";
-import { hasGatePass, mountGate } from "./views/gate-view.ts";
 import { mountHometown } from "./views/home-view.ts";
 import { mountMap } from "./views/map-view.ts";
 import { mountPlaque, type RunPrep } from "./views/plaque-view.ts";
@@ -26,7 +25,6 @@ import { applyConquer, mountConquered, type ConquerResult } from "./views/conque
 import { mountCollection } from "./views/collection-view.ts";
 
 type Screen =
-  | { name: "gate" }
   | { name: "home" }
   | { name: "map" }
   | { name: "collection" }
@@ -86,9 +84,7 @@ async function boot(): Promise<void> {
     cleanup = null;
     window.scrollTo(0, 0);
 
-    if (screen.name === "gate") {
-      mountGate(view, () => show({ name: "home" }));
-    } else if (screen.name === "home") {
+    if (screen.name === "home") {
       mountHometown(view, progress, save, () => show({ name: "map" }));
     } else if (screen.name === "map") {
       if (!progress.hometown) {
@@ -162,8 +158,7 @@ async function boot(): Promise<void> {
     }
   };
 
-  if (!hasGatePass()) show({ name: "gate" });
-  else if (!progress.hometown) show({ name: "home" });
+  if (!progress.hometown) show({ name: "home" });
   else show({ name: "map" });
 }
 

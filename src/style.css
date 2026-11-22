@@ -593,10 +593,6 @@ button.quest:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px
   }
 }
 
-/* Gate */
-.gate-wrap { max-width: 520px; margin: 40px auto; text-align: center; }
-.gate-wrap h2 { font-family: var(--serif); color: var(--gold-light); }
-
 .topnav {
   display: flex;
   gap: 8px;

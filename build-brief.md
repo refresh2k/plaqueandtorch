@@ -115,7 +115,7 @@ Every call goes through Firebase AI Logic. On-device first, cloud when it earns 
 - **Hosting (James, Nov 15 ~00:43 CT): may host on redwhiteblue.net too — fits the American-heritage brand, same pattern as the Space Apps app at redwhiteblue.net/nasa/. TBD whether IONOS deploy (like /nasa/) or a Firebase custom domain.**
 - Firebase AI Logic for all model calls; App Check required; public repo with an open-source license (Apache preferred); demo video ≤ 3 min; SEO'd README/description for the judges (same lesson as the Booth).
 - **Builder setup (James, Nov 18): prompt the agent to install the Firebase agent tools first (`npx skills add firebase/agent-skills`) and use them for ALL Firebase connection work (AI Logic, Firestore, App Check, rules). Same as the Booth build Nov 16, where the skills pass drove the App Check token wiring, the model migration, and the rules hardening — do not let the builder hand-roll Firebase wiring.**
-- 18+ gate: OPEN DECISION. James's standing filter is kids off-limits as users (COPPA/kid-safety too touchy). The Booth has an 18+ gate (under-18 → disney.com). Decide whether this game gets the same gate before building.
+- 18+ gate: REMOVED Nov 21, 2026 (James's call) — the game opens straight into play, no birthdate, no redirect. Kid-safe by design: no chatbot, no accounts, no user-generated content, historical marker content only. The Booth keeps its own separate 18+ gate (separate app, untouched).
 - No-mock rule (James's): the demo must not fake its hard parts. Marker lookup, quiz generation, and the mini-game must really work in the demo video.
 
 ## Quota
@@ -148,7 +148,7 @@ Every call goes through Firebase AI Logic. On-device first, cloud when it earns 
 - Starting lit radius + reveal radius per conquered marker.
 - Story/run length target (**30–40 s / ~75–100 words, DECIDED by James Nov 15 ~00:29 CT** — tighter than Gemini's 35–45 s proposal).
 - Quiz pass rule: both questions correct to conquer; get one wrong → replay the WHOLE run (DECIDED by James Nov 15 ~00:29 CT: you have to listen to the story again). Gemini's redemption-sprint softening rejected.
-- 18+ gate: same as the Booth or not. **Gemini's review (Nov 15) argues DROP it:** an educational history game has no reason for an 18+ gate, and with typed-hometown + IndexedDB the app collects literally nothing, so COPPA/data-privacy headaches don't arise naturally. **NOT adopted — James's call.** His standing filter is kids off-limits as users (COPPA too touchy); that caution is the tiebreaker unless he rules otherwise.
+- 18+ gate: same as the Booth or not. **Gemini's review (Nov 15) argues DROP it:** an educational history game has no reason for an 18+ gate, and with typed-hometown + IndexedDB the app collects literally nothing, so COPPA/data-privacy headaches don't arise naturally. **ADOPTED Nov 21, 2026 — James's call, gate removed entirely:** the game is kid-safe by design (no chatbot, no accounts, no user-generated content, historical marker content only), so it opens straight into play with no birthdate check and no redirect. The stale `plaque-torch-adult` key in existing players' localStorage is inert (nothing reads it) and left alone.
 - Real visits: in-game exploration only (decided in conversation — "not actually go there but in the game"). Real-visit check-ins are NOT in scope unless James reopens them.
 - Maps grounding on Gemini 3: TEST FIRST (see routing table).
 - TTS voice for the narrator (distinct from Brassmaster's roast voice — the narrator should sound like a storyteller, not a fortune teller).

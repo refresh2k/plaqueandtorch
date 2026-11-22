@@ -65,9 +65,3 @@ export const QUIZ_QUESTION_COUNT = 2;
 
 /** Demo slice states (25 markers with coords). */
 export const DEMO_SLICE_STATES = ["Louisiana", "Mississippi", "Alabama"];
-
-/** Under-18 redirect, same as the Booth. */
-export const MINOR_REDIRECT = "https://www.disney.com/";
-
-/** localStorage key for the 18+ gate pass. */
-export const ADULT_FLAG_KEY = "plaque-torch-adult";
