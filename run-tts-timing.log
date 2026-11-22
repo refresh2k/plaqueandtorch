@@ -1,0 +1,25 @@
+muse: workspace root: /home/refresh/plaque-torch (explicit)
+muse: The Linux sandbox uses Bubblewrap and needs access to create user namespaces.
+muse: Skills: 27 loaded · 1 warning
+muse:   .agents: project-skills-untrusted: project skills skipped because workspace is untrusted
+muse:   Run `muse skills list --source all` for full diagnostics.
+muse: Agent delegation: auto unavailable: workspace is untrusted.
+muse: warning: project MCP servers from .mcp.json, if any, are not loaded because the workspace is untrusted; restart with --trust-workspace to load them
+Done — run is timed to the narration, 85% reaches the quiz, deployed.
+
+**What changed**
+- [game-config.ts](/home/refresh/plaque-torch/src/game-config.ts): `RUN_DURATION_S` is now a cap; new `RUN_MIN_S=8`, `NARRATION_WPS=2.75`, `STAR_PASS_RATE=0.85`.
+- [narrator.ts](/home/refresh/plaque-torch/src/narrator.ts): new `estimateNarrationS()` sizes the track from word count (clamped 8–35s); run ends on the narration promise.
+- [engine.ts](/home/refresh/plaque-torch/src/engine.ts): `createRun(seed, spanS)` lays track per story; speed ramp/progress run over the span; cap backstop at 35s; `evaluateStoryEnd()` drops stars still ahead and scores reached stars at 85% (exact 85% passes); new `failed` status; canvas tally shows the bar. Retune: arc rides the real jump line (rise 185, apex 232, width-aware exit), pickup radius 34→40.
+- [game-view.ts](/home/refresh/plaque-torch/src/views/game-view.ts): narration resolve (generation-guarded, stale-safe) ends the run; silent runs play their span; sub-85% → same Run-it-back path as crash with fresh seed per retry; HUD shows `★ c/t · 85% to pass`, story clock `t / ~span`, new rule copy.
+- Safety snapshot was already HEAD (`fdbf899`); tree was clean apart from the harness log.
+
+**Retune report**: bot collected 71–78% before (apex star sat below the flight line — systematic miss). After: 97–100% across 16 seeds × triggers 0.5–0.7, 0 fails. Short spans pass via truncation.
+
+**Tests**: 243/243 green (was 230; +13: 8 run-timing view tests incl. stale-narration safety, 4 engine, 1 narrator). `tsc` clean, `npm run build` passes.
+
+**Headless** (system Chrome, dev server): 11/11 checks × 390/320/desktop — quiz reached 7–18ms after narration end; sub-85% shows Run it back + `need 85%`; HUD/overflow clean; screenshots inspected (`/tmp/plaque-run-timing-{390,320,desktop}.png`). Zero app console errors; only errors are pre-existing quota App Check 403s (proven identical on clean HEAD, untouched paths).
+
+**Deploy**: [plaque-and-torch.web.app](https://plaque-and-torch.web.app), live bundle `index-C1IKSEG2.js` verified 200.
+
+**Deferred**: storyteller measured-duration pre-sizing (decode happens mid-run; shares the word-count estimate); quota App Check `exchangeDebugToken` 403s (pre-existing, quota dies Nov 23, point-back run owns it).
