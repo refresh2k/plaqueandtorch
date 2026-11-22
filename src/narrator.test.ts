@@ -496,7 +496,10 @@ describe("chunked web-speech narration", () => {
     await waitFor(() => web.utterances.length === 3, "third chunk");
     expect(resolved).toBe(false);
     expect(web.utterances[2].text).toBe(CHUNK_S3);
-    expect(web.utterances.map((u) => u.rate)).toEqual([1, 1, 1]);
+    // Delivery tuning: every chunk shares the relaxed rate.
+    const { NARRATION_RATE } = await import("./narrator.js");
+    expect(NARRATION_RATE).toBe(0.95);
+    expect(web.utterances.map((u) => u.rate)).toEqual([0.95, 0.95, 0.95]);
     web.utterances[2].onend?.();
     await expectPrompt(p, "chunked narrate");
     expect(resolved).toBe(true);
@@ -549,6 +552,173 @@ describe("chunked web-speech narration", () => {
 
     await expectPrompt(narrate("", "tx-08"), "empty narrate");
     expect(web.utterances).toHaveLength(0);
+  });
+});
+
+describe("narration voice preference order", () => {
+  function voice(
+    name: string,
+    lang: string,
+    opts: { localService?: boolean; def?: boolean } = {},
+  ): SpeechSynthesisVoice {
+    return {
+      name,
+      lang,
+      localService: opts.localService ?? true,
+      default: opts.def ?? false,
+      voiceURI: `${lang}/${name}`,
+    } as unknown as SpeechSynthesisVoice;
+  }
+
+  // The robotic Samsung default James hears today: first in the engine
+  // list and flagged default, so a naive pick would keep choosing it.
+  const samsung = () => voice("Samsung English (US)", "en-US", { def: true });
+  const googleUs = () => voice("Google US English", "en_US");
+  const googleUk = () => voice("Google UK English Female", "en-GB");
+  const usNetwork = () =>
+    voice("Microsoft Aria Online (Natural)", "en-US", { localService: false });
+  const usLocal = () => voice("English (US)", "en-US");
+  const german = () => voice("Deutsch", "de-DE", { def: true });
+
+  it("picks Google US English over the engine default", async () => {
+    const { pickNarrationVoice } = await import("./narrator.js");
+    const list = [samsung(), googleUs(), usLocal()];
+    expect(pickNarrationVoice(list)).toBe(list[1]);
+  });
+
+  it("falls back to any Google English voice without a Google US one", async () => {
+    const { pickNarrationVoice } = await import("./narrator.js");
+    const list = [samsung(), usLocal(), googleUk()];
+    expect(pickNarrationVoice(list)).toBe(list[2]);
+  });
+
+  it("prefers an en-US network voice over an en-US local voice", async () => {
+    const { pickNarrationVoice } = await import("./narrator.js");
+    const list = [samsung(), usLocal(), usNetwork()];
+    expect(pickNarrationVoice(list)).toBe(list[2]);
+  });
+
+  it("falls back to any en-US voice", async () => {
+    const { pickNarrationVoice } = await import("./narrator.js");
+    const list = [samsung(), usLocal()];
+    // Samsung's own voice is en-US too — but listed first it still wins
+    // only as an en-US fallback, never ahead of a Google voice.
+    expect(pickNarrationVoice(list)).toBe(list[0]);
+    const mixed = [german(), usLocal()];
+    expect(pickNarrationVoice(mixed)).toBe(mixed[1]);
+  });
+
+  it("falls back to the default voice with no en-US voice at all", async () => {
+    const { pickNarrationVoice } = await import("./narrator.js");
+    const list = [voice("Deutsch", "de-DE"), german()];
+    expect(pickNarrationVoice(list)).toBe(list[1]);
+  });
+
+  it("returns null when no voices are available at all", async () => {
+    const { pickNarrationVoice } = await import("./narrator.js");
+    expect(pickNarrationVoice([])).toBeNull();
+  });
+
+  it("resolves the cached session voice without re-reading the list", async () => {
+    const google = googleUs();
+    const getVoices = vi.fn(() => [samsung(), google]);
+    vi.stubGlobal("speechSynthesis", {
+      cancel: vi.fn(),
+      speak: vi.fn(),
+      getVoices,
+      addEventListener: vi.fn(),
+    });
+    const { resolveNarrationVoice } = await import("./narrator.js");
+    await expect(resolveNarrationVoice()).resolves.toBe(google);
+    await expect(resolveNarrationVoice()).resolves.toBe(google);
+    expect(getVoices).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for voiceschanged when the list starts empty (first narration)", async () => {
+    const google = googleUs();
+    let list: SpeechSynthesisVoice[] = [];
+    const handlers: Array<() => void> = [];
+    vi.stubGlobal("speechSynthesis", {
+      cancel: vi.fn(),
+      speak: vi.fn(),
+      getVoices: () => list,
+      addEventListener: vi.fn((_t: string, h: () => void) => {
+        handlers.push(h);
+      }),
+    });
+    const { resolveNarrationVoice } = await import("./narrator.js");
+    const p = resolveNarrationVoice();
+    // Voices arrive a tick later, as on Android.
+    list = [samsung(), google];
+    for (const h of handlers.splice(0)) h();
+    await expect(p).resolves.toBe(google);
+  });
+
+  it("times out to the default voice when voices never arrive", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("speechSynthesis", {
+        cancel: vi.fn(),
+        speak: vi.fn(),
+        getVoices: () => [],
+        addEventListener: vi.fn(),
+      });
+      const { resolveNarrationVoice } = await import("./narrator.js");
+      const p = resolveNarrationVoice();
+      await vi.advanceTimersByTimeAsync(2000);
+      await expect(p).resolves.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("applies the chosen voice, rate, and pitch to every chunk", async () => {
+    const google = googleUs();
+    const utterances: Array<{
+      text: string;
+      voice: unknown;
+      rate: number;
+      pitch: number;
+      onend: (() => void) | null;
+      onerror: (() => void) | null;
+    }> = [];
+    vi.stubGlobal("speechSynthesis", {
+      cancel: vi.fn(),
+      speak: vi.fn((u) => utterances.push(u)),
+      getVoices: () => [samsung(), google],
+      addEventListener: vi.fn(),
+    });
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        text: string;
+        voice: unknown = undefined;
+        rate = 0;
+        pitch = 0;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        constructor(text: string) {
+          this.text = text;
+        }
+      },
+    );
+    const { narrate } = await import("./narrator.js");
+    const p = narrate(CHUNK_TRIO, "tx-08");
+    const start = Date.now();
+    let fired = 0;
+    while (utterances.length < 3 || fired < 3) {
+      if (Date.now() - start > 2000) throw new Error("chunks never spoke");
+      await new Promise((r) => setTimeout(r, 5));
+      while (fired < utterances.length) {
+        utterances[fired]?.onend?.();
+        fired++;
+      }
+    }
+    await p;
+    expect(utterances.map((u) => u.voice)).toEqual([google, google, google]);
+    expect(utterances.map((u) => u.rate)).toEqual([0.95, 0.95, 0.95]);
+    expect(utterances.map((u) => u.pitch)).toEqual([1, 1, 1]);
+    expect(utterances.map((u) => u.text).join(" ")).toBe(CHUNK_TRIO);
   });
 });
 

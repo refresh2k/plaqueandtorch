@@ -145,6 +145,130 @@ export function chunkSpeechScript(text: string): string[] {
   return chunks;
 }
 
+/**
+ * Web Speech delivery tuning: a slightly relaxed rate reads noticeably
+ * more natural than 1.0 on phone TTS engines; pitch stays neutral.
+ * Applied to every chunk of every web-speech narration.
+ */
+export const NARRATION_RATE = 0.95;
+export const NARRATION_PITCH = 1.0;
+
+/**
+ * Pick the best narration voice from the engine's list, most natural
+ * first: the Google US English voice, then any Google English voice,
+ * then any en-US network ("natural") voice, then any en-US voice, then
+ * the engine default. Returns null when the list is empty — the caller
+ * then leaves the utterance voice unset, which is today's behavior: the
+ * engine default speaks. Pure: stub-friendly for the preference tests.
+ */
+export function pickNarrationVoice(
+  voices: readonly SpeechSynthesisVoice[],
+): SpeechSynthesisVoice | null {
+  if (voices.length === 0) return null;
+  const lang = (v: SpeechSynthesisVoice): string =>
+    v.lang.toLowerCase().replace(/_/g, "-");
+  const isEnglish = (v: SpeechSynthesisVoice): boolean =>
+    lang(v).startsWith("en");
+  const isUsEnglish = (v: SpeechSynthesisVoice): boolean =>
+    lang(v) === "en-us" || lang(v).startsWith("en-us-");
+  const isGoogle = (v: SpeechSynthesisVoice): boolean =>
+    v.name.toLowerCase().includes("google");
+  const isNetwork = (v: SpeechSynthesisVoice): boolean =>
+    v.localService === false || v.name.toLowerCase().includes("natural");
+  return (
+    voices.find((v) => isGoogle(v) && isUsEnglish(v)) ??
+    voices.find((v) => isGoogle(v) && isEnglish(v)) ??
+    voices.find((v) => isUsEnglish(v) && isNetwork(v)) ??
+    voices.find((v) => isUsEnglish(v)) ??
+    voices.find((v) => v.default) ??
+    null
+  );
+}
+
+/** Session cache for the resolved narration voice. */
+let cachedVoice: SpeechSynthesisVoice | null | undefined;
+let voicesListenerAttached = false;
+
+function readVoiceList(): SpeechSynthesisVoice[] {
+  try {
+    if (typeof speechSynthesis === "undefined") return [];
+    if (typeof speechSynthesis.getVoices !== "function") return [];
+    return speechSynthesis.getVoices() ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Resolve the session's narration voice. Voice lists load asynchronously
+ * on Android: when the list starts empty, wait for `voiceschanged` (with
+ * a short timeout fallback) so the FIRST narration of a session also
+ * gets the chosen voice, not the default. The resolved voice is cached
+ * for the session and re-resolved if the engine's list changes. Always
+ * settles — a narration never hangs waiting for voices.
+ */
+export function resolveNarrationVoice(): Promise<SpeechSynthesisVoice | null> {
+  if (cachedVoice !== undefined) return Promise.resolve(cachedVoice);
+  let hasVoiceApi = false;
+  try {
+    hasVoiceApi =
+      typeof speechSynthesis !== "undefined" &&
+      typeof speechSynthesis.getVoices === "function";
+    // Re-resolve if the engine's voice list changes mid-session.
+    if (typeof speechSynthesis !== "undefined" && !voicesListenerAttached) {
+      voicesListenerAttached = true;
+      const invalidate = (): void => {
+        cachedVoice = undefined;
+      };
+      if (typeof speechSynthesis.addEventListener === "function") {
+        speechSynthesis.addEventListener("voiceschanged", invalidate);
+      } else if ("onvoiceschanged" in speechSynthesis) {
+        speechSynthesis.onvoiceschanged = invalidate;
+      }
+    }
+  } catch {
+    // No speech engine — fall through to the default-voice result.
+  }
+  // An engine without a voice API has nothing to wait for: default voice.
+  if (!hasVoiceApi) {
+    cachedVoice = null;
+    return Promise.resolve(cachedVoice);
+  }
+  const first = readVoiceList();
+  if (first.length > 0) {
+    cachedVoice = pickNarrationVoice(first);
+    return Promise.resolve(cachedVoice);
+  }
+  return new Promise<SpeechSynthesisVoice | null>((resolve) => {
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      cachedVoice = pickNarrationVoice(readVoiceList());
+      resolve(cachedVoice);
+    };
+    const timer = setTimeout(finish, 800);
+    try {
+      if (
+        typeof speechSynthesis !== "undefined" &&
+        typeof speechSynthesis.addEventListener === "function"
+      ) {
+        speechSynthesis.addEventListener(
+          "voiceschanged",
+          () => {
+            clearTimeout(timer);
+            finish();
+          },
+          { once: true },
+        );
+      }
+    } catch {
+      clearTimeout(timer);
+      finish();
+    }
+  });
+}
+
 function speakWeb(text: string, onend: () => void): void {
   const gen = narrationGen;
   const chunks = chunkSpeechScript(text);
@@ -153,51 +277,68 @@ function speakWeb(text: string, onend: () => void): void {
     onend();
     return;
   }
-  let index = 0;
-  let done = false;
-  const finish = (): void => {
-    if (done) return;
-    done = true;
-    onend();
-  };
-  // A chunk ending — or erroring — advances the queue; the tracked
-  // promise resolves only after the LAST chunk. A stop (or a newer
-  // narration) bumps the generation, and a stale queue never speaks
-  // another chunk — matching the stale-synthesis guarantee in `narrate`.
-  const advance = (): void => {
-    if (done || gen !== narrationGen) {
-      finish();
-      return;
-    }
-    index++;
-    if (index >= chunks.length) {
-      finish();
-      return;
-    }
-    speakChunk();
-  };
-  const speakChunk = (): void => {
-    if (done || gen !== narrationGen) {
-      finish();
-      return;
-    }
-    try {
-      const utter = new SpeechSynthesisUtterance(chunks[index]);
-      utter.rate = 1.0;
-      utter.onend = advance;
-      utter.onerror = advance;
-      speechSynthesis.speak(utter);
-    } catch {
-      // A chunk the engine rejects must not hang the run: skip it.
-      advance();
-    }
-  };
   try {
     speechSynthesis.cancel();
   } catch {
     // No speech engine — the chunk attempts below still resolve.
   }
-  speakChunk();
+  // Resolve the session voice once per narration: every chunk below
+  // shares it. A stop landing mid-resolve still wins via the generation
+  // check — the stale queue speaks nothing and resolves promptly.
+  void resolveNarrationVoice().then((voice) => {
+    if (gen !== narrationGen) {
+      onend();
+      return;
+    }
+    speakQueue(voice);
+  });
+  return;
+  function speakQueue(voice: SpeechSynthesisVoice | null): void {
+    let index = 0;
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      onend();
+    };
+    // A chunk ending — or erroring — advances the queue; the tracked
+    // promise resolves only after the LAST chunk. A stop (or a newer
+    // narration) bumps the generation, and a stale queue never speaks
+    // another chunk — matching the stale-synthesis guarantee in `narrate`.
+    const advance = (): void => {
+      if (done || gen !== narrationGen) {
+        finish();
+        return;
+      }
+      index++;
+      if (index >= chunks.length) {
+        finish();
+        return;
+      }
+      speakChunk();
+    };
+    const speakChunk = (): void => {
+      if (done || gen !== narrationGen) {
+        finish();
+        return;
+      }
+      try {
+        const utter = new SpeechSynthesisUtterance(chunks[index]);
+        // A null voice leaves the utterance unset: the engine default
+        // speaks, exactly today's behavior when no voices are available.
+        if (voice) utter.voice = voice;
+        utter.rate = NARRATION_RATE;
+        utter.pitch = NARRATION_PITCH;
+        utter.onend = advance;
+        utter.onerror = advance;
+        speechSynthesis.speak(utter);
+      } catch {
+        // A chunk the engine rejects must not hang the run: skip it.
+        advance();
+      }
+    };
+    speakChunk();
+  }
 }
 
 /** Resolver for the in-flight Web Speech narration, if any. */
