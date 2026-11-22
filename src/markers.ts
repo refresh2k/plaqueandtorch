@@ -1,8 +1,7 @@
 /**
  * Enriched marker index: seeds + deterministic era/year, demo-slice
  * selectors, and lookup helpers. All 450 place on the map now (92 at
- * town-level coordinates, flagged approxCoords); the Sampler stays frozen
- * at its 25 seed-placed Gulf South markers.
+ * town-level coordinates, flagged approxCoords).
  */
 import { SEED_MARKERS } from "./data/markers.js";
 import { DEMO_SLICE_STATES } from "./game-config.js";
@@ -24,9 +23,9 @@ export const PLACED_MARKERS: Marker[] = ALL_MARKERS.filter(
 );
 
 /**
- * The Gulf South Sampler's frozen 25: seed-placed markers in the demo
- * slice states only. Town-resolved markers (approxCoords) belong to their
- * state sets, never to the Sampler.
+ * Frozen LA/MS/AL fixture slice: the 25 seed-placed markers in the demo
+ * slice states only (unit-test fixture — the game itself plays the full
+ * national set). Town-resolved markers (approxCoords) are excluded.
  */
 export const DEMO_MARKERS: Marker[] = PLACED_MARKERS.filter(
   (m) => DEMO_SLICE_STATES.includes(m.state) && !m.approxCoords,

@@ -174,22 +174,6 @@ input[type="text"], input[type="date"] {
 }
 .map-headrow .topnav { margin-bottom: 0; }
 .map-head .progress-line { margin: 2px 0 6px; }
-.map-head .set-line { margin: 4px 0 0; font-size: 13px; color: var(--gold-light); }
-.map-head .set-line b { color: var(--gold); }
-.set-picker-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
-.set-picker-row label.field { margin: 0; font-size: 13px; white-space: nowrap; }
-.set-picker-row select {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 320px;
-  font-size: 15px;
-  padding: 8px 10px;
-  border-radius: 4px;
-  border: 1px solid var(--panel-edge);
-  background: #0a0d15;
-  color: var(--ink);
-}
-.map-head .sets-note { margin: 2px 0 6px; font-size: 12px; opacity: 0.75; line-height: 1.45; }
 /* Full viewport width at every size: escape the centered #view column. */
 .map-bleed {
   overflow: hidden;
@@ -326,9 +310,7 @@ input[type="text"], input[type="date"] {
   .map-headrow h2 { font-size: 17px; }
   /* Compact head SPACING only (content untouched) so the map owns the screen. */
   .map-head { padding: 6px 2px 4px; }
-  .map-head .set-line { margin: 2px 0 0; }
   .map-head .progress-line { margin: 2px 0 4px; }
-  .map-head .sets-note { margin: 2px 0 4px; }
 }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 .dot--open { background: var(--gold); }

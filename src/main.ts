@@ -46,14 +46,14 @@ async function boot(): Promise<void> {
   // whenever the quota project is configured; Web Speech covers the
   // rest and every failure. Never gates gameplay.
   preferGeminiTts(isQuotaConfigured());
-  // Config-driven marker sets: resolve the active set ID from Remote Config
-  // (in-app default + bundled set when offline), then load through the one
-  // set registry path. Never throws; never blocks boot.
+  // One national marker set: the fetched Remote Config value is inert
+  // (kept for backward compatibility — it never narrows the set). Never
+  // throws; never blocks boot.
   try {
     const { id } = await fetchActiveMarkerSetId();
     setActiveMarkerSetId(id);
   } catch {
-    // Unreachable (fetchActiveMarkerSetId never throws) — default stands.
+    // Unreachable (fetchActiveMarkerSetId never throws) — national set stands.
   }
   if (import.meta.env.DEV) {
     (window as unknown as { __ptMarkerSets?: unknown }).__ptMarkerSets = {

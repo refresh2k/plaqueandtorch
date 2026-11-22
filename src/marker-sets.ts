@@ -1,14 +1,14 @@
 /**
- * Config-driven marker sets: the app loads ONE waypoint set at a time,
- * resolved from the `active_marker_set` Remote Config parameter through
- * this registry — the single loading path for set data.
+ * One national marker set for the whole country. Every marker in the game
+ * ships in this single set — there is no set picker and no set switching
+ * anywhere: pick a starting point anywhere in the US and you are playing
+ * the full national set.
  *
- * The Gulf South Sampler stays the default; every state also ships its own
- * bundled 9-marker set (`state-<postal-lowercase>`), selectable in the map
- * header picker or by Remote Config. The game stays fully playable offline:
- * every set is bundled, and unknown IDs fall back to the Sampler.
+ * The legacy Remote Config parameter (`active_marker_set`) and any stored
+ * set preference are inert: they never crash and never narrow the set.
+ * The exported function signatures stay so the views keep working.
  */
-import { ALL_MARKERS, DEMO_MARKERS } from "./markers.js";
+import { PLACED_MARKERS } from "./markers.js";
 import type { Marker } from "./types.js";
 
 export interface MarkerSet {
@@ -18,13 +18,13 @@ export interface MarkerSet {
   markers: Marker[];
 }
 
-/** Remote Config parameter naming the active set. */
+/** Legacy Remote Config parameter — inert, kept so old configs parse. */
 export const ACTIVE_SET_PARAM = "active_marker_set";
 
-/** In-app default: the Gulf South Sampler's ID (unchanged). */
-export const DEFAULT_MARKER_SET_ID = "gulf-south-demo";
+/** The one and only set ID. */
+export const DEFAULT_MARKER_SET_ID = "united-states";
 
-/** State name → USPS postal code, for `state-<xx>` set IDs. */
+/** State name → USPS postal code. */
 const STATE_POSTAL: Record<string, string> = {
   Alabama: "al", Alaska: "ak", Arizona: "az", Arkansas: "ar", California: "ca",
   Colorado: "co", Connecticut: "ct", Delaware: "de", Florida: "fl", Georgia: "ga",
@@ -40,73 +40,60 @@ const STATE_POSTAL: Record<string, string> = {
   "West Virginia": "wv", Wisconsin: "wi", Wyoming: "wy",
 };
 
-/** Set ID for a state name, e.g. Missouri → `state-mo`. */
-export function stateSetId(state: string): string {
+/** Postal code for a state name, e.g. Missouri → `mo`. */
+export function statePostal(state: string): string {
   const postal = STATE_POSTAL[state];
-  if (!postal) throw new Error(`unknown state for marker set: ${state}`);
-  return `state-${postal}`;
+  if (!postal) throw new Error(`unknown state: ${state}`);
+  return postal;
 }
 
-function buildStateSets(): MarkerSet[] {
-  const states = [...new Set(ALL_MARKERS.map((m) => m.state))].sort();
-  return states.map((state) => ({
-    id: stateSetId(state),
-    name: state,
-    topic: state,
-    markers: ALL_MARKERS.filter((m) => m.state === state),
-  }));
+/** Legacy set ID for a state name — resolves to the national set. */
+export function stateSetId(state: string): string {
+  return `state-${statePostal(state)}`;
 }
 
-const bundledSets: MarkerSet[] = [
-  {
-    id: DEFAULT_MARKER_SET_ID,
-    name: "Gulf South Sampler",
-    topic: "Louisiana · Mississippi · Alabama",
-    markers: DEMO_MARKERS,
-  },
-  ...buildStateSets(),
-];
+/** THE national set: every placed marker in the country. */
+const NATIONAL_SET: MarkerSet = {
+  id: DEFAULT_MARKER_SET_ID,
+  name: "United States",
+  topic: "United States",
+  markers: PLACED_MARKERS,
+};
 
-const registry = new Map<string, MarkerSet>(bundledSets.map((s) => [s.id, s]));
-let activeSetId: string = DEFAULT_MARKER_SET_ID;
 const listeners = new Set<(set: MarkerSet) => void>();
 
-/** IDs of the sets bundled with the app: the Sampler + all 50 states. */
+/** IDs of the sets bundled with the app: exactly one. */
 export function bundledMarkerSetIds(): string[] {
-  return bundledSets.map((s) => s.id);
+  return [NATIONAL_SET.id];
 }
 
-/** Bundled sets in picker order: the Sampler first, then states A–Z. */
+/** Bundled sets: exactly one — the national set. */
 export function bundledMarkerSets(): MarkerSet[] {
-  return [...bundledSets];
+  return [NATIONAL_SET];
 }
 
-/** Resolve a set ID to its set; unknown IDs fall back to the default set. */
-export function resolveMarkerSet(id: string): MarkerSet {
-  return (
-    registry.get(id) ?? (registry.get(DEFAULT_MARKER_SET_ID) as MarkerSet)
-  );
+/** Every ID resolves to the national set; nothing narrows it. */
+export function resolveMarkerSet(_id: string): MarkerSet {
+  return NATIONAL_SET;
 }
 
 export function activeMarkerSet(): MarkerSet {
-  return resolveMarkerSet(activeSetId);
+  return NATIONAL_SET;
 }
 
-/** THE loading path: every view reads the active set's markers here. */
+/** THE loading path: every view reads the national set's markers here. */
 export function activeMarkers(): Marker[] {
-  return activeMarkerSet().markers;
+  return NATIONAL_SET.markers;
 }
 
 /**
- * Flip the active set (at boot from the fetched Remote Config value, or
- * from the map header's state picker). Listeners update so the active-set
- * name follows; the map remounts to reload markers, quests, and progress.
+ * Legacy no-op kept for signature compatibility: the argument (a stored
+ * preference or a Remote Config value) is ignored and the national set
+ * is returned. Listeners are still notified with the national set.
  */
-export function setActiveMarkerSetId(id: string): MarkerSet {
-  activeSetId = id;
-  const set = activeMarkerSet();
-  for (const cb of listeners) cb(set);
-  return set;
+export function setActiveMarkerSetId(_id: string): MarkerSet {
+  for (const cb of listeners) cb(NATIONAL_SET);
+  return NATIONAL_SET;
 }
 
 export function onActiveSetChange(cb: (set: MarkerSet) => void): () => void {
@@ -116,17 +103,11 @@ export function onActiveSetChange(cb: (set: MarkerSet) => void): () => void {
   };
 }
 
-/** Test-only: register a fixture set. Never ships real markers. */
-export function registerMarkerSetForTest(set: MarkerSet): void {
-  registry.set(set.id, set);
-}
+/** Test-only no-op: fixture sets never ship. */
+export function registerMarkerSetForTest(_set: MarkerSet): void {}
 
-export function unregisterMarkerSetForTest(id: string): void {
-  if (id !== DEFAULT_MARKER_SET_ID) registry.delete(id);
-  if (activeSetId === id) setActiveMarkerSetId(DEFAULT_MARKER_SET_ID);
-}
+/** Test-only no-op. */
+export function unregisterMarkerSetForTest(_id: string): void {}
 
-/** Test-only: restore the default active set. */
-export function resetActiveMarkerSetForTest(): void {
-  activeSetId = DEFAULT_MARKER_SET_ID;
-}
+/** Test-only no-op: the national set is always active. */
+export function resetActiveMarkerSetForTest(): void {}

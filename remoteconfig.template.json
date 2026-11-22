@@ -3,9 +3,9 @@
   "parameters": {
     "active_marker_set": {
       "defaultValue": {
-        "value": "gulf-south-demo"
+        "value": "united-states"
       },
-      "description": "ID of the active Plaque & Torch marker set. Must match a set ID in src/marker-sets.ts; unknown values fall back to the in-app default (gulf-south-demo)."
+      "description": "INERT legacy parameter. The app ships one national marker set (united-states); this value is fetched for backward compatibility and never narrows the set."
     }
   }
 }

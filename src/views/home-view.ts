@@ -13,7 +13,8 @@ import {
   type PlaceHit,
 } from "../data/places.js";
 import { homeLitCircle } from "../fog.js";
-import type { GameProgress } from "../types.js";
+import { activeMarkers } from "../marker-sets.js";
+import type { GameProgress, LitCircle } from "../types.js";
 import { escapeHtml } from "./common.js";
 
 export function mountHometown(
@@ -36,14 +37,15 @@ export function mountHometown(
   const results = root.querySelector("#start-results") as HTMLElement;
 
   const choose = (hit: PlaceHit): void => {
+    const home = (): LitCircle => homeLitCircle(hit.lat, hit.lng, activeMarkers());
     const next: GameProgress = {
       ...progress,
       hometown: { label: hit.label, lat: hit.lat, lng: hit.lng },
-      lit: progress.hometown ? progress.lit : [homeLitCircle(hit.lat, hit.lng)],
+      lit: progress.hometown ? progress.lit : [home()],
     };
     // Re-homing resets fog to the new home circle.
     if (progress.hometown && progress.hometown.label !== hit.label) {
-      next.lit = [homeLitCircle(hit.lat, hit.lng)];
+      next.lit = [home()];
     }
     void save(next).then(onDone);
   };

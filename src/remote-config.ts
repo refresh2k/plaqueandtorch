@@ -1,8 +1,9 @@
 /**
  * Firebase Remote Config wiring (web SDK): fetches `active_marker_set` on
- * start. The SDK caches the value; offline — or with no Firebase project
- * configured — the app falls back to the in-app default and the bundled
- * set, so the game stays fully playable offline.
+ * start. The value is INERT — one national set ships with the app, so the
+ * fetched ID never narrows anything. Offline — or with no Firebase project
+ * configured — the in-app default answers, and the game stays fully
+ * playable offline.
  */
 import { firebaseConfig, isFirebaseConfigured } from "./firebase.js";
 import { ACTIVE_SET_PARAM, DEFAULT_MARKER_SET_ID } from "./marker-sets.js";

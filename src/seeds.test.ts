@@ -45,9 +45,8 @@ describe("seed data", () => {
   });
 
   it("serves the Louisiana/Gulf Coast demo slice first (25 placed)", () => {
-    // Frozen: the Sampler keeps exactly its 25 seed-placed markers even
-    // though the two town-resolved Louisiana markers now place on the map
-    // (they belong to the Louisiana state set, not the Sampler).
+    // Frozen fixture slice: exactly the 25 seed-placed markers even though
+    // the two town-resolved Louisiana markers now place on the map too.
     expect(DEMO_MARKERS).toHaveLength(25);
     for (const m of DEMO_MARKERS) {
       expect(["Louisiana", "Mississippi", "Alabama"]).toContain(m.state);

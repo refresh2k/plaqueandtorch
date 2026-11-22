@@ -1,37 +1,29 @@
 /**
- * All 50 state sets: registration, per-marker invariants, seed fidelity,
- * default/switching behavior, and mid-session map reload through the real
- * mountMap (fake-DOM harness in the quest-select.test.ts style — the suite
- * runs in Node with no DOM library).
+ * The one national set: per-marker invariants, seed fidelity, playable
+ * spawns anywhere, no set picker in the map header, and Sampler-era saved
+ * progress carrying over — through the real mountMap/mountCollection
+ * (fake-DOM harness in the quest-select.test.ts style — the suite runs in
+ * Node with no DOM library).
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { SEED_MARKERS } from "./data/markers.js";
-import { STARTING_LIT_RADIUS_KM } from "./game-config.js";
-import { visibleMarkers } from "./fog.js";
+import { homeLitCircle, visibleMarkers } from "./fog.js";
 import {
   activeMarkers,
   activeMarkerSet,
-  bundledMarkerSetIds,
-  bundledMarkerSets,
   DEFAULT_MARKER_SET_ID,
-  resetActiveMarkerSetForTest,
   resolveMarkerSet,
-  setActiveMarkerSetId,
-  stateSetId,
+  statePostal,
 } from "./marker-sets.js";
-import { ALL_MARKERS, DEMO_MARKERS, getMarker } from "./markers.js";
+import { ALL_MARKERS, getMarker } from "./markers.js";
 import { emptyProgress, type GameProgress } from "./types.js";
+import { mountCollection } from "./views/collection-view.js";
 import {
   layoutDots,
   mountMap,
   resetQuestSelectionForTest,
 } from "./views/map-view.js";
 import { mountPlaque } from "./views/plaque-view.js";
-
-afterEach(() => {
-  resetActiveMarkerSetForTest();
-  resetQuestSelectionForTest();
-});
 
 /** Loose state bounding boxes [minLat, maxLat, minLng, maxLng]. */
 const STATE_BBOX: Record<string, [number, number, number, number]> = {
@@ -87,35 +79,16 @@ const STATE_BBOX: Record<string, [number, number, number, number]> = {
   Wyoming: [40.9, 45.1, -111.1, -104.0],
 };
 
-describe("state sets", () => {
-  it("registers one 9-marker set per state plus the Sampler (51 bundled)", () => {
-    const sets = bundledMarkerSets();
-    expect(sets).toHaveLength(51);
-    expect(sets[0]?.id).toBe(DEFAULT_MARKER_SET_ID);
-    expect(sets[0]?.name).toBe("Gulf South Sampler");
-    expect(sets[0]?.markers).toHaveLength(25);
-
-    const states = [...new Set(SEED_MARKERS.map((m) => m.state))].sort();
-    expect(states).toHaveLength(50);
-    let total = 0;
-    for (const state of states) {
-      const set = resolveMarkerSet(stateSetId(state));
-      expect(set.id).toBe(`state-${set.id.slice("state-".length)}`);
-      expect(set.name).toBe(state);
-      expect(set.topic).toBe(state);
-      expect(set.markers).toHaveLength(9);
-      for (const m of set.markers) expect(m.state).toBe(state);
-      total += set.markers.length;
-    }
-    expect(total).toBe(450);
-    // Postal IDs spot-check: Missouri is state-mo.
-    expect(stateSetId("Missouri")).toBe("state-mo");
-    expect(() => stateSetId("Narnia")).toThrow();
-  });
-
-  it("gives every marker an id, name, state, in-state coords, inscription, and source", () => {
+describe("national set contents", () => {
+  it("holds 50 states x 9 markers with in-state coords, inscriptions, and sources", () => {
     expect(Object.keys(STATE_BBOX)).toHaveLength(50);
     expect(ALL_MARKERS).toHaveLength(450);
+    expect(activeMarkers()).toHaveLength(450);
+    const states = [...new Set(SEED_MARKERS.map((m) => m.state))].sort();
+    expect(states).toHaveLength(50);
+    for (const state of states) {
+      expect(activeMarkers().filter((m) => m.state === state)).toHaveLength(9);
+    }
     for (const m of ALL_MARKERS) {
       expect(m.id).toMatch(/^[a-z]{2}-\d{2}$/);
       expect(m.title.length).toBeGreaterThan(0);
@@ -135,37 +108,18 @@ describe("state sets", () => {
       expect(m.inscription.trim().length).toBeGreaterThan(0);
       expect(m.source).toMatch(/^https?:\/\//);
     }
+    // Postal spot-check: Missouri is mo.
+    expect(statePostal("Missouri")).toBe("mo");
+    expect(() => statePostal("Narnia")).toThrow();
   });
 
   it("duplicates no id and drops/invents no seed marker", () => {
-    const ids = ALL_MARKERS.map((m) => m.id);
+    const ids = activeMarkers().map((m) => m.id);
     expect(new Set(ids).size).toBe(450);
     const seedIds = [...SEED_MARKERS.map((m) => m.id)].sort();
     expect([...ids].sort()).toEqual(seedIds);
-    // The state sets partition the seeds exactly.
-    const acrossSets = bundledMarkerSets()
-      .filter((s) => s.id !== DEFAULT_MARKER_SET_ID)
-      .flatMap((s) => s.markers.map((m) => m.id))
-      .sort();
-    expect(acrossSets).toEqual(seedIds);
-    expect(bundledMarkerSetIds()).toHaveLength(51);
-  });
-
-  it("keeps the Sampler default and loads Missouri's 9 through activeMarkers()", () => {
-    expect(DEFAULT_MARKER_SET_ID).toBe("gulf-south-demo");
-    expect(activeMarkerSet().id).toBe("gulf-south-demo");
-    expect(activeMarkers()).toEqual(DEMO_MARKERS);
-    const set = setActiveMarkerSetId("state-mo");
-    expect(set.name).toBe("Missouri");
-    const markers = activeMarkers();
-    expect(markers).toHaveLength(9);
-    for (const m of markers) {
-      expect(m.state).toBe("Missouri");
-      expect(m.id).toMatch(/^mo-/);
-    }
-    expect(resolveMarkerSet("state-mo").markers.map((m) => m.id).sort()).toEqual(
-      markers.map((m) => m.id).sort(),
-    );
+    expect(activeMarkerSet().id).toBe(DEFAULT_MARKER_SET_ID);
+    expect(resolveMarkerSet("state-mo").id).toBe(DEFAULT_MARKER_SET_ID);
   });
 });
 
@@ -218,17 +172,15 @@ function noopCtx(): CanvasRenderingContext2D {
   ) as unknown as CanvasRenderingContext2D;
 }
 
-interface SwitchHarness {
-  setLabel: () => string;
+interface MapHarness {
   rootHtml: () => string;
   questsHtml: () => string;
   questMarkerIds: () => string[];
   dots: () => { id: string; x: number; y: number }[];
-  switchTo: (id: string) => void;
   cleanup: () => void;
 }
 
-function mountMapWithSetFakes(): SwitchHarness {
+function mountMapWithFakes(progress: GameProgress): MapHarness {
   const ctx = noopCtx();
   const g = globalThis as unknown as Record<string, unknown>;
   const prevWindow = g.window;
@@ -281,8 +233,6 @@ function mountMapWithSetFakes(): SwitchHarness {
   });
   const drawer = stubEl({ hidden: true, innerHTML: "", querySelector: () => null });
   const questsEl = stubEl({ innerHTML: "" });
-  const setLabel = stubEl({ innerHTML: "" });
-  const picker = stubEl({ value: DEFAULT_MARKER_SET_ID });
   const bySelector: Record<string, StubEl> = {
     "#map-stage": stage,
     "#map-canvas": canvas,
@@ -293,8 +243,6 @@ function mountMapWithSetFakes(): SwitchHarness {
     "#zoom-out": stubEl({}),
     "#zoom-us": stubEl({}),
     "#zoom-torch": stubEl({}),
-    "#active-set": setLabel,
-    "#set-picker": picker,
   };
   const root = stubEl({
     innerHTML: "",
@@ -303,18 +251,6 @@ function mountMapWithSetFakes(): SwitchHarness {
     classList: { add: () => {}, remove: () => {} },
   });
 
-  const home = getMarker("mo-01");
-  if (!home || home.lat === null || home.lng === null) {
-    throw new Error("fixture marker needs coordinates");
-  }
-  const progress: GameProgress = {
-    ...emptyProgress(),
-    hometown: { label: "Test Home, MO", lat: home.lat, lng: home.lng },
-    lit: [
-      { lat: home.lat, lng: home.lng, radiusKm: STARTING_LIT_RADIUS_KM, reason: "home" },
-      { lat: 38.5, lng: -92.5, radiusKm: 3000, reason: "probe" },
-    ],
-  };
   let saved = progress;
   const unmount = mountMap(root as unknown as HTMLElement, progress, {
     go: () => {},
@@ -327,19 +263,15 @@ function mountMapWithSetFakes(): SwitchHarness {
   });
 
   return {
-    setLabel: () => setLabel.innerHTML as string,
     rootHtml: () => root.innerHTML as string,
     questsHtml: () => questsEl.innerHTML as string,
     questMarkerIds: () => saved.quests.flatMap((q) => q.markerIds),
     dots: () =>
       (viewport as unknown as { __ptMap?: { dots: { id: string; x: number; y: number }[] } })
         .__ptMap?.dots ?? [],
-    switchTo: (id: string) => {
-      picker.value = id;
-      picker.fire("change");
-    },
     cleanup: () => {
       unmount();
+      resetQuestSelectionForTest();
       g.window = prevWindow;
       g.document = prevDocument;
       g.ResizeObserver = prevRO;
@@ -349,64 +281,113 @@ function mountMapWithSetFakes(): SwitchHarness {
   };
 }
 
-describe("switching sets mid-session", () => {
-  it("reloads the map, quest list, and plaque views for the new set", () => {
-    const h = mountMapWithSetFakes();
+/** Fresh-spawn progress through the real home-circle rule. */
+function spawnProgress(label: string, lat: number, lng: number): GameProgress {
+  return {
+    ...emptyProgress(),
+    hometown: { label, lat, lng },
+    lit: [homeLitCircle(lat, lng, activeMarkers())],
+  };
+}
+
+describe("one set on the map", () => {
+  it("renders no set picker or set wording, with totals against 450", () => {
+    const h = mountMapWithFakes(spawnProgress("Fort Worth, TX", 32.7813, -97.3466));
     try {
-      // Mounted on the default Sampler: quests reference only Gulf South ids.
-      expect(activeMarkerSet().id).toBe(DEFAULT_MARKER_SET_ID);
-      expect(h.rootHtml()).toContain("Missouri");
-      const beforeIds = h.questMarkerIds();
-      expect(beforeIds.length).toBeGreaterThan(0);
-      for (const id of beforeIds) {
-        expect(["la-", "ms-", "al-"].some((p) => id.startsWith(p))).toBe(true);
-      }
-
-      h.switchTo("state-mo");
-
-      expect(activeMarkerSet().id).toBe("state-mo");
-      expect(activeMarkers()).toHaveLength(9);
-      expect(h.setLabel()).toContain("Missouri");
-      // Quest list regenerated: Missouri's 9 share no era+theme triple, so
-      // the mechanics yield zero chains and the empty message stands where
-      // the Sampler's cards were — the list reloaded, not lingered.
-      expect(h.questMarkerIds()).toHaveLength(0);
-      expect(h.questsHtml()).toContain("No quest threads");
-      // Map dots reloaded for Missouri only (viewport-independent core).
-      const progress: GameProgress = {
-        ...emptyProgress(),
-        lit: [{ lat: 38.5, lng: -92.5, radiusKm: 3000, reason: "probe" }],
-      };
-      expect(layoutDots(visibleMarkers(activeMarkers(), progress))).toHaveLength(9);
-      // …and every dot actually drawn comes from Missouri.
-      expect(h.dots().length).toBeGreaterThan(0);
-      for (const d of h.dots()) expect(d.id.startsWith("mo-")).toBe(true);
-
-      // A second switch rebuilds a non-empty quest list for the new set.
-      h.switchTo("state-ar");
-      expect(activeMarkerSet().id).toBe("state-ar");
-      expect(h.setLabel()).toContain("Arkansas");
-      const arIds = h.questMarkerIds();
-      expect(arIds.length).toBeGreaterThan(0);
-      for (const id of arIds) expect(id.startsWith("ar-")).toBe(true);
-      expect(h.questsHtml()).toContain("data-quest-id");
-
-      // Plaque view renders the new set's marker.
-      const marker = getMarker("mo-01");
-      if (!marker) throw new Error("missing mo-01");
-      const proot = stubEl({
-        innerHTML: "",
-        querySelector: (sel: string) =>
-          sel === "#plaque-back" || sel === "#plaque-play" ? stubEl({}) : null,
-      });
-      mountPlaque(proot as unknown as HTMLElement, marker, () => {}, () => {});
-      const html = proot.innerHTML as string;
-      // Titles render HTML-escaped; match on escaping-proof fragments.
-      expect(html).toContain("Pony Express");
-      expect(html).toContain("St. Joseph");
-      expect(html).toContain("Missouri");
+      const html = h.rootHtml();
+      expect(html).not.toContain("set-picker");
+      expect(html).not.toContain("Marker set");
+      expect(html).not.toContain("marker set");
+      expect(html).not.toContain("active-set");
+      expect(html).not.toContain("Gulf South Sampler");
+      expect(html).toContain("Starting point: Fort Worth, TX");
+      expect(html).toContain("0/450 markers");
+      expect(html).toContain("United States");
     } finally {
       h.cleanup();
     }
+  });
+
+  it("lights at least one waypoint from a Fort Worth spawn", () => {
+    const h = mountMapWithFakes(spawnProgress("Fort Worth, TX", 32.7813, -97.3466));
+    try {
+      const progress = spawnProgress("Fort Worth, TX", 32.7813, -97.3466);
+      const visible = visibleMarkers(activeMarkers(), progress);
+      expect(visible.length).toBeGreaterThanOrEqual(1);
+      // …and every dot actually drawn comes from the lit set.
+      expect(h.dots().length).toBeGreaterThanOrEqual(1);
+      const litIds = new Set(visible.map((m) => m.id));
+      for (const d of h.dots()) expect(litIds.has(d.id)).toBe(true);
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  it("still lights the nearby markers from a Lafayette spawn", () => {
+    const h = mountMapWithFakes(spawnProgress("Lafayette, LA", 30.2241, -92.0198));
+    try {
+      const progress = spawnProgress("Lafayette, LA", 30.2241, -92.0198);
+      const visible = visibleMarkers(activeMarkers(), progress);
+      expect(visible.length).toBeGreaterThanOrEqual(5);
+      // Drawn dots include the nearby Louisiana markers.
+      const drawn = h.dots().map((d) => d.id);
+      expect(drawn.length).toBeGreaterThanOrEqual(5);
+      expect(drawn).toContain("la-01");
+      // …and the quest list builds chains from them.
+      expect(h.questsHtml()).toContain("data-quest-id");
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  it("loads Sampler-era saved progress with conquered markers intact", () => {
+    const progress: GameProgress = {
+      ...spawnProgress("Lafayette, LA", 30.2241, -92.0198),
+      conquered: ["la-01", "la-02"],
+      conquers: 2,
+    };
+    const h = mountMapWithFakes(progress);
+    try {
+      // No reset, no migration: the old conquests stand, totals read national.
+      expect(h.questMarkerIds().length).toBeGreaterThanOrEqual(0);
+      expect(h.rootHtml()).toContain("2/450 markers");
+      expect(h.rootHtml()).not.toContain("set-picker");
+    } finally {
+      h.cleanup();
+    }
+
+    // The collection shelf carries the same conquests over, with no set language.
+    const proot = stubEl({
+      innerHTML: "",
+      querySelector: (sel: string) => (sel === "#coll-reset" ? stubEl({}) : null),
+      querySelectorAll: () => [],
+    });
+    mountCollection(proot as unknown as HTMLElement, progress, () => {}, () => {});
+    const html = proot.innerHTML as string;
+    expect(html).toContain("United States: 2/450 markers.");
+    expect(html).toContain("Battle of Baton Rouge");
+    expect(html).toContain("Port Hudson");
+    expect(html).not.toContain("Marker set");
+    expect(html).not.toContain("set-picker");
+  });
+
+  it("renders any state's marker in the plaque view", () => {
+    const marker = getMarker("mo-01");
+    if (!marker) throw new Error("missing mo-01");
+    const proot = stubEl({
+      innerHTML: "",
+      querySelector: (sel: string) =>
+        sel === "#plaque-back" || sel === "#plaque-play" ? stubEl({}) : null,
+    });
+    mountPlaque(proot as unknown as HTMLElement, marker, () => {}, () => {});
+    const html = proot.innerHTML as string;
+    // Titles render HTML-escaped; match on escaping-proof fragments.
+    expect(html).toContain("Pony Express");
+    expect(html).toContain("St. Joseph");
+    expect(html).toContain("Missouri");
+    expect(layoutDots(visibleMarkers(activeMarkers(), {
+      ...emptyProgress(),
+      lit: [{ lat: 38.5, lng: -92.5, radiusKm: 8000, reason: "probe" }],
+    }))).toHaveLength(450);
   });
 });

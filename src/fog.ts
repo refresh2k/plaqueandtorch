@@ -137,12 +137,29 @@ export function applyQuestBonus(
   };
 }
 
-/** Fresh-game fog: one lit circle around the hometown. */
+/**
+ * Fresh-game fog: one lit circle around the starting point. The radius is
+ * at least STARTING_LIT_RADIUS_KM, and stretches to (nearest marker + 25
+ * km) when the starting point is farther out — so at least one waypoint
+ * is always lit at spawn, in any state. Without a marker list the tuned
+ * default stands.
+ */
 export function homeLitCircle(
   lat: number,
   lng: number,
+  allPlaced: Marker[] = [],
 ): LitCircle {
-  return { lat, lng, radiusKm: STARTING_LIT_RADIUS_KM, reason: "home" };
+  let radiusKm = STARTING_LIT_RADIUS_KM;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const m of allPlaced) {
+    if (m.lat === null || m.lng === null) continue;
+    const d = haversineKm(lat, lng, m.lat, m.lng);
+    if (d < nearest) nearest = d;
+  }
+  if (nearest !== Number.POSITIVE_INFINITY) {
+    radiusKm = Math.max(radiusKm, nearest + 25);
+  }
+  return { lat, lng, radiusKm, reason: "home" };
 }
 
 /** Fraction of placed markers currently visible (progress %). */

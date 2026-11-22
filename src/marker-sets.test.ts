@@ -1,104 +1,129 @@
 /**
- * Remote Config marker sets (concept): flipping the set ID loads the set
- * the config names. The fixture set lives in THIS file only — it is never
- * shipped as real markers.
+ * One national marker set: exactly one set exists, holding every placed
+ * marker in the country. Stored set preferences and Remote Config values
+ * are inert — they never crash and never narrow the set.
  */
-import { afterEach, describe, expect, it } from "vitest";
-import { DEMO_MARKERS } from "./markers.js";
+import { describe, expect, it } from "vitest";
+import { STARTING_LIT_RADIUS_KM } from "./game-config.js";
+import { homeLitCircle, visibleMarkers } from "./fog.js";
+import { haversineKm } from "./geo.js";
 import {
   ACTIVE_SET_PARAM,
   activeMarkers,
   activeMarkerSet,
   bundledMarkerSetIds,
+  bundledMarkerSets,
   DEFAULT_MARKER_SET_ID,
   onActiveSetChange,
   registerMarkerSetForTest,
   resetActiveMarkerSetForTest,
   resolveMarkerSet,
   setActiveMarkerSetId,
+  stateSetId,
   unregisterMarkerSetForTest,
-  type MarkerSet,
 } from "./marker-sets.js";
+import { ALL_MARKERS, PLACED_MARKERS } from "./markers.js";
 import { fetchActiveMarkerSetId } from "./remote-config.js";
-import type { Marker } from "./types.js";
+import { emptyProgress } from "./types.js";
+import { formatProgress } from "./views/common.js";
 
-const FIXTURE_ID = "test-fixture-set";
-
-function fixtureMarker(id: string): Marker {
-  return {
-    id,
-    state: "Test State",
-    title: `Fixture ${id}`,
-    location: "Nowhere",
-    county: "",
-    lat: 30.0,
-    lng: -92.0,
-    fullText: true,
-    inscription: "fixture",
-    source: "test",
-    era: "modern",
-    year: 2000,
-  };
-}
-
-function fixtureSet(): MarkerSet {
-  return {
-    id: FIXTURE_ID,
-    name: "Fixture Set",
-    topic: "tests only",
-    markers: [fixtureMarker("fix-01"), fixtureMarker("fix-02")],
-  };
-}
-
-afterEach(() => {
-  unregisterMarkerSetForTest(FIXTURE_ID);
-  resetActiveMarkerSetForTest();
-});
-
-describe("marker sets (Remote Config concept)", () => {
-  it("uses active_marker_set with the current demo set as the in-app default", () => {
-    expect(ACTIVE_SET_PARAM).toBe("active_marker_set");
-    expect(DEFAULT_MARKER_SET_ID).toBe("gulf-south-demo");
-    expect(activeMarkerSet().id).toBe(DEFAULT_MARKER_SET_ID);
-    expect(activeMarkers()).toEqual(DEMO_MARKERS);
-    expect(DEMO_MARKERS.length).toBeGreaterThan(0);
+describe("one national marker set", () => {
+  it("ships exactly one set, named United States, with all 450 placed markers", () => {
+    expect(DEFAULT_MARKER_SET_ID).toBe("united-states");
+    expect(bundledMarkerSetIds()).toEqual(["united-states"]);
+    expect(bundledMarkerSets()).toHaveLength(1);
+    const set = activeMarkerSet();
+    expect(set.id).toBe("united-states");
+    expect(set.name).toBe("United States");
+    expect(set.markers).toHaveLength(450);
+    expect(activeMarkers()).toHaveLength(450);
+    expect(activeMarkers()).toEqual(PLACED_MARKERS);
+    expect(ALL_MARKERS).toHaveLength(450);
   });
 
-  it("ships the Sampler plus one set per state — the fixture stays tests-only, never bundled", () => {
-    const ids = bundledMarkerSetIds();
-    expect(ids[0]).toBe(DEFAULT_MARKER_SET_ID);
-    expect(ids).toHaveLength(51);
-    expect(ids).toContain("state-mo");
-    expect(ids).not.toContain(FIXTURE_ID);
+  it("ignores legacy and unknown set IDs — nothing narrows the set", () => {
+    for (const id of [
+      "gulf-south-demo",
+      "state-tx",
+      "state-mo",
+      stateSetId("Missouri"),
+      "no-such-set",
+      "",
+    ]) {
+      expect(resolveMarkerSet(id).id).toBe("united-states");
+      const set = setActiveMarkerSetId(id);
+      expect(set.id).toBe("united-states");
+      expect(set.markers).toHaveLength(450);
+    }
+    expect(activeMarkerSet().id).toBe("united-states");
+    expect(activeMarkers()).toHaveLength(450);
   });
 
-  it("loads the set the config names when the set ID flips", () => {
-    registerMarkerSetForTest(fixtureSet());
-    const set = setActiveMarkerSetId(FIXTURE_ID);
-    expect(set.id).toBe(FIXTURE_ID);
-    expect(activeMarkerSet().name).toBe("Fixture Set");
-    expect(activeMarkers().map((m) => m.id)).toEqual(["fix-01", "fix-02"]);
-  });
-
-  it("falls back to the default set for unknown set IDs", () => {
-    const set = setActiveMarkerSetId("no-such-set");
-    expect(set.id).toBe(DEFAULT_MARKER_SET_ID);
-    expect(activeMarkers()).toEqual(DEMO_MARKERS);
-    expect(resolveMarkerSet("").id).toBe(DEFAULT_MARKER_SET_ID);
-  });
-
-  it("notifies listeners so the active-set name updates on flip", () => {
-    registerMarkerSetForTest(fixtureSet());
-    const seen: string[] = [];
-    const off = onActiveSetChange((s) => seen.push(s.name));
-    setActiveMarkerSetId(FIXTURE_ID);
-    off();
-    setActiveMarkerSetId(DEFAULT_MARKER_SET_ID);
-    expect(seen).toEqual(["Fixture Set"]);
-  });
-
-  it("falls back to the in-app default offline (no Firebase project)", async () => {
+  it("treats the Remote Config value as inert", async () => {
     const fetched = await fetchActiveMarkerSetId();
     expect(fetched).toEqual({ id: DEFAULT_MARKER_SET_ID, source: "default" });
+    // Whatever the config names — even a Sampler-era ID — the set stays whole.
+    for (const id of [fetched.id, "gulf-south-demo", "state-tx"]) {
+      setActiveMarkerSetId(id);
+      expect(activeMarkers()).toHaveLength(450);
+    }
+    expect(ACTIVE_SET_PARAM).toBe("active_marker_set");
+  });
+
+  it("notifies listeners with the national set; test helpers stay harmless", () => {
+    const seen: string[] = [];
+    const off = onActiveSetChange((s) => seen.push(s.name));
+    setActiveMarkerSetId("gulf-south-demo");
+    off();
+    setActiveMarkerSetId("state-tx");
+    expect(seen).toEqual(["United States"]);
+    registerMarkerSetForTest({
+      id: "fixture",
+      name: "Fixture",
+      topic: "tests",
+      markers: [],
+    });
+    unregisterMarkerSetForTest("fixture");
+    resetActiveMarkerSetForTest();
+    expect(activeMarkers()).toHaveLength(450);
+  });
+
+  it("lights at least one marker from a Fort Worth spawn", () => {
+    const lat = 32.7813;
+    const lng = -97.3466;
+    const circle = homeLitCircle(lat, lng, activeMarkers());
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const m of activeMarkers()) {
+      nearest = Math.min(
+        nearest,
+        haversineKm(lat, lng, m.lat as number, m.lng as number),
+      );
+    }
+    expect(circle.reason).toBe("home");
+    expect(circle.radiusKm).toBeCloseTo(
+      Math.max(STARTING_LIT_RADIUS_KM, nearest + 25),
+      6,
+    );
+    const progress = { ...emptyProgress(), lit: [circle] };
+    const visible = visibleMarkers(activeMarkers(), progress);
+    expect(visible.length).toBeGreaterThanOrEqual(1);
+    // The guarantee holds for the exact nearest marker, not just nearby ones.
+    expect(nearest).toBeLessThanOrEqual(circle.radiusKm);
+  });
+
+  it("keeps the tuned 170 km circle at Lafayette with its nearby markers", () => {
+    const circle = homeLitCircle(30.2241, -92.0198, activeMarkers());
+    expect(circle.radiusKm).toBe(STARTING_LIT_RADIUS_KM);
+    const progress = { ...emptyProgress(), lit: [{ ...circle }] };
+    const visible = visibleMarkers(activeMarkers(), progress);
+    expect(visible.length).toBeGreaterThanOrEqual(5);
+    expect(visible.map((m) => m.id)).toContain("la-01");
+  });
+
+  it("reads progress totals against the national 450", () => {
+    const fresh = emptyProgress();
+    expect(formatProgress(fresh, activeMarkers().length)).toContain("0/450 markers");
+    const played = { ...fresh, conquered: ["la-01", "tx-01"] };
+    expect(formatProgress(played, activeMarkers().length)).toContain("2/450 markers");
   });
 });
