@@ -5,3 +5,16 @@ muse:   .agents: project-skills-untrusted: project skills skipped because worksp
 muse:   Run `muse skills list --source all` for full diagnostics.
 muse: Agent delegation: auto unavailable: workspace is untrusted.
 muse: warning: project MCP servers from .mcp.json, if any, are not loaded because the workspace is untrusted; restart with --trust-workspace to load them
+Done and live. Tapping Fort Concho in the Quest chains list now opens its card and centers the map on San Angelo.
+
+**What changed** (2 files, uncommitted; snapshot `91d2f69` committed first per step 1)
+- [map-view.ts](/home/refresh/plaque-torch/src/views/map-view.ts): new `focusTappedMarker` centers the camera on the tapped marker's projected position with the same declustered-zoom treatment `focusQuest` uses, and no-ops when the marker has no coordinates. `openQuestMarker` now calls it instead of `focusQuest(q)`. Untouched as required: `selectQuest`/`focusQuest`, `openDrawer`/`ensureVisible`, drawer cycling, quest generation, other views.
+- [quest-select.test.ts](/home/refresh/plaque-torch/src/quest-select.test.ts): 2 regression tests — marker-name tap lands the camera on the tapped marker (not the next stop) with the drawer agreeing; card tap with the first stop conquered still targets the next stop.
+
+**Tests:** 272/272 green across 32 files (baseline 270 + 2 new). `tsc` clean, `npm run build` passes. The new marker-tap test fails on pre-fix code and passes on fixed code.
+
+**Headless** (system Chrome, 390px, dev build for camera readout, script at `/tmp/plaque-quest-focus-check.mjs`): seeded chain `tx-01 → la-01 → la-02 → tx-08` spanning Texas + Louisiana with tx-01 conquered, mirroring the report. All 11 functional checks pass: drawer shows Fort Concho, camera lands exactly on San Angelo (0.00 world-px off, dot 0.0 css-px off stage center, waypoint pixels drawn); card-body tap lands exactly on la-01 Baton Rouge. On the pre-fix baseline the same harness reproduces James's bug (drawer Fort Concho, camera 317 world-px away in Louisiana). Screenshot: `/tmp/plaque-quest-focus-390.png` (390×844, verified render; I have no image viewer here, so centering was verified numerically in-page). Zero JS page errors; the only console errors are 2 sandbox-blocked Firebase App Check/reCAPTCHA requests, byte-identical on the pre-fix baseline (environmental, pre-existing).
+
+**Deploy:** [plaque-and-torch.web.app](https://plaque-and-torch.web.app), live bundle `assets/index-CHN79n8L.js` (HTTP 200, matches local build). Live smoke passes: start screen renders, 0 page errors.
+
+**Deferred:** none — all 7 steps done. One state note: the fix itself is left uncommitted (only the safety snapshot commit was authorized); say the word if you want it committed.
