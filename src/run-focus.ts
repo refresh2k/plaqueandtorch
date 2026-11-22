@@ -85,6 +85,85 @@ function trackFullscreen(box: HTMLElement, doc: Document): RunFocus {
   return focus;
 }
 
+/** Default bound for the fullscreen-exit wait in releaseRunFocusThenScroll. */
+export const FOCUS_RELEASE_SETTLE_MS = 500;
+
+export interface FocusReleaseScrollOptions {
+  /** Skip the scroll when true at fire time (cleanup / navigate away). */
+  isCancelled?: () => boolean;
+  /** Max ms to wait for the fullscreen exit before scrolling anyway. */
+  timeoutMs?: number;
+  /** Frame scheduler; defaults to requestAnimationFrame. Test seam. */
+  nextFrame?: (cb: () => void) => void;
+}
+
+function defaultNextFrame(doc: Document): (cb: () => void) => void {
+  const raf = doc.defaultView?.requestAnimationFrame?.bind(doc.defaultView);
+  if (raf) {
+    return (cb: () => void): void => {
+      raf(() => cb());
+    };
+  }
+  return (cb: () => void): void => {
+    setTimeout(cb, 0);
+  };
+}
+
+/**
+ * End-of-run handoff: release the run focus FIRST, then scroll the
+ * given element (the retry button) into view with block "end" once the
+ * release has actually settled — after the fullscreen exit completes
+ * (fullscreenchange with no element left, bounded by timeoutMs), or,
+ * where there is no fullscreen to exit, after the scroll-lock class is
+ * dropped and a frame has passed. A synchronous scroll runs against
+ * fullscreen layout and the browser then restores the pre-run scroll
+ * position over it, landing on the panel top with the button off
+ * screen; waiting puts the button row on screen instead. Fires at most
+ * once; skipped when cancelled or when the target left the document.
+ */
+export function releaseRunFocusThenScroll(
+  focus: RunFocus | null,
+  doc: Document,
+  target: HTMLElement,
+  opts: FocusReleaseScrollOptions = {},
+): void {
+  try {
+    focus?.release();
+  } catch {
+    // release() is idempotent and never throws in practice.
+  }
+  const waitsForExit =
+    focus !== null && focus.mode === "fullscreen" && doc.fullscreenElement != null;
+  const cancelled = opts.isCancelled ?? (() => false);
+  const timeoutMs = opts.timeoutMs ?? FOCUS_RELEASE_SETTLE_MS;
+  const nextFrame = opts.nextFrame ?? defaultNextFrame(doc);
+  let fired = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const fire = (): void => {
+    if (fired) return;
+    fired = true;
+    if (timer !== null) clearTimeout(timer);
+    doc.removeEventListener("fullscreenchange", onChange);
+    if (cancelled()) return;
+    if (target.isConnected === false) return;
+    try {
+      target.scrollIntoView({ block: "end" });
+    } catch {
+      // Very old engines — the button is unhidden regardless.
+    }
+  };
+  const onChange = (): void => {
+    if (doc.fullscreenElement != null) return;
+    nextFrame(fire);
+  };
+  if (!waitsForExit) {
+    nextFrame(fire);
+    return;
+  }
+  doc.addEventListener("fullscreenchange", onChange);
+  timer = setTimeout(fire, timeoutMs);
+}
+
 /**
  * Fallback: scroll the box to the center of the viewport, move keyboard
  * focus onto it, and lock user page scroll until release() so the page

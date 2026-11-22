@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   engageFallback,
   enterRunFocus,
+  releaseRunFocusThenScroll,
   RUN_FOCUS_LOCK_CLASS,
 } from "./run-focus.js";
 
@@ -308,5 +309,166 @@ describe("engageFallback", () => {
     focus.release();
     expect(focus.done).toBe(true);
     fallbackReleased(box, doc);
+  });
+});
+
+interface FakeRetry {
+  calls: string[];
+  isConnected: boolean;
+  scrollIntoView: (options?: { block?: string }) => void;
+}
+
+function fakeRetry(): FakeRetry {
+  const calls: string[] = [];
+  return {
+    calls,
+    isConnected: true,
+    scrollIntoView: (options) => {
+      calls.push(`scrollIntoView:${options?.block ?? ""}`);
+    },
+  };
+}
+
+const asEl = (r: FakeRetry): HTMLElement => r as unknown as HTMLElement;
+
+/** A fullscreen exit that stays unsettled until the test settles it. */
+function deferExit(doc: FakeDoc): void {
+  doc.exitFullscreen = () => {
+    doc.calls.push("exitFullscreen");
+    return new Promise<void>(() => {});
+  };
+}
+
+function flush(frames: Array<() => void>): void {
+  while (frames.length) frames.shift()?.();
+}
+
+describe("releaseRunFocusThenScroll", () => {
+  it("fullscreen: releases first, scrolls the retry button with block end only after the exit settles", async () => {
+    const box = fakeBox("grant");
+    const doc = fakeDoc();
+    deferExit(doc);
+    const focus = await enterRunFocus(asBox(box), asDoc(doc));
+    doc.fullscreenElement = asBox(box);
+    const retry = fakeRetry();
+    const frames: Array<() => void> = [];
+    releaseRunFocusThenScroll(focus, asDoc(doc), asEl(retry), {
+      nextFrame: (cb) => {
+        frames.push(cb);
+      },
+    });
+    // Release ran first and synchronously...
+    expect(focus.done).toBe(true);
+    expect(doc.calls).toContain("exitFullscreen");
+    // ...but nothing scrolls against the unsettled fullscreen layout.
+    expect(frames.length).toBe(0);
+    expect(retry.calls).toEqual([]);
+    // A change event while still fullscreen is not a settle.
+    doc.fire("fullscreenchange");
+    flush(frames);
+    expect(retry.calls).toEqual([]);
+    // Exit completes: one frame later the retry button scrolls in.
+    doc.fullscreenElement = null;
+    doc.fire("fullscreenchange");
+    expect(frames.length).toBe(1);
+    flush(frames);
+    expect(retry.calls).toEqual(["scrollIntoView:end"]);
+    // Exactly once: a later event scrolls nothing more.
+    doc.fire("fullscreenchange");
+    flush(frames);
+    expect(retry.calls).toEqual(["scrollIntoView:end"]);
+  });
+
+  it("fallback: scrolls after the lock drops and a frame passes", async () => {
+    const box = fakeBox("missing");
+    const doc = fakeDoc();
+    const focus = await enterRunFocus(asBox(box), asDoc(doc));
+    expect(focus.mode).toBe("fallback");
+    const retry = fakeRetry();
+    const frames: Array<() => void> = [];
+    releaseRunFocusThenScroll(focus, asDoc(doc), asEl(retry), {
+      nextFrame: (cb) => {
+        frames.push(cb);
+      },
+    });
+    // Lock dropped synchronously with the release...
+    expect(doc.classes.has(RUN_FOCUS_LOCK_CLASS)).toBe(false);
+    expect(retry.calls).toEqual([]);
+    // ...scroll lands after the frame.
+    expect(frames.length).toBe(1);
+    flush(frames);
+    expect(retry.calls).toEqual(["scrollIntoView:end"]);
+  });
+
+  it("no scroll when the view is cleaned up before the exit settles", async () => {
+    const box = fakeBox("grant");
+    const doc = fakeDoc();
+    deferExit(doc);
+    const focus = await enterRunFocus(asBox(box), asDoc(doc));
+    doc.fullscreenElement = asBox(box);
+    const retry = fakeRetry();
+    const frames: Array<() => void> = [];
+    let cleaned = false;
+    releaseRunFocusThenScroll(focus, asDoc(doc), asEl(retry), {
+      nextFrame: (cb) => {
+        frames.push(cb);
+      },
+      isCancelled: () => cleaned,
+    });
+    cleaned = true;
+    doc.fullscreenElement = null;
+    doc.fire("fullscreenchange");
+    flush(frames);
+    expect(retry.calls).toEqual([]);
+  });
+
+  it("no scroll when the retry button left the document", async () => {
+    const box = fakeBox("missing");
+    const doc = fakeDoc();
+    const focus = await enterRunFocus(asBox(box), asDoc(doc));
+    const retry = fakeRetry();
+    retry.isConnected = false;
+    const frames: Array<() => void> = [];
+    releaseRunFocusThenScroll(focus, asDoc(doc), asEl(retry), {
+      nextFrame: (cb) => {
+        frames.push(cb);
+      },
+    });
+    flush(frames);
+    expect(retry.calls).toEqual([]);
+  });
+
+  it("bounded timeout reveals the retry row when the exit never settles", async () => {
+    const box = fakeBox("grant");
+    const doc = fakeDoc();
+    deferExit(doc);
+    const focus = await enterRunFocus(asBox(box), asDoc(doc));
+    doc.fullscreenElement = asBox(box);
+    const retry = fakeRetry();
+    releaseRunFocusThenScroll(focus, asDoc(doc), asEl(retry), { timeoutMs: 5 });
+    expect(retry.calls).toEqual([]);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(retry.calls).toEqual(["scrollIntoView:end"]);
+    // A late settle scrolls nothing more.
+    doc.fullscreenElement = null;
+    doc.fire("fullscreenchange");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(retry.calls).toEqual(["scrollIntoView:end"]);
+  });
+
+  it("no focus held: reveals after a frame via requestAnimationFrame", () => {
+    const doc = fakeDoc();
+    const rafQueue: Array<() => void> = [];
+    (doc.defaultView as unknown as Record<string, unknown>).requestAnimationFrame =
+      (cb: () => void): number => {
+        rafQueue.push(cb);
+        return rafQueue.length;
+      };
+    const retry = fakeRetry();
+    releaseRunFocusThenScroll(null, asDoc(doc), asEl(retry));
+    expect(retry.calls).toEqual([]);
+    expect(rafQueue.length).toBe(1);
+    flush(rafQueue);
+    expect(retry.calls).toEqual(["scrollIntoView:end"]);
   });
 });

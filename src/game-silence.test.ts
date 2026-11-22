@@ -100,9 +100,12 @@ function mountGameWithAudioSpy(): SilenceHarness {
   g.window = fakeWindow;
   g.document = {
     fullscreenEnabled: false,
+    fullscreenElement: null,
     documentElement: { classList: { add: () => {}, remove: () => {} } },
     defaultView: fakeWindow,
     activeElement: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
   };
   const rafCbs: FrameRequestCallback[] = [];
   g.requestAnimationFrame = (cb: FrameRequestCallback): number => {

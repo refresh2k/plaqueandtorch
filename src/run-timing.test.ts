@@ -134,9 +134,12 @@ function mountGameWithTiming(opts: { kind?: string } = {}): TimingHarness {
   g.window = fakeWindow;
   g.document = {
     fullscreenEnabled: false,
+    fullscreenElement: null,
     documentElement: { classList: { add: () => {}, remove: () => {} } },
     defaultView: fakeWindow,
     activeElement: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
   };
   const rafCbs: FrameRequestCallback[] = [];
   g.requestAnimationFrame = (cb: FrameRequestCallback): number => {

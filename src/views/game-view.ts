@@ -6,7 +6,11 @@
  * Tap anywhere (or Space) to jump — the whole screen is the button.
  */
 import { STAR_PASS_RATE } from "../game-config.js";
-import { enterRunFocus, type RunFocus } from "../run-focus.js";
+import {
+  enterRunFocus,
+  releaseRunFocusThenScroll,
+  type RunFocus,
+} from "../run-focus.js";
 import {
   createRun,
   evaluateStoryEnd,
@@ -160,9 +164,16 @@ export function mountGame(
     hint.textContent = hintText;
     narrLine.textContent = narrText;
     // The attempt is over: drop fullscreen/the scroll lock first, then
-    // bring the retry row on screen. Retry re-engages focus as a gesture.
+    // bring the retry row on screen once the release has actually
+    // settled — a synchronous scroll runs against fullscreen layout and
+    // the browser then restores the pre-run (panel-top) position over
+    // it. Retry re-engages focus as a gesture.
+    const held = focus;
     releaseFocus();
-    retryBtn.scrollIntoView({ block: "nearest" });
+    const epoch = focusEpoch;
+    releaseRunFocusThenScroll(held, document, retryBtn, {
+      isCancelled: () => cleaned || epoch !== focusEpoch,
+    });
   };
 
   /**
