@@ -6,7 +6,12 @@ describe("seed data", () => {
   it("holds 450 markers with the verified full-text/coords counts", () => {
     expect(SEED_MARKERS).toHaveLength(450);
     expect(SEED_MARKERS.filter((m) => m.fullText)).toHaveLength(359);
-    expect(SEED_MARKERS.filter((m) => m.lat !== null && m.lng !== null)).toHaveLength(358);
+    // 358 plaque-exact seed coordinates + 92 town-level resolutions for
+    // seeds that carry no Coordinates line (flagged approxCoords) = 450
+    // placed, zero nulls, zero invented coordinates.
+    expect(SEED_MARKERS.filter((m) => m.lat !== null && m.lng !== null)).toHaveLength(450);
+    expect(SEED_MARKERS.filter((m) => m.approxCoords)).toHaveLength(92);
+    expect(SEED_MARKERS.filter((m) => !m.approxCoords)).toHaveLength(358);
   });
 
   it("gives every marker an id, title, inscription, and source link", () => {
@@ -40,10 +45,14 @@ describe("seed data", () => {
   });
 
   it("serves the Louisiana/Gulf Coast demo slice first (25 placed)", () => {
+    // Frozen: the Sampler keeps exactly its 25 seed-placed markers even
+    // though the two town-resolved Louisiana markers now place on the map
+    // (they belong to the Louisiana state set, not the Sampler).
     expect(DEMO_MARKERS).toHaveLength(25);
     for (const m of DEMO_MARKERS) {
       expect(["Louisiana", "Mississippi", "Alabama"]).toContain(m.state);
       expect(m.lat).not.toBeNull();
+      expect(m.approxCoords).not.toBe(true);
     }
   });
 

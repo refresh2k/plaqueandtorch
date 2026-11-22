@@ -1,13 +1,14 @@
 /**
- * Config-driven marker sets (concept build): the app loads ONE waypoint set
- * at a time, resolved from the `active_marker_set` Remote Config parameter
- * through this registry — the single loading path for set data.
+ * Config-driven marker sets: the app loads ONE waypoint set at a time,
+ * resolved from the `active_marker_set` Remote Config parameter through
+ * this registry — the single loading path for set data.
  *
- * The current demo slice stays the default and the ONLY real set. No second
- * set of real markers, no new waypoint data, no rotation schedule: the set
- * MECHANISM is the feature; the second set comes later.
+ * The Gulf South Sampler stays the default; every state also ships its own
+ * bundled 9-marker set (`state-<postal-lowercase>`), selectable in the map
+ * header picker or by Remote Config. The game stays fully playable offline:
+ * every set is bundled, and unknown IDs fall back to the Sampler.
  */
-import { DEMO_MARKERS } from "./markers.js";
+import { ALL_MARKERS, DEMO_MARKERS } from "./markers.js";
 import type { Marker } from "./types.js";
 
 export interface MarkerSet {
@@ -20,8 +21,41 @@ export interface MarkerSet {
 /** Remote Config parameter naming the active set. */
 export const ACTIVE_SET_PARAM = "active_marker_set";
 
-/** In-app default: the current demo set's ID. */
+/** In-app default: the Gulf South Sampler's ID (unchanged). */
 export const DEFAULT_MARKER_SET_ID = "gulf-south-demo";
+
+/** State name → USPS postal code, for `state-<xx>` set IDs. */
+const STATE_POSTAL: Record<string, string> = {
+  Alabama: "al", Alaska: "ak", Arizona: "az", Arkansas: "ar", California: "ca",
+  Colorado: "co", Connecticut: "ct", Delaware: "de", Florida: "fl", Georgia: "ga",
+  Hawaii: "hi", Idaho: "id", Illinois: "il", Indiana: "in", Iowa: "ia",
+  Kansas: "ks", Kentucky: "ky", Louisiana: "la", Maine: "me", Maryland: "md",
+  Massachusetts: "ma", Michigan: "mi", Minnesota: "mn", Mississippi: "ms",
+  Missouri: "mo", Montana: "mt", Nebraska: "ne", Nevada: "nv", "New Hampshire": "nh",
+  "New Jersey": "nj", "New Mexico": "nm", "New York": "ny",
+  "North Carolina": "nc", "North Dakota": "nd", Ohio: "oh", Oklahoma: "ok",
+  Oregon: "or", Pennsylvania: "pa", "Rhode Island": "ri",
+  "South Carolina": "sc", "South Dakota": "sd", Tennessee: "tn", Texas: "tx",
+  Utah: "ut", Vermont: "vt", Virginia: "va", Washington: "wa",
+  "West Virginia": "wv", Wisconsin: "wi", Wyoming: "wy",
+};
+
+/** Set ID for a state name, e.g. Missouri → `state-mo`. */
+export function stateSetId(state: string): string {
+  const postal = STATE_POSTAL[state];
+  if (!postal) throw new Error(`unknown state for marker set: ${state}`);
+  return `state-${postal}`;
+}
+
+function buildStateSets(): MarkerSet[] {
+  const states = [...new Set(ALL_MARKERS.map((m) => m.state))].sort();
+  return states.map((state) => ({
+    id: stateSetId(state),
+    name: state,
+    topic: state,
+    markers: ALL_MARKERS.filter((m) => m.state === state),
+  }));
+}
 
 const bundledSets: MarkerSet[] = [
   {
@@ -30,15 +64,21 @@ const bundledSets: MarkerSet[] = [
     topic: "Louisiana · Mississippi · Alabama",
     markers: DEMO_MARKERS,
   },
+  ...buildStateSets(),
 ];
 
 const registry = new Map<string, MarkerSet>(bundledSets.map((s) => [s.id, s]));
 let activeSetId: string = DEFAULT_MARKER_SET_ID;
 const listeners = new Set<(set: MarkerSet) => void>();
 
-/** IDs of the sets bundled with the app — exactly one until set two ships. */
+/** IDs of the sets bundled with the app: the Sampler + all 50 states. */
 export function bundledMarkerSetIds(): string[] {
   return bundledSets.map((s) => s.id);
+}
+
+/** Bundled sets in picker order: the Sampler first, then states A–Z. */
+export function bundledMarkerSets(): MarkerSet[] {
+  return [...bundledSets];
 }
 
 /** Resolve a set ID to its set; unknown IDs fall back to the default set. */
@@ -58,8 +98,9 @@ export function activeMarkers(): Marker[] {
 }
 
 /**
- * Flip the active set (called once at boot from the fetched Remote Config
- * value). Listeners update so the active-set name follows the config.
+ * Flip the active set (at boot from the fetched Remote Config value, or
+ * from the map header's state picker). Listeners update so the active-set
+ * name follows; the map remounts to reload markers, quests, and progress.
  */
 export function setActiveMarkerSetId(id: string): MarkerSet {
   activeSetId = id;

@@ -48,7 +48,9 @@ import { countyLabel, getMarker } from "../markers.js";
 import {
   activeMarkers,
   activeMarkerSet,
+  bundledMarkerSets,
   onActiveSetChange,
+  setActiveMarkerSetId,
   type MarkerSet,
 } from "../marker-sets.js";
 import { groupQuestsVisibleOnly, mergeQuests, questProgress } from "../quests.js";
@@ -131,6 +133,37 @@ export function mountMap(
   progress: GameProgress,
   cb: MapCallbacks,
 ): () => void {
+  // The state picker switches sets mid-session: the map fully remounts so
+  // dots, quests, and progress reload for the new set. Progress is tracked
+  // across remounts (quest merges save through cb).
+  let current = progress;
+  const tracking: MapCallbacks = {
+    ...cb,
+    save: (p: GameProgress) => {
+      current = p;
+      return cb.save(p);
+    },
+  };
+  let cleanup: (() => void) | null = null;
+  let disposed = false;
+  const mount = (): void => {
+    cleanup?.();
+    if (disposed) return;
+    cleanup = mountMapInner(root, current, tracking, mount);
+  };
+  mount();
+  return () => {
+    disposed = true;
+    cleanup?.();
+  };
+}
+
+function mountMapInner(
+  root: HTMLElement,
+  progress: GameProgress,
+  cb: MapCallbacks,
+  onSetSwitch: () => void,
+): () => void {
   // Markers come from the ACTIVE set (Remote Config concept) — one path.
   const setMarkers = activeMarkers();
   // Quest trigger: regenerate from the visible set only, merge w/ cache.
@@ -167,11 +200,15 @@ export function mountMap(
         ${topnavHtml("map")}
       </div>
       <p class="set-line" id="active-set">${setLineHtml(activeMarkerSet())}</p>
+      <div class="set-picker-row">
+        <label class="field" for="set-picker">Marker set</label>
+        <select id="set-picker" aria-label="Marker set">${setOptionsHtml(activeMarkerSet().id)}</select>
+      </div>
       <p class="progress-line">Starting point: ${escapeHtml(progress.hometown?.label ?? "—")} ·
         ${formatProgress(progress, setMarkers.length)} · ${uncovered}% of the ${escapeHtml(activeMarkerSet().name)} map uncovered</p>
       <p class="sets-note">Curated for classrooms: each set covers one topic. Your teacher
         picks the set that matches what the class is studying (e.g. the Civil War) —
-        not every marker in the country.</p>
+        not every marker in the country. Every state has its own 9-marker set.</p>
     </div>
     <div class="map-bleed">
       <div class="map-stage" id="map-stage">
@@ -206,10 +243,17 @@ export function mountMap(
 
   wireTopnav(root, cb.go);
   root.querySelector("#change-start")!.addEventListener("click", cb.changeHome);
+  const picker = root.querySelector("#set-picker") as HTMLSelectElement | null;
+  picker?.addEventListener("change", () => {
+    if (!picker.value || picker.value === activeMarkerSet().id) return;
+    setActiveMarkerSetId(picker.value);
+    onSetSwitch();
+  });
   // Active-set name follows the config value while the map is mounted.
   const offSet = onActiveSetChange((s) => {
     const el = root.querySelector("#active-set");
     if (el) el.innerHTML = setLineHtml(s);
+    if (picker) picker.value = s.id;
   });
 
   const stage = root.querySelector("#map-stage") as HTMLElement;
@@ -920,6 +964,16 @@ export function mountMap(
 
 function setLineHtml(set: MarkerSet): string {
   return `Marker set: <b>${escapeHtml(set.name)}</b> · ${escapeHtml(set.topic)}`;
+}
+
+/** Picker options: the Sampler first, then the 50 states A–Z. */
+function setOptionsHtml(activeId: string): string {
+  return bundledMarkerSets()
+    .map(
+      (s) =>
+        `<option value="${escapeHtml(s.id)}"${s.id === activeId ? " selected" : ""}>${escapeHtml(s.name)}</option>`,
+    )
+    .join("");
 }
 
 export interface QuestListHooks {

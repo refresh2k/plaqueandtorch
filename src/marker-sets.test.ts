@@ -64,8 +64,12 @@ describe("marker sets (Remote Config concept)", () => {
     expect(DEMO_MARKERS.length).toBeGreaterThan(0);
   });
 
-  it("ships exactly one real set — the fixture is tests-only, never bundled", () => {
-    expect(bundledMarkerSetIds()).toEqual([DEFAULT_MARKER_SET_ID]);
+  it("ships the Sampler plus one set per state — the fixture stays tests-only, never bundled", () => {
+    const ids = bundledMarkerSetIds();
+    expect(ids[0]).toBe(DEFAULT_MARKER_SET_ID);
+    expect(ids).toHaveLength(51);
+    expect(ids).toContain("state-mo");
+    expect(ids).not.toContain(FIXTURE_ID);
   });
 
   it("loads the set the config names when the set ID flips", () => {

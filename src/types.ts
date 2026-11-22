@@ -14,6 +14,12 @@ export interface SeedMarker {
   fullText: boolean;
   inscription: string;
   source: string;
+  /**
+   * True when the seed carries no Coordinates line and lat/lng resolve to
+   * the named town via the bundled city/ZIP tables (same state) instead of
+   * the plaque's exact spot. Absent/false = verbatim seed coordinates.
+   */
+  approxCoords?: boolean;
 }
 
 /** Demo era themes — every marker maps to exactly one. */

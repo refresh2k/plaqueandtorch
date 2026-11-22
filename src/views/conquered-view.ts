@@ -10,7 +10,8 @@ import {
   visibleMarkers,
 } from "../fog.js";
 import { groupQuestsVisibleOnly, mergeQuests, questProgress } from "../quests.js";
-import { DEMO_MARKERS, getMarker } from "../markers.js";
+import { getMarker } from "../markers.js";
+import { activeMarkers } from "../marker-sets.js";
 import type { GameProgress, Marker, Quest } from "../types.js";
 import { escapeHtml, formatProgress } from "./common.js";
 
@@ -25,13 +26,14 @@ export function applyConquer(
   progress: GameProgress,
   marker: Marker,
 ): ConquerResult {
-  const before = new Set(visibleMarkers(DEMO_MARKERS, progress).map((m) => m.id));
+  const setMarkers = activeMarkers();
+  const before = new Set(visibleMarkers(setMarkers, progress).map((m) => m.id));
   const countiesBefore = progress.litCounties.length;
-  let next = conquerMarker(progress, marker, DEMO_MARKERS);
+  let next = conquerMarker(progress, marker, setMarkers);
   // Refresh quests from the new visible set, then check completion.
   // Cached uncompleted cloud chains ride along so a cloud chain can
   // complete (completed ones are preserved by mergeQuests itself).
-  const visible = visibleMarkers(DEMO_MARKERS, next);
+  const visible = visibleMarkers(setMarkers, next);
   const cachedCloud = next.quests.filter(
     (q) => q.origin === "cloud" && !q.completedAt,
   );
@@ -55,7 +57,7 @@ export function applyConquer(
       next = { ...next, cards: [...next.cards, mintRewardCard(q, getMarker)] };
     }
   }
-  const after = new Set(visibleMarkers(DEMO_MARKERS, next).map((m) => m.id));
+  const after = new Set(visibleMarkers(setMarkers, next).map((m) => m.id));
   let newlyVisible = 0;
   for (const id of after) if (!before.has(id)) newlyVisible++;
   return {
@@ -83,7 +85,7 @@ export function mountConquered(
     ${litCountyNow ? `<p><b>A county lights up:</b> ${escapeHtml(cCounty ?? "")}, ${escapeHtml(cState ?? "")}!</p>` : ""}
     ${completedQuests.map((q) => `<p>⛓ <b>Quest complete: ${escapeHtml(q.name)}</b> —
       a reward card waits on your shelf, and more map opens.</p>`).join("")}
-    <p class="progress-line">${formatProgress(progress, DEMO_MARKERS.length)}</p>
+    <p class="progress-line">${formatProgress(progress, activeMarkers().length)}</p>
     <div class="btn-row" style="justify-content:center">
       <button class="btn" id="cq-map">Back to the map</button>
       <button class="btn btn--ghost" id="cq-coll">Collection</button>
