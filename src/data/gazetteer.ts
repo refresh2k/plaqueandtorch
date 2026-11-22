@@ -253,6 +253,33 @@ function norm(s: string): string {
 }
 
 /**
+ * 2-letter code or full state name → uppercase 2-letter code.
+ * Null when the input names no state. Shared with the
+ * starting-point place search (city "City, ST" labels + sub filters).
+ */
+export function stateAbbr(input: string): string | null {
+  const n = norm(input.trim());
+  if (n.length === 2) return STATE_CENTROIDS[n] ? n.toUpperCase() : null;
+  const abbr = STATE_BY_NAME.get(n);
+  return abbr ? abbr.toUpperCase() : null;
+}
+
+/**
+ * Whole-state starting-point entry for an exact state name or 2-letter
+ * code (no comma). Null when the input names no state.
+ */
+export function stateEntry(input: string): GazetteerHit | null {
+  const cleaned = input.trim();
+  if (!cleaned || cleaned.includes(",")) return null;
+  const abbr = stateAbbr(cleaned);
+  if (!abbr) return null;
+  const centroid = STATE_CENTROIDS[abbr.toLowerCase()];
+  const name = STATE_NAMES[abbr.toLowerCase()];
+  if (!centroid || !name) return null;
+  return { label: name, lat: centroid[0], lng: centroid[1] };
+}
+
+/**
  * Look up a typed hometown. Returns exact city+state hits first, then
  * city-only candidates, then a state-centroid fallback. Empty = unknown.
  */

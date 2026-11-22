@@ -126,21 +126,26 @@ input[type="text"], input[type="date"] {
   background: #0a0d15;
   color: var(--ink);
 }
-.candidates { list-style: none; padding: 0; margin: 12px 0; }
-.candidates li { margin: 6px 0; }
-.candidates button {
+.chips {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.chips:empty { display: none; }
+.chip {
   background: #0a0d15;
   border: 1px solid var(--panel-edge);
   color: var(--ink);
-  font-size: 16px;
-  padding: 8px 14px;
-  border-radius: 4px;
+  font-size: 15px;
+  padding: 8px 16px;
+  border-radius: 999px;
   cursor: pointer;
-  width: 100%;
-  max-width: 420px;
-  text-align: left;
 }
-.candidates button:hover { border-color: var(--gold); }
+.chip:hover { border-color: var(--gold); }
+@media (pointer: coarse) {
+  .chip { padding: 12px 18px; font-size: 16px; }
+}
 .error { color: var(--danger); }
 .save-warning {
   background: #3a1414;
@@ -316,7 +321,7 @@ input[type="text"], input[type="date"] {
 .dot--open { background: var(--gold); }
 .dot--rumor { background: #6b7686; }
 .dot--done { background: var(--ok); }
-.dot--home { background: var(--parchment); }
+.dot--start { background: var(--parchment); }
 
 .marker-stop { border-left: 3px solid var(--gold); }
 .marker-stop .src-link { color: var(--gold-light); font-size: 14px; }

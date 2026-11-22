@@ -1,9 +1,17 @@
 /**
- * Hometown entry — first run only. The player TYPES a hometown (no GPS, no
- * permission); the offline gazetteer resolves it to a map center. The
- * typed hometown never leaves the device.
+ * Starting-point entry — first run only. The player TYPES a place (no GPS,
+ * no permission); the offline place index resolves it to a map center. The
+ * typed place never leaves the device. Type-ahead suggestion chips mirror
+ * the Brass Booth's birth-place step: city chips read "Lafayette, LA", ZIP
+ * chips "70507 · Lafayette, LA", and an exact 5-digit ZIP confirms
+ * immediately with no chip-picking step.
  */
-import { lookupHometown, type GazetteerHit } from "../data/gazetteer.js";
+import {
+  exactZipHit,
+  loadPlaces,
+  searchPlaces,
+  type PlaceHit,
+} from "../data/places.js";
 import { homeLitCircle } from "../fog.js";
 import type { GameProgress } from "../types.js";
 import { escapeHtml } from "./common.js";
@@ -15,20 +23,19 @@ export function mountHometown(
   onDone: () => void,
 ): void {
   root.innerHTML = `<div class="panel">
-    <h2>Where is home?</h2>
-    <p>Type your hometown. The map lights up around it — no GPS, no location
-    permission, nothing leaves this device. A city, a town, or a whole state
-    all work.</p>
-    <label class="field" for="home-input">Hometown</label>
-    <input type="text" id="home-input" placeholder="e.g. Lafayette, LA"
+    <h2>Pick your starting point</h2>
+    <p>Type your starting point. The map lights up around it — no GPS, no location
+    permission, nothing leaves this device.</p>
+    <label class="field" for="start-input">Starting point</label>
+    <input type="text" id="start-input" placeholder="e.g. 70507 or Lafayette, LA"
       autocomplete="off" value="${progress.hometown ? escapeHtml(progress.hometown.label) : ""}" />
-    <div class="btn-row"><button class="btn" id="home-find">Light the map</button></div>
-    <div id="home-results"></div>
+    <div id="start-results"></div>
+    <div class="btn-row"><button class="btn" id="start-find">Light the map</button></div>
   </div>`;
-  const input = root.querySelector("#home-input") as HTMLInputElement;
-  const results = root.querySelector("#home-results") as HTMLElement;
+  const input = root.querySelector("#start-input") as HTMLInputElement;
+  const results = root.querySelector("#start-results") as HTMLElement;
 
-  const choose = (hit: GazetteerHit): void => {
+  const choose = (hit: PlaceHit): void => {
     const next: GameProgress = {
       ...progress,
       hometown: { label: hit.label, lat: hit.lat, lng: hit.lng },
@@ -41,29 +48,46 @@ export function mountHometown(
     void save(next).then(onDone);
   };
 
-  const search = (): void => {
-    const hits = lookupHometown(input.value);
+  // Stale-guard: keystrokes overlap the async index load, so only the
+  // latest search may paint.
+  let seq = 0;
+  const search = async (fromSubmit: boolean): Promise<void> => {
+    const query = input.value.trim();
+    const my = ++seq;
+    if (query.length < 2) {
+      results.innerHTML = fromSubmit
+        ? `<p class="error">Type at least 2 characters.</p>`
+        : "";
+      return;
+    }
+    const hits = searchPlaces(await loadPlaces(), query, 3);
+    if (my !== seq) return;
+    const zip = exactZipHit(hits, query);
+    if (zip) {
+      choose(zip);
+      return;
+    }
     if (hits.length === 0) {
       results.innerHTML = `<p class="error">No match in the offline gazetteer.
-        Try “City, ST” (e.g. Natchez, MS) or a state name.</p>`;
+        Try a city name, a state name, or a 5-digit ZIP
+        (e.g. 70507 or Natchez, MS).</p>`;
       return;
     }
-    if (hits.length === 1) {
-      choose(hits[0] as GazetteerHit);
-      return;
-    }
-    results.innerHTML = `<p>Several places share that name — pick yours:</p>
-      <ul class="candidates">${hits
-        .map((h, i) => `<li><button data-i="${i}">${escapeHtml(h.label)}</button></li>`)
-        .join("")}</ul>`;
+    results.innerHTML = `<div class="chips">${hits
+      .map(
+        (h, i) =>
+          `<button type="button" class="chip" data-i="${i}">${escapeHtml(h.chip)}</button>`,
+      )
+      .join("")}</div>`;
     results.querySelectorAll("button").forEach((b) => {
-      b.addEventListener("click", () => choose(hits[Number((b as HTMLElement).dataset.i)] as GazetteerHit));
+      b.addEventListener("click", () => choose(hits[Number((b as HTMLElement).dataset.i)] as PlaceHit));
     });
   };
 
-  root.querySelector("#home-find")!.addEventListener("click", search);
+  root.querySelector("#start-find")!.addEventListener("click", () => void search(true));
+  input.addEventListener("input", () => void search(false));
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") search();
+    if (e.key === "Enter") void search(true);
   });
   input.focus();
 }

@@ -36,9 +36,9 @@ function installDomStubs(): void {
   const view = {
     innerHTML: "",
     querySelector: (sel: string): unknown => {
-      if (sel === "#home-input") return input;
-      if (sel === "#home-results") return results;
-      if (sel === "#home-find") return findButton;
+      if (sel === "#start-input") return input;
+      if (sel === "#start-results") return results;
+      if (sel === "#start-find") return findButton;
       return null;
     },
   };
@@ -90,10 +90,10 @@ beforeAll(async () => {
 });
 
 describe("no age gate", () => {
-  it("boots a fresh profile straight to the hometown screen", () => {
+  it("boots a fresh profile straight to the starting-point screen", () => {
     expect(captured.scrolls).toBeGreaterThan(0);
-    expect(captured.viewHtml).toContain("Where is home?");
-    expect(captured.viewHtml).toContain('id="home-input"');
+    expect(captured.viewHtml).toContain("Pick your starting point");
+    expect(captured.viewHtml).toContain('id="start-input"');
     expect(captured.viewHtml).toContain("Light the map");
   });
 

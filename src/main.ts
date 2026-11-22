@@ -1,6 +1,6 @@
 /**
  * Plaque & Torch — app shell and router.
- * hometown → map ⇄ collection, map → plaque → game → quiz → conquered.
+ * starting point → map ⇄ collection, map → plaque → game → quiz → conquered.
  */
 import "./style.css";
 import {

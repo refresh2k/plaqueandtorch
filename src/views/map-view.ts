@@ -167,7 +167,7 @@ export function mountMap(
         ${topnavHtml("map")}
       </div>
       <p class="set-line" id="active-set">${setLineHtml(activeMarkerSet())}</p>
-      <p class="progress-line">Home: ${escapeHtml(progress.hometown?.label ?? "—")} ·
+      <p class="progress-line">Starting point: ${escapeHtml(progress.hometown?.label ?? "—")} ·
         ${formatProgress(progress, setMarkers.length)} · ${uncovered}% of the ${escapeHtml(activeMarkerSet().name)} map uncovered</p>
       <p class="sets-note">Curated for classrooms: each set covers one topic. Your teacher
         picks the set that matches what the class is studying (e.g. the Civil War) —
@@ -183,7 +183,7 @@ export function mountMap(
             <span><span class="dot dot--open"></span>open marker</span>
             <span><span class="dot dot--rumor"></span>rumored</span>
             <span><span class="dot dot--done"></span>conquered</span>
-            <span><span class="dot dot--home"></span>home</span>
+            <span><span class="dot dot--start"></span>starting point</span>
           </div>
         </details>
         <div class="map-zoom" role="group" aria-label="Map zoom">
@@ -201,11 +201,11 @@ export function mountMap(
     <div id="quests"></div>
   </div>
   <div class="btn-row">
-    <button class="btn btn--ghost" id="change-home">Move hometown</button>
+    <button class="btn btn--ghost" id="change-start">Move starting point</button>
   </div>`;
 
   wireTopnav(root, cb.go);
-  root.querySelector("#change-home")!.addEventListener("click", cb.changeHome);
+  root.querySelector("#change-start")!.addEventListener("click", cb.changeHome);
   // Active-set name follows the config value while the map is mounted.
   const offSet = onActiveSetChange((s) => {
     const el = root.querySelector("#active-set");
@@ -568,7 +568,7 @@ export function mountMap(
       <span class="drawer-status drawer-status--${status}">${STATUS_LABEL[status]}</span>
       <h3>${escapeHtml(m.title)}</h3>
       <p class="progress-line">${escapeHtml(m.location)}${county} ·
-        ${ERA_LABELS[m.era]}${m.year ? ` · c. ${m.year}` : ""}${distKm !== null ? ` · ${formatDistanceKm(distKm)} from home` : ""}</p>
+        ${ERA_LABELS[m.era]}${m.year ? ` · c. ${m.year}` : ""}${distKm !== null ? ` · ${formatDistanceKm(distKm)} from your starting point` : ""}</p>
       <div class="drawer-row">
         <button class="drawer-nav" id="drawer-prev" aria-label="Previous marker">‹</button>
         ${done

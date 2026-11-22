@@ -293,7 +293,7 @@ function mountMapWithScrollFakes(opts: {
     "#map-canvas": canvas,
     "#drawer": drawer,
     "#quests": stubEl({ innerHTML: "" }),
-    "#change-home": stubEl({}),
+    "#change-start": stubEl({}),
     "#zoom-in": stubEl({}),
     "#zoom-out": stubEl({}),
     "#zoom-us": stubEl({}),
