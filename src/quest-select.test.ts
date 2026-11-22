@@ -514,6 +514,92 @@ describe("quest selection on the map", () => {
     expect(after.cx !== before.cx || after.cy !== before.cy).toBe(true);
   });
 
+  it("marker-name tap centers the camera on the tapped marker, not the next stop", () => {
+    const h = mountedSelect();
+    const qa = playableQuests(h).find((q) => q.markerIds.length >= 2);
+    if (!qa) throw new Error("fixture needs a quest with two markers");
+    const qp = questProgress(qa, []);
+    const nextId = qp.nextId as string;
+    const tappedId = qa.markerIds[qa.markerIds.length - 1] as string;
+    expect(tappedId).not.toBe(nextId);
+    const tapped = getMarker(tappedId);
+    const next = getMarker(nextId);
+    if (!tapped || tapped.lat === null || tapped.lng === null) {
+      throw new Error("fixture tapped marker needs coordinates");
+    }
+    if (!next || next.lat === null || next.lng === null) {
+      throw new Error("fixture next marker needs coordinates");
+    }
+    const before = { ...h.camera() };
+
+    h.clickMarker(qa.id, tappedId);
+    h.finishTweens();
+    const after = h.camera();
+
+    const p = projectWorld(tapped.lat, tapped.lng);
+    const declustered = usOverviewCamera(390, 460).zoom * CLUSTER_ZOOM_FACTOR;
+    const expected = clampCamera(
+      { cx: p.x, cy: p.y, zoom: Math.max(before.zoom, declustered) },
+      390,
+      460,
+    );
+    expect(after.cx).toBeCloseTo(expected.cx, 6);
+    expect(after.cy).toBeCloseTo(expected.cy, 6);
+    expect(after.zoom).toBeCloseTo(expected.zoom, 6);
+    // The fixture must actually discriminate: the next stop's clamped
+    // target has to differ from the tapped marker's.
+    const pn = projectWorld(next.lat, next.lng);
+    const expectedNext = clampCamera(
+      { cx: pn.x, cy: pn.y, zoom: Math.max(before.zoom, declustered) },
+      390,
+      460,
+    );
+    expect(
+      Math.abs(expected.cx - expectedNext.cx) +
+        Math.abs(expected.cy - expectedNext.cy),
+    ).toBeGreaterThan(0);
+    // Drawer and camera agree on the tapped marker.
+    expect(h.drawerHidden()).toBe(false);
+    expect(h.drawerHtml()).toContain(tapped.title);
+  });
+
+  it("card tap still targets the next stop when the first stop is conquered", () => {
+    const h = mountedSelect();
+    const qa = playableQuests(h).find((q) => q.markerIds.length >= 3);
+    if (!qa) throw new Error("fixture needs a quest with three markers");
+    const first = qa.markerIds[0] as string;
+    h.cleanup();
+    selectHarnesses.pop();
+
+    const h2 = mountedSelect({ conquered: [first] });
+    const q2 = h2.quests().find((q) => q.id === qa.id);
+    if (!q2) throw new Error("fixture quest id did not survive the remount");
+    const qp = questProgress(q2, [first]);
+    const nextId = qp.nextId as string;
+    expect(nextId).toBe(qa.markerIds[1]);
+    expect(nextId).not.toBe(first);
+    const next = getMarker(nextId);
+    if (!next || next.lat === null || next.lng === null) {
+      throw new Error("fixture next marker needs coordinates");
+    }
+    const before = { ...h2.camera() };
+
+    h2.clickCard(qa.id);
+    h2.finishTweens();
+    const after = h2.camera();
+
+    const p = projectWorld(next.lat, next.lng);
+    const declustered = usOverviewCamera(390, 460).zoom * CLUSTER_ZOOM_FACTOR;
+    const expected = clampCamera(
+      { cx: p.x, cy: p.y, zoom: Math.max(before.zoom, declustered) },
+      390,
+      460,
+    );
+    expect(after.cx).toBeCloseTo(expected.cx, 6);
+    expect(after.cy).toBeCloseTo(expected.cy, 6);
+    expect(after.zoom).toBeCloseTo(expected.zoom, 6);
+  });
+
   it("rings the selected quest's pins gold on the canvas", () => {
     const h = mountedSelect();
     const [qa] = playableQuests(h) as [Quest, Quest];

@@ -623,6 +623,17 @@ function mountMapInner(
     draw();
   };
 
+  /** Pan/zoom to the tapped marker itself (marker-name tap path). */
+  const focusTappedMarker = (markerId: string): void => {
+    const m = byId.get(markerId) ?? getMarker(markerId);
+    if (!m || m.lat === null || m.lng === null) return;
+    ensureCam();
+    const { w, h } = viewSize();
+    const p = projectWorld(m.lat, m.lng);
+    const declustered = usOverviewCamera(w, h).zoom * CLUSTER_ZOOM_FACTOR;
+    tweenTo({ cx: p.x, cy: p.y, zoom: Math.max(cam.zoom, declustered) }, 320);
+  };
+
   const openQuestMarker = (questId: string, markerId: string): void => {
     const q = progress.quests.find((x) => x.id === questId);
     if (q && selectedQuestId !== questId) {
@@ -631,7 +642,7 @@ function mountMapInner(
       paintQuests();
     }
     openDrawer(markerId);
-    if (q) focusQuest(q);
+    focusTappedMarker(markerId);
   };
 
   // ---- Camera tweens (buttons, cluster taps) ----
