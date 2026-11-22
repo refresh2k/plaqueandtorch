@@ -5,25 +5,23 @@ muse:   .agents: project-skills-untrusted: project skills skipped because worksp
 muse:   Run `muse skills list --source all` for full diagnostics.
 muse: Agent delegation: auto unavailable: workspace is untrusted.
 muse: warning: project MCP servers from .mcp.json, if any, are not loaded because the workspace is untrusted; restart with --trust-workspace to load them
-One national set run (Nov 21, 2026) — DONE, live at https://plaque-and-torch.web.app (bundle assets/index-CAJXXSQF.js, HTTP 200, matches local build).
+Done and live. One national set, no dropdown, guaranteed spawn.
 
-What changed (commit 119bc62 on top of snapshot 2703ccb):
-- src/marker-sets.ts: exactly one set, "United States" (united-states), holding all 450 placed markers. setActiveMarkerSetId/resolveMarkerSet return it unconditionally; Remote Config value + stored prefs inert. Signatures kept.
-- src/fog.ts: homeLitCircle(lat, lng, allPlaced?) radius = max(170, nearest+25); 2-arg form keeps the tuned 170 default.
-- src/views/home-view.ts: starting-point confirm passes activeMarkers() so the spawn guarantee computes when the point is set.
-- src/views/map-view.ts: removed #active-set line, #set-picker dropdown + wiring, sets-note copy, and the remount-on-switch wrapper; progress line reads "N/450 markers · …% of the United States map uncovered".
-- src/views/collection-view.ts: unchanged code, now reads "United States: N/450 markers." (no set language).
-- src/main.ts, src/remote-config.ts: comments updated; fetched RC value applied through the now-inert setter. remoteconfig.template.json default -> united-states (hosting-only deploy; RC template not pushed).
-- src/style.css: removed set-line/set-picker-row/sets-note rules.
-- src/markers.ts, src/seeds.test.ts: stale Sampler comments updated (DEMO_MARKERS kept as the frozen 25-marker unit-test fixture).
-- Tests: src/marker-sets.test.ts rewritten (7 tests), src/state-sets.test.ts renamed -> src/national-set.test.ts and rewritten (7 tests: invariants, dedupe, no-picker render, Fort Worth >=1 lit, Lafayette nearby + chains, Sampler-era carryover, plaque render).
+**What changed** ([119bc62](https://github.com/plaque-and-torch/commit/119bc62), on snapshot `2703ccb`):
+- [marker-sets.ts](/home/refresh/plaque-torch/src/marker-sets.ts): exactly one set, "United States", with all 450 placed markers. `setActiveMarkerSetId`/`resolveMarkerSet` return it unconditionally; the Remote Config value and any stored preference are inert. Exported signatures kept.
+- [fog.ts](/home/refresh/plaque-torch/src/fog.ts): `homeLitCircle` radius is now max(170, nearest marker + 25 km) when given the marker list; the 2-arg form keeps the tuned 170 default. All other fog rules untouched.
+- [home-view.ts](/home/refresh/plaque-torch/src/views/home-view.ts): starting-point confirm computes the circle against `activeMarkers()`.
+- [map-view.ts](/home/refresh/plaque-torch/src/views/map-view.ts): set line, `#set-picker` dropdown + wiring, sets-note copy, and the remount-on-switch wrapper removed. Progress reads "N/450 markers · …% of the United States map uncovered".
+- [main.ts](/home/refresh/plaque-torch/src/main.ts), [remote-config.ts](/home/refresh/plaque-torch/src/remote-config.ts): comments updated; template default is now `united-states` (hosting-only deploy, template not pushed). [style.css](/home/refresh/plaque-torch/src/style.css): set CSS removed.
+- Tests: [marker-sets.test.ts](/home/refresh/plaque-torch/src/marker-sets.test.ts) rewritten; `state-sets.test.ts` renamed to [national-set.test.ts](/home/refresh/plaque-torch/src/national-set.test.ts) and rewritten. `DEMO_MARKERS` kept only as a frozen unit-test fixture.
 
-Tests: 270/270 green (32 files; baseline was 267 — net +3 from the rewritten set suites). tsc clean. npm run build passes.
+**Tests:** 270/270 green (32 files; baseline 267, net +3 from the rewritten suites). `tsc` clean, `npm run build` passes.
 
-Headless (system Chrome, prod preview build, /tmp/plaque-one-set-check.mjs): ALL CHECKS PASSED at 390/320/desktop — Fort Worth fresh spawn lights exactly 1 waypoint (ok-02, Durant OK, 161.9 km; home radius 186.9 km), Lafayette keeps 170 km with 11 lit + chains, no set dropdown/wording anywhere, Sampler-era save carries conquests (2/450), zero console errors, zero overflow. Screenshots /tmp/plaque-one-set-{390,320,desktop}.png + laf variants inspected.
+**Headless** (system Chrome, prod build, script at `/tmp/plaque-one-set-check.mjs`): all checks passed at 390/320/desktop. Fort Worth fresh spawn lights exactly 1 waypoint (ok-02, Durant OK, 161.9 km; home radius 186.9 km) with a drawn dot on canvas; Lafayette keeps 170 km with 11 lit markers and quest chains; no set dropdown or set wording anywhere (zero `<select>` elements); a Sampler-era save loads with conquests intact (`2/450`). Zero console errors, zero overflow, zero failed requests. Screenshots inspected: `/tmp/plaque-one-set-390.png`, `/tmp/plaque-one-set-320.png`, `/tmp/plaque-one-set-desktop.png`.
 
-Finding vs step 8: the Fort Worth quest panel shows the empty state ("No quest threads…"), not chains — 1 lit marker cannot form a chain (needs >=3 same-theme). Step 8's "quest drawer lists chains" for Fort Worth assumed the Texas-set geography (nearest 326 km -> ~351 km circle); with the national set the nearest marker is ok-02 at 161.9 km so the specified max(170, nearest+25) formula yields 186.9 km. Formula implemented exactly as specified; chains form after the first conquest surfaces rumors. Lafayette lists chains as expected.
+**One honest deviation from step 8:** the Fort Worth quest panel shows the empty state, not chains — one lit marker can't form a chain (needs 3+ same-theme). Step 8 assumed Texas-set geography (nearest 326 km → ~351 km circle), but with the national set the nearest marker is ok-02 at 161.9 km, so the specified formula yields 186.9 km. I implemented the formula exactly as written; chains form after the first conquest surfaces rumors.
 
-Untouched per step 6: marker data/coords/inscriptions, runner, quiz, story/TTS, narration-stop, starting-point picker UX, cloud quest linking, App Check, card art; no age gate reintroduced (no-gate suite green).
+**Deploy:** [plaque-and-torch.web.app](https://plaque-and-torch.web.app), live bundle `assets/index-CAJXXSQF.js` (HTTP 200, matches local build). Live smoke passed: Fort Worth → map, `0/450`, no set UI, zero errors.
 
-Deferred: none — all 10 steps done. Optional follow-ups (not requested): push the updated Remote Config template (inert either way); remove the now-vestigial fetchActiveMarkerSetId boot call + ACTIVE_SET_PARAM entirely.
+**Deferred:** none — all 10 steps done. Optional follow-ups, explicitly not done: pushing the updated (inert) Remote Config template, and removing the vestigial boot-time `fetchActiveMarkerSetId` call entirely.
+
