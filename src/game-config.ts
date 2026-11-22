@@ -30,8 +30,31 @@ export const COUNTY_BONUS_REVEAL_KM = 80;
 /** Bonus reveal radius around the quest centroid on quest completion (km). */
 export const QUEST_REVEAL_BONUS_KM = 100;
 
-/** Runner run length in seconds (brief: 30–40 s). */
+/**
+ * Runner run-length CAP in seconds (brief: 30–40 s). The run ends when the
+ * narration ends; this only bounds a runaway story, it is not the target.
+ */
 export const RUN_DURATION_S = 35;
+
+/**
+ * Shortest sized run in seconds: even a one-line story gets a playable
+ * track with a few obstacles. The narration still sets the finish line.
+ */
+export const RUN_MIN_S = 8;
+
+/**
+ * Narration pace estimate (words per second) for sizing the track to the
+ * story. Deliberately middling: a story that outlasts its layout sprints
+ * on live track, and stars still ahead at story end never count against
+ * the pass bar (see `evaluateStoryEnd`).
+ */
+export const NARRATION_WPS = 2.75;
+
+/**
+ * Share of the run's stars that reaches the quiz. Below this at story
+ * end the run fails and replays whole, same as a crash.
+ */
+export const STAR_PASS_RATE = 0.85;
 
 /** TTS narration script length bounds in words (brief: ~75–100). */
 export const STORY_WORDS_MIN = 75;

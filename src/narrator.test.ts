@@ -320,6 +320,23 @@ describe("narration stop (generation token)", () => {
   });
 });
 
+describe("narration length estimate (run sizing)", () => {
+  it("sizes the track from the word count, clamped to the playable span", async () => {
+    const { estimateNarrationS } = await import("./narrator.js");
+    const words = (n: number): string =>
+      Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
+    // 75–100-word stories fill most of the cap, never exceed it.
+    expect(estimateNarrationS(words(75))).toBeCloseTo(75 / 2.75, 9);
+    expect(estimateNarrationS(words(100))).toBe(35);
+    expect(estimateNarrationS(words(200))).toBe(35);
+    // Short stories end the run short — with a playable minimum.
+    expect(estimateNarrationS(words(40))).toBeCloseTo(40 / 2.75, 9);
+    expect(estimateNarrationS(words(15))).toBe(8);
+    expect(estimateNarrationS("")).toBe(8);
+    expect(estimateNarrationS("   ")).toBe(8);
+  });
+});
+
 describe("narrator selection + TTS fallback (playback)", () => {
   it("plays synthesized audio through AudioContext when TTS succeeds", async () => {
     synthesizeNarrationInCloud.mockResolvedValueOnce(new ArrayBuffer(8));

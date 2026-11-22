@@ -7,6 +7,7 @@
  */
 import { synthesizeNarrationInCloud } from "./cloud.js";
 import { isQuotaConfigured } from "./quota-app.js";
+import { NARRATION_WPS, RUN_DURATION_S, RUN_MIN_S } from "./game-config.js";
 
 export type NarratorKind = "web-speech" | "gemini-tts" | "silent";
 
@@ -62,6 +63,22 @@ export function narrationGeneration(): number {
   return narrationGen;
 }
 
+/**
+ * Estimated narration length in seconds, for sizing the run's track and
+ * star layout to the story up front: word count at the narrator's pace,
+ * clamped to the playable span. The run still ends on the live narration
+ * promise resolving — this only lays out a track the story can fill.
+ * (The storyteller path learns its exact clip length at decode time, mid
+ * run — too late to size this run's layout, so it shares the estimate.)
+ */
+export function estimateNarrationS(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.min(
+    RUN_DURATION_S,
+    Math.max(RUN_MIN_S, words / NARRATION_WPS),
+  );
+}
+
 function speakWeb(text: string, onend: () => void): void {
   try {
     const utter = new SpeechSynthesisUtterance(text);
@@ -90,9 +107,9 @@ function speakWebTracked(text: string): Promise<void> {
 
 /**
  * Narrate a story script for `markerId`. Resolves when narration ends
- * (or immediately when silent). The game run does not wait on this
- * promise — it plays alongside. A narration stopped before its voice
- * starts still resolves — promptly, never hanging — but plays nothing.
+ * (or immediately when silent). The game run ends on this promise — it
+ * is the run's finish line. A narration stopped before its voice starts
+ * still resolves — promptly, never hanging — but plays nothing.
  */
 export async function narrate(
   text: string,

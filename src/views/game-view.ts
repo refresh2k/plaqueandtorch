@@ -1,13 +1,15 @@
 /**
  * Mini-game view: the parameterized runner core, era-skinned, with TTS
- * narration playing alone — no music. Survive to the end of the story to
- * reach the quiz; crash and the whole run restarts.
+ * narration playing alone — no music. The run lasts as long as the
+ * story; collecting 85% of the run's stars by story end reaches the
+ * quiz, crashing (or falling short) restarts the whole run.
  * Tap anywhere (or Space) to jump — the whole screen is the button.
  */
-import { RUN_DURATION_S } from "../game-config.js";
+import { STAR_PASS_RATE } from "../game-config.js";
 import { enterRunFocus, type RunFocus } from "../run-focus.js";
 import {
   createRun,
+  evaluateStoryEnd,
   jump,
   renderRun,
   stepRun,
@@ -16,7 +18,13 @@ import {
   type RunState,
 } from "../engine.js";
 import { hashString } from "../geo.js";
-import { narrate, narratorKind, stopNarration } from "../narrator.js";
+import {
+  estimateNarrationS,
+  narrate,
+  narrationGeneration,
+  narratorKind,
+  stopNarration,
+} from "../narrator.js";
 import { ERA_LABELS } from "../era.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "../types.js";
 import { badgeHtml } from "../badges.js";
@@ -36,10 +44,15 @@ export function mountGame(
   onQuit: () => void,
 ): () => void {
   const seed = hashString(`run:${run.marker.id}:${run.attempt}`);
-  let state: RunState = createRun(seed);
+  const passPct = Math.round(STAR_PASS_RATE * 100);
+  // The track is sized to the story up front; the live narration sets
+  // the finish line. Silent runs (no voice at all) have no finish line
+  // to hear, so they run out their sized span instead.
+  const storyS = estimateNarrationS(run.story.text);
+  let state: RunState = createRun(seed, storyS);
   let raf = 0;
   let last = 0;
-  let narration: Promise<unknown> | null = null;
+  let silentRun = false;
   let cleaned = false;
 
   const engineKind = narratorKind(run.marker.id);
@@ -82,8 +95,8 @@ export function mountGame(
   let runBacks = 0;
   const updateSub = (): void => {
     sub.textContent =
-      `${ERA_LABELS[run.marker.era]} · survive ${RUN_DURATION_S}s while the ` +
-      `story plays · attempt ${run.attempt + 1}${runBacks > 0 ? ` · retry ${runBacks}` : ""}`;
+      `${ERA_LABELS[run.marker.era]} · collect ${passPct}% of the stars ` +
+      `before the story ends · attempt ${run.attempt + 1}${runBacks > 0 ? ` · retry ${runBacks}` : ""}`;
   };
   updateSub();
 
@@ -133,18 +146,73 @@ export function mountGame(
     root.removeEventListener("pointerdown", onTap);
   };
 
+  const updateHud = (): void => {
+    clock.textContent = `${state.t.toFixed(1)}s / ~${Math.round(state.targetS)}s`;
+    starsEl.textContent =
+      `★ ${state.starsCollected}/${state.stars.length} · ${passPct}% to pass`;
+  };
+
+  /** The attempt is over and failed: arm the run-it-back path. */
+  const failRun = (hintText: string, narrText: string): void => {
+    cancelAnimationFrame(raf);
+    stopNarration();
+    retryBtn.hidden = false;
+    hint.textContent = hintText;
+    narrLine.textContent = narrText;
+    // The attempt is over: drop fullscreen/the scroll lock first, then
+    // bring the retry row on screen. Retry re-engages focus as a gesture.
+    releaseFocus();
+    retryBtn.scrollIntoView({ block: "nearest" });
+  };
+
+  /**
+   * Score the run at story end (or the cap backstop): the quiz on a
+   * pass, the run-it-back path on a shortfall. A crash owns its own
+   * ending — this only scores running/survived runs.
+   */
+  const finishRun = (): void => {
+    if (cleaned) return;
+    if (state.status !== "running" && state.status !== "survived") return;
+    cancelAnimationFrame(raf);
+    const passed = evaluateStoryEnd(state);
+    updateHud();
+    if (passed) {
+      cleanup();
+      onSurvived();
+      return;
+    }
+    state.status = "failed";
+    renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H);
+    failRun(
+      "Short of stars — run it back ↓",
+      `Collected ${state.starsCollected}/${state.stars.length} — ` +
+        `need ${passPct}%. Run it back — the story replays in full.`,
+    );
+  };
+
   const startRun = (): void => {
     // Silence any in-flight or playing narration first: a restart must
     // produce exactly one voice, never the dead run's plus the new one.
+    // The stop also bumps the narration generation, so the dead run's
+    // promise resolving late can never end this run (see below).
     stopNarration();
     // First, while the run-start gesture is still fresh for the API.
     engageFocus();
-    state = createRun(seed + (state.t > 0 ? 7919 : 0));
+    // Fresh seed every retry: the whole run replays, never the same lap.
+    state = createRun(seed + runBacks * 7919, storyS);
     retryBtn.hidden = true;
     hint.textContent = JUMP_HINT;
     narrLine.textContent = storyQuote;
     updateSub();
-    narration = narrate(run.story.text, run.marker.id);
+    silentRun = narratorKind(run.marker.id) === "silent";
+    const gen = narrationGeneration();
+    void narrate(run.story.text, run.marker.id).then(() => {
+      // The run's finish line — but only for the narration this run
+      // started: a stale resolve (gen moved on) belongs to a dead run.
+      // Silent runs resolve at once and time out on their span instead.
+      if (gen !== narrationGeneration() || cleaned || silentRun) return;
+      finishRun();
+    });
     last = performance.now();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(frame);
@@ -156,34 +224,25 @@ export function mountGame(
     last = now;
     stepRun(state, dt);
     renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H);
-    clock.textContent = `${Math.min(state.t, RUN_DURATION_S).toFixed(1)}s`;
-    starsEl.textContent = `★ ${state.starsCollected}/${state.stars.length}`;
+    updateHud();
     if (state.status === "running") {
+      // Silent runs have no narration promise to end on: the sized
+      // span is the finish line.
+      if (silentRun && state.t >= state.targetS) {
+        finishRun();
+        return;
+      }
       raf = requestAnimationFrame(frame);
     } else if (state.status === "survived") {
-      void narration?.then(() => {
-        if (!cleaned) {
-          cleanup();
-          onSurvived();
-        }
-      });
-      // Don't gate on narration tail: advance after a short beat regardless.
-      window.setTimeout(() => {
-        if (!cleaned) {
-          cleanup();
-          onSurvived();
-        }
-      }, 1200);
-    } else {
-      stopNarration();
-      retryBtn.hidden = false;
-      hint.textContent = "Crashed — run it back ↓";
-      narrLine.textContent = "The torch dropped. Run it back — the story replays in full.";
-      // The attempt is over: drop fullscreen/the scroll lock first, then
-      // bring the retry row on screen. Retry re-engages focus as a gesture.
-      releaseFocus();
-      retryBtn.scrollIntoView({ block: "nearest" });
+      // Cap backstop hit while the story rambles on: score it now.
+      finishRun();
+    } else if (state.status === "crashed") {
+      failRun(
+        "Crashed — run it back ↓",
+        "The torch dropped. Run it back — the story replays in full.",
+      );
     }
+    // "failed" is set by finishRun itself, which fails the run already.
   };
 
   const onKey = (e: KeyboardEvent): void => {

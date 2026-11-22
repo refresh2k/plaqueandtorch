@@ -1,15 +1,17 @@
 /**
  * One parameterized runner core. Pure step function (testable) + a canvas
- * renderer driven by the game view. Survive RUN_DURATION_S to reach the
- * quiz; hitting an obstacle restarts the whole run. Obstacle and star
- * layouts are seeded per (marker, attempt) so retries feel fair, not
- * random-punishing.
+ * renderer driven by the game view. The run lasts as long as the story
+ * being told; collecting STAR_PASS_RATE of the run's stars by story end
+ * reaches the quiz, and hitting an obstacle restarts the whole run.
+ * RUN_DURATION_S is only a cap against a runaway story. Obstacle and
+ * star layouts are seeded per (marker, attempt) so retries feel fair,
+ * not random-punishing.
  *
  * Tuned for a human thumb on a phone: a floaty jump, coyote time, jump
  * buffering, generous hitboxes, obstacles visible well ahead, wide
  * spacing, and a gentle speed ramp. No pixel-perfect timing anywhere.
  */
-import { RUN_DURATION_S } from "./game-config.js";
+import { RUN_DURATION_S, STAR_PASS_RATE } from "./game-config.js";
 import { mulberry32 } from "./geo.js";
 import { ERA_SKINS } from "./themes.js";
 import type { EraTheme } from "./types.js";
@@ -48,7 +50,17 @@ export const OBSTACLE_KINDS = [
 export const HITBOX_INSET_X = 9;
 export const HITBOX_INSET_TOP = 8;
 /** Generous pickup radius around the player center. */
-export const STAR_COLLECT_R = 34;
+export const STAR_COLLECT_R = 40;
+/**
+ * Jump-arc star heights (px above the running surface): entry/exit where
+ * the casual jump line rises and falls, apex where it crests over the
+ * barrier. Tuned so the 250ms-reaction bot flies through the arc — the
+ * old apex sat below the real flight line and read as a systematic miss.
+ */
+export const ARC_RISE_H = 185;
+export const ARC_APEX_H = 232;
+/** Arc stars sit this far ahead of / behind the obstacle body. */
+export const ARC_LEAD_X = 40;
 
 export interface Obstacle {
   x: number;
@@ -66,6 +78,12 @@ export interface Star {
 
 export interface RunState {
   t: number;
+  /**
+   * Sized story span in seconds: the narration estimate this track was
+   * laid for. The speed ramp and progress bar run over it; the hard
+   * finish is the narration (or the RUN_DURATION_S cap backstop).
+   */
+  targetS: number;
   /** Player center Y. */
   playerY: number;
   playerVY: number;
@@ -75,7 +93,7 @@ export interface RunState {
   obstacles: Obstacle[];
   stars: Star[];
   starsCollected: number;
-  status: "running" | "crashed" | "survived";
+  status: "running" | "crashed" | "survived" | "failed";
   distance: number;
 }
 
@@ -84,21 +102,26 @@ export function groundRestY(): number {
   return GROUND_Y - PLAYER_H / 2;
 }
 
-/** Current scroll speed: linear ramp from START to END over the run. */
-export function speedAt(t: number): number {
-  const k = Math.min(1, Math.max(0, t / RUN_DURATION_S));
+/** Current scroll speed: linear ramp from START to END over the span. */
+export function speedAt(t: number, spanS: number = RUN_DURATION_S): number {
+  const k = Math.min(1, Math.max(0, t / spanS));
   return SPEED_START_PX_S + (SPEED_END_PX_S - SPEED_START_PX_S) * k;
 }
 
-/** Total distance the world scrolls over a full run. */
-export function runDistance(): number {
-  return ((SPEED_START_PX_S + SPEED_END_PX_S) / 2) * RUN_DURATION_S;
+/** Total distance the world scrolls over a span of `spanS` seconds. */
+export function runDistance(spanS: number = RUN_DURATION_S): number {
+  return ((SPEED_START_PX_S + SPEED_END_PX_S) / 2) * spanS;
 }
 
-export function createRun(seed: number): RunState {
+/**
+ * Lay out a run: obstacles and stars for a `spanS`-second story, seeded.
+ * The span sizes the track; the live narration sets the finish line.
+ */
+export function createRun(seed: number, spanS: number = RUN_DURATION_S): RunState {
+  const targetS = Math.min(Math.max(spanS, 1), RUN_DURATION_S);
   const rng = mulberry32(seed);
   const obstacles: Obstacle[] = [];
-  const layoutEnd = WORLD_W + runDistance() + WORLD_W;
+  const layoutEnd = WORLD_W + runDistance(targetS) + WORLD_W;
   let x = FIRST_OBSTACLE_X;
   while (x < layoutEnd) {
     const kind = Math.floor(rng() * OBSTACLE_KINDS.length);
@@ -111,14 +134,21 @@ export function createRun(seed: number): RunState {
   }
 
   // Stars: an arc over every obstacle (the jump line) plus a low trail
-  // across wide gaps so the sprint between jumps pays too.
+  // across wide gaps so the sprint between jumps pays too. Entry and apex
+  // ride the casual jump's rise and crest; the exit star is width-aware —
+  // a wide barrier's rear passes late, so its exit sits near the rear top
+  // where the descent actually flies, not past the landing point.
   const stars: Star[] = [];
   for (let i = 0; i < obstacles.length; i++) {
     const ob = obstacles[i]!;
+    const exitLead = Math.min(
+      ARC_LEAD_X,
+      Math.max(-12, 66 - ob.w),
+    );
     stars.push(
-      { x: ob.x - 40, y: GROUND_Y - 148, taken: false },
-      { x: ob.x + ob.w / 2, y: GROUND_Y - 186, taken: false },
-      { x: ob.x + ob.w + 40, y: GROUND_Y - 148, taken: false },
+      { x: ob.x - ARC_LEAD_X, y: GROUND_Y - ARC_RISE_H, taken: false },
+      { x: ob.x + ob.w / 2, y: GROUND_Y - ARC_APEX_H, taken: false },
+      { x: ob.x + ob.w + exitLead, y: GROUND_Y - ARC_RISE_H, taken: false },
     );
     const next = obstacles[i + 1];
     if (next) {
@@ -134,6 +164,7 @@ export function createRun(seed: number): RunState {
 
   return {
     t: 0,
+    targetS,
     playerY: groundRestY(),
     playerVY: 0,
     grounded: true,
@@ -177,7 +208,7 @@ export function stepRun(state: RunState, dt: number): void {
   if (state.status !== "running") return;
   const dtc = Math.min(dt, 1 / 20);
   state.t += dtc;
-  const speed = speedAt(state.t);
+  const speed = speedAt(state.t, state.targetS);
   state.distance += speed * dtc;
 
   // Vertical motion.
@@ -221,17 +252,37 @@ export function stepRun(state: RunState, dt: number): void {
       return;
     }
   }
+  // Cap backstop only: the live narration normally ends the run first.
   if (state.t >= RUN_DURATION_S) {
     state.status = "survived";
   }
 }
 
 export function runProgress(state: RunState): number {
-  return Math.min(1, state.t / RUN_DURATION_S);
+  return Math.min(1, state.t / state.targetS);
 }
 
 export function starsTotal(state: RunState): number {
   return state.stars.length;
+}
+
+/** True when `collected/total` clears the quiz bar (85% exactly passes). */
+export function passesStarThreshold(collected: number, total: number): boolean {
+  if (total <= 0) return true;
+  return collected / total >= STAR_PASS_RATE;
+}
+
+/**
+ * Score the run at story end. Stars still ahead of the player never got
+ * a chance — the story ended before the track did — so they drop out of
+ * the run instead of counting as misses; what reached the player gates
+ * the quiz. Mutates the star list, returns true on a pass.
+ */
+export function evaluateStoryEnd(state: RunState): boolean {
+  state.stars = state.stars.filter(
+    (s) => s.x - PLAYER_X <= STAR_COLLECT_R,
+  );
+  return passesStarThreshold(state.starsCollected, state.stars.length);
 }
 
 // ---------------------------------------------------------------------------
@@ -386,7 +437,12 @@ export function renderRun(
   ctx.fillStyle = "#ffd75e";
   ctx.font = "20px Georgia, serif";
   ctx.textAlign = "left";
-  ctx.fillText(`★ ${state.starsCollected}/${state.stars.length}`, 10, 34);
+  ctx.fillText(
+    `★ ${state.starsCollected}/${state.stars.length} · ` +
+      `${Math.round(STAR_PASS_RATE * 100)}% to pass`,
+    10,
+    34,
+  );
 
   if (state.status === "crashed") {
     ctx.fillStyle = "rgba(120,10,10,0.35)";

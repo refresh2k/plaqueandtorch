@@ -11,6 +11,8 @@ const { narrateMock, stopNarrationMock } = vi.hoisted(() => ({
 vi.mock("./narrator.js", () => ({
   narratorKind: () => "web-speech",
   narrate: narrateMock,
+  narrationGeneration: () => 0,
+  estimateNarrationS: () => 35,
   stopNarration: stopNarrationMock,
 }));
 

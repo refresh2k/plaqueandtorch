@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   COYOTE_TIME_S,
   createRun,
+  evaluateStoryEnd,
   FIRST_OBSTACLE_X,
   GRAVITY,
   GROUND_H,
@@ -15,9 +16,11 @@ import {
   OBSTACLE_KINDS,
   OBSTACLE_MAX_GAP,
   OBSTACLE_MIN_GAP,
+  passesStarThreshold,
   PLAYER_H,
   PLAYER_HW,
   PLAYER_X,
+  runDistance,
   runProgress,
   SPEED_END_PX_S,
   SPEED_START_PX_S,
@@ -28,7 +31,7 @@ import {
   WORLD_W,
   type RunState,
 } from "./engine.js";
-import { RUN_DURATION_S } from "./game-config.js";
+import { RUN_DURATION_S, STAR_PASS_RATE } from "./game-config.js";
 
 describe("runner core", () => {
   it("runs 30–40s per the brief", () => {
@@ -189,13 +192,15 @@ describe("runner core", () => {
     );
   });
 
-  it("a casual player with a 250ms reaction delay clears full runs", () => {
+  it("a casual player with a 250ms reaction delay clears 85% of the stars", () => {
     // The difficulty test is a human thumb, not an autopilot: this bot
-    // jumps on 250ms-stale observations and still survives every seed.
+    // jumps on 250ms-stale observations and still passes every seed —
+    // surviving the cap AND clearing the star bar at story end.
     const REACT_S = 0.25;
     const TRIGGER_S = 0.65; // observed time-to-front that fires a jump
     let survivals = 0;
-    let minStars = Infinity;
+    let passes = 0;
+    let minPct = Infinity;
     for (let seed = 0; seed < 8; seed++) {
       const s: RunState = createRun(seed * 101 + 3);
       const dt = 1 / 60;
@@ -203,7 +208,7 @@ describe("runner core", () => {
       let lastJump = -10;
       const frames = Math.ceil((RUN_DURATION_S + 1) / dt);
       for (let i = 0; i < frames && s.status === "running"; i++) {
-        const speed = speedAt(s.t);
+        const speed = speedAt(s.t, s.targetS);
         const next = s.obstacles.find(
           (o) => o.x + o.w - HITBOX_INSET_X > PLAYER_X - PLAYER_HW,
         );
@@ -224,10 +229,91 @@ describe("runner core", () => {
         stepRun(s, dt);
       }
       if (s.status === "survived") survivals++;
-      minStars = Math.min(minStars, s.starsCollected);
+      // Score like the game view: stars still ahead at the cap never
+      // counted, what reached the player gates the quiz.
+      if (evaluateStoryEnd(s)) passes++;
+      minPct = Math.min(minPct, (s.starsCollected / s.stars.length) * 100);
     }
     expect(survivals).toBe(8);
-    // Jumping the arcs the bot flies through star lines on every seed.
-    expect(minStars).toBeGreaterThan(10);
+    expect(passes).toBe(8);
+    expect(minPct).toBeGreaterThanOrEqual(STAR_PASS_RATE * 100);
+  });
+});
+
+describe("star threshold + sized runs", () => {
+  it("85% exactly passes, a hair below fails", () => {
+    expect(STAR_PASS_RATE).toBe(0.85);
+    expect(passesStarThreshold(17, 20)).toBe(true);
+    expect(passesStarThreshold(85, 100)).toBe(true);
+    expect(passesStarThreshold(16, 20)).toBe(false);
+    expect(passesStarThreshold(84, 100)).toBe(false);
+    expect(passesStarThreshold(0, 10)).toBe(false);
+    // No stars presented (story ended before the first arrival): pass.
+    expect(passesStarThreshold(0, 0)).toBe(true);
+  });
+
+  it("story end drops unreached stars, scores what reached the player", () => {
+    const s = createRun(7);
+    // 17 taken + 3 reached-but-missed + 10 still ahead: 17/20 = 85%.
+    s.stars = [
+      ...Array.from({ length: 17 }, (_, i) => ({
+        x: PLAYER_X - 100 - i,
+        y: GROUND_Y - 44,
+        taken: true,
+      })),
+      ...Array.from({ length: 3 }, (_, i) => ({
+        x: PLAYER_X - 50 - i,
+        y: GROUND_Y - 44,
+        taken: false,
+      })),
+      ...Array.from({ length: 10 }, (_, i) => ({
+        x: PLAYER_X + 5000 + i,
+        y: GROUND_Y - 44,
+        taken: false,
+      })),
+    ];
+    s.starsCollected = 17;
+    expect(evaluateStoryEnd(s)).toBe(true);
+    expect(s.stars.length).toBe(20);
+
+    // One fewer taken is 16/20 — a fail on the same layout.
+    const f = createRun(7);
+    f.stars = s.stars.map((star, i) => ({
+      ...star,
+      taken: i < 16,
+    }));
+    f.starsCollected = 16;
+    expect(evaluateStoryEnd(f)).toBe(false);
+    expect(f.stars.length).toBe(20);
+  });
+
+  it("shorter stories lay shorter tracks (same seed, shared prefix)", () => {
+    const full = createRun(11);
+    const short = createRun(11, 12);
+    expect(full.targetS).toBe(RUN_DURATION_S);
+    expect(short.targetS).toBe(12);
+    expect(short.obstacles.length).toBeLessThan(full.obstacles.length);
+    expect(short.stars.length).toBeLessThan(full.stars.length);
+    expect(short.obstacles.length).toBeGreaterThan(2);
+    // Same seed: the short track is the full track's opening.
+    for (let i = 0; i < short.obstacles.length; i++) {
+      expect(short.obstacles[i]!.x).toBe(full.obstacles[i]!.x);
+      expect(short.obstacles[i]!.w).toBe(full.obstacles[i]!.w);
+    }
+    // The ramp and progress bar run over the sized span, not the cap.
+    expect(runDistance(12)).toBeLessThan(runDistance());
+    expect(speedAt(6, 12)).toBeGreaterThan(speedAt(6));
+    const s = createRun(11, 12);
+    s.t = 6;
+    expect(runProgress(s)).toBeCloseTo(0.5, 9);
+  });
+
+  it("the cap still ends a run the narration never finishes", () => {
+    const s = createRun(7, 12);
+    s.obstacles = [];
+    s.stars = [];
+    for (let t = 0; t < RUN_DURATION_S + 1; t += 1 / 60) stepRun(s, 1 / 60);
+    expect(s.t).toBeGreaterThanOrEqual(RUN_DURATION_S);
+    expect(s.status).toBe("survived");
   });
 });

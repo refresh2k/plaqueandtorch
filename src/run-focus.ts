@@ -6,7 +6,7 @@
  * resizes, lock page scroll — which also covers iPhone Safari, where
  * element fullscreen does not exist.
  *
- * Released when the attempt ends (crash or survive) or the player quits;
+ * Released when the attempt ends (crash, pass, or fail) or the player quits;
  * the retry button re-engages it as a fresh user gesture.
  */
 
