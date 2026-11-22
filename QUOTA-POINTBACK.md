@@ -1,11 +1,14 @@
 # Quota Point-Back: quota project → `plaque-and-torch`
 
 The Sprint 2 quota project **`fbailogic26vrt-3073` is DELETED Mon Nov 23,
-2026 at midnight PT**. After that, Plaque & Torch cloud calls (storyteller
-TTS, reward-card art, cloud quest linking, Maps grounding test, cloud quiz
-fallback) must run against the game's own project `plaque-and-torch` (its
-free-tier quota) or they degrade to their offline fallbacks. Hosting already
-stays on `plaque-and-torch` — only the AI backend moves.
+2026 at midnight PT**. After that, Plaque & Torch cloud calls (reward-card
+art, cloud quest linking, Maps grounding test, cloud quiz fallback) must
+run against the game's own project `plaque-and-torch` (its free-tier
+quota) or they degrade to their offline fallbacks. Hosting already stays
+on `plaque-and-torch` — only the AI backend moves. (Narration is NOT a
+cloud call site anymore: every marker plays its pre-generated file from
+`public/narration/` with a Web Speech fallback — the per-play TTS sample
+gate was retired Nov 22.)
 
 ## What points at the quota project today
 
@@ -14,9 +17,9 @@ stays on `plaque-and-torch` — only the AI backend moves.
   App Check on the quota app via `VITE_QUOTA_APPCHECK_SITE_KEY`.
 - `.env` — `VITE_QUOTA_APPCHECK_SITE_KEY` (quota reCAPTCHA Enterprise
   site key; also documented in `.env.example`).
-- `src/storyteller.ts` — storyteller TTS calls `getQuotaAI()` and
-  nothing else Firebase. Sample gate lives in `src/narrator.ts`
-  (`STORYTELLER_SAMPLE_MARKER_ID` = `la-05`, `isStorytellerSample`).
+- `src/storyteller.ts` — voice spec only (retired from play-time use
+  Nov 22): the batch script `scripts/pregenerate-narration.mjs` pins its
+  model + voice for regenerations. Nothing at play time calls TTS.
 - `src/card-art.ts` — reward-card art calls `getQuotaAI()` via
   `generateCardArt`; one-image cap in `firstCardNeedingArt`.
 - `src/cloud-quests.ts` — cloud quest linking calls `getQuotaAI()`.
@@ -53,9 +56,8 @@ stays on `plaque-and-torch` — only the AI backend moves.
    behavior (or delete the file if `getQuotaAI()` becomes a plain alias
    of the live config). Delete the quota site-key/api-key
    never-hard-coded assertions that name quota secrets.
-4. Decide the TTS sample gate in `src/narrator.ts`: keep
-   `isStorytellerSample` as-is for one voiced marker, or make it return
-   `true` to voice every run from the game's own quota.
+4. (Done Nov 22 — retired.) The TTS sample gate in `src/narrator.ts`
+   is gone: every marker plays its pre-generated file, no step needed.
 5. Decide the one-image cap in `src/card-art.ts` (`firstCardNeedingArt`):
    keep it (one art card per player ever) or relax it to one per card.
 6. Optional: wire the cloud quiz fallback — in `src/quiz.ts`
@@ -68,8 +70,8 @@ stays on `plaque-and-torch` — only the AI backend moves.
 8. Verify: `npx tsc`, `npx vitest run` (expect 158/158 minus any
    tests removed in step 3), `npm run build`.
 9. Headless spot-check (see `plaque-torch-quota-prompt.md` step 9):
-   TTS request URL must contain `projects/plaque-and-torch`, card art
-   appears on the Collection shelf, one cloud-linked chain is present.
+   card art appears on the Collection shelf, one cloud-linked chain is
+   present, and narration plays its files with zero TTS requests.
 10. Deploy: `npm run build && npx firebase deploy --only hosting`
     (project stays `plaque-and-torch`; live URL unchanged:
     https://plaque-and-torch.web.app).

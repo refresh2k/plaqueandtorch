@@ -11,8 +11,6 @@ import {
 } from "./marker-sets.js";
 import { fetchActiveMarkerSetId } from "./remote-config.js";
 import { generateFirstCardArt } from "./card-art.js";
-import { preferGeminiTts } from "./narrator.js";
-import { isQuotaConfigured } from "./quota-app.js";
 import { loadProgress, resetProgress, saveProgress } from "./store.js";
 import type { GameProgress, Marker } from "./types.js";
 import { showSaveWarning } from "./views/common.js";
@@ -42,10 +40,9 @@ async function boot(): Promise<void> {
   const view = app.querySelector("#view") as HTMLElement;
 
   let progress = await loadProgress();
-  // Quota window: the storyteller voice covers the sample marker run
-  // whenever the quota project is configured; Web Speech covers the
-  // rest and every failure. Never gates gameplay.
-  preferGeminiTts(isQuotaConfigured());
+  // Narration needs no boot wiring: every marker plays its pre-generated
+  // storyteller file, Web Speech covers every file failure. Never gates
+  // gameplay.
   // One national marker set: the fetched Remote Config value is inert
   // (kept for backward compatibility — it never narrows the set). Never
   // throws; never blocks boot.

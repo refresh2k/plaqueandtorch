@@ -1,16 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./quota-app.js", () => ({
-  getQuotaAI: vi.fn(),
-  isQuotaConfigured: vi.fn(() => true),
-}));
-
-const synthesizeNarrationInCloud = vi.fn();
-vi.mock("./cloud.js", () => ({
-  get synthesizeNarrationInCloud() {
-    return synthesizeNarrationInCloud;
-  },
-}));
+// The narrator imports no cloud or quota modules anymore: file playback
+// plus the Web Speech fallback, so these tests mock nothing at all.
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -18,301 +9,467 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-beforeEach(async () => {
-  const quota = await import("./quota-app.js");
-  vi.mocked(quota.isQuotaConfigured).mockReturnValue(true);
-});
+async function expectPrompt<T>(p: Promise<T>, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${what} hung`)), 2000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-const SAMPLE = "la-05";
+async function waitFor(cond: () => boolean, what: string): Promise<void> {
+  const start = Date.now();
+  while (!cond()) {
+    if (Date.now() - start > 2000) {
+      throw new Error(`timed out waiting for ${what}`);
+    }
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
 
-describe("narrator selection + TTS fallback", () => {
+function deferred<T>(): {
+  promise: Promise<T>;
+  resolve: (v: T) => void;
+  reject: (e: unknown) => void;
+} {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+interface FakeAudio {
+  src: string;
+  events: string[];
+  onended: (() => void) | null;
+  onerror: (() => void) | null;
+  end: () => void;
+  fail: () => void;
+}
+
+interface FileAudioSpy {
+  elements: FakeAudio[];
+  /** Per-element `play()` behavior, in creation order (default: granted). */
+  plays: Array<() => Promise<void>>;
+}
+
+/** Stub `Audio`: the test ends or fails each clip by hand. */
+function stubFileAudio(spy: FileAudioSpy): void {
+  vi.stubGlobal(
+    "Audio",
+    class {
+      src: string;
+      events: string[] = [];
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      private behavior: () => Promise<void>;
+      constructor(src?: string) {
+        this.src = src ?? "";
+        this.behavior =
+          spy.plays[spy.elements.length] ?? (() => Promise.resolve());
+        spy.elements.push(this as unknown as FakeAudio);
+      }
+      play(): Promise<void> {
+        this.events.push("play");
+        return this.behavior();
+      }
+      pause(): void {
+        this.events.push("pause");
+      }
+      end(): void {
+        this.onended?.();
+      }
+      fail(): void {
+        this.onerror?.();
+      }
+    },
+  );
+}
+
+function newFileSpy(): FileAudioSpy {
+  return { elements: [], plays: [] };
+}
+
+interface WebSpeechSpy {
+  spoken: string[];
+  cancelled: number;
+}
+
+/** Stub speech engine whose utterances the test completes by hand. */
+function stubManualSpeech(spy: WebSpeechSpy): {
+  utterances: Array<{ onend: (() => void) | null; onerror: (() => void) | null }>;
+} {
+  const utterances: Array<{
+    onend: (() => void) | null;
+    onerror: (() => void) | null;
+  }> = [];
+  vi.stubGlobal("speechSynthesis", {
+    cancel: vi.fn(() => {
+      spy.cancelled++;
+    }),
+    speak: vi.fn((u: { text: string }) => {
+      spy.spoken.push(u.text);
+      utterances.push(u as unknown as (typeof utterances)[number]);
+    }),
+  });
+  vi.stubGlobal(
+    "SpeechSynthesisUtterance",
+    class {
+      text: string;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      rate = 1;
+      constructor(text: string) {
+        this.text = text;
+      }
+    },
+  );
+  return { utterances };
+}
+
+/** Stub speech engine whose utterances end on their own at once. */
+function stubAutoSpeech(spy: WebSpeechSpy): void {
+  vi.stubGlobal("speechSynthesis", {
+    cancel: vi.fn(() => {
+      spy.cancelled++;
+    }),
+    speak: vi.fn((u: { text: string }) => spy.spoken.push(u.text)),
+  });
+  vi.stubGlobal(
+    "SpeechSynthesisUtterance",
+    class {
+      text: string;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      rate = 1;
+      constructor(text: string) {
+        this.text = text;
+        queueMicrotask(() => this.onend?.());
+      }
+    },
+  );
+}
+
+function newWebSpy(): WebSpeechSpy {
+  return { spoken: [], cancelled: 0 };
+}
+
+describe("narrator selection (file first)", () => {
   it("stays silent with no engines at all", async () => {
     const { narrate, narratorKind } = await import("./narrator.js");
-    expect(narratorKind(SAMPLE)).toBe("silent");
-    await expect(narrate("script", SAMPLE)).resolves.toBe("silent");
-    expect(synthesizeNarrationInCloud).not.toHaveBeenCalled();
+    expect(narratorKind("la-01")).toBe("silent");
+    await expect(narrate("script", "la-01")).resolves.toBe("silent");
   });
 
-  it("uses Web Speech for non-sample markers even with quota", async () => {
-    vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak: vi.fn() });
-    vi.stubGlobal(
-      "SpeechSynthesisUtterance",
-      class {
-        text: string;
-        onend: (() => void) | null = null;
-        onerror: (() => void) | null = null;
-        rate = 1;
-        constructor(text: string) {
-          this.text = text;
-          queueMicrotask(() => this.onend?.());
-        }
-      },
+  it("plays the file for every manifest marker — no flag, no quota", async () => {
+    stubFileAudio(newFileSpy());
+    const { narratorKind } = await import("./narrator.js");
+    // The retired sample marker and an ordinary marker alike: files.
+    expect(narratorKind("la-05")).toBe("narration-file");
+    expect(narratorKind("la-01")).toBe("narration-file");
+    expect(narratorKind("tx-08")).toBe("narration-file");
+  });
+
+  it("ships a narration file for every marker in the national set", async () => {
+    const { ALL_MARKERS } = await import("./markers.js");
+    const { hasNarrationFile } = await import("./narrator.js");
+    expect(ALL_MARKERS.length).toBe(450);
+    const missing = ALL_MARKERS.map((m) => m.id).filter(
+      (id) => !hasNarrationFile(id),
     );
-    const { narrate, narratorKind, preferGeminiTts } =
+    expect(missing).toEqual([]);
+  });
+
+  it("resolves file URLs from the manifest entry", async () => {
+    const { hasNarrationFile, narrationFileUrl } =
       await import("./narrator.js");
-    preferGeminiTts(true);
-    expect(narratorKind("la-01")).toBe("web-speech");
-    expect(narratorKind(undefined)).toBe("web-speech");
-    await expect(narrate("script", "la-01")).resolves.toBe("web-speech");
-    expect(synthesizeNarrationInCloud).not.toHaveBeenCalled();
-  });
-
-  it("uses Gemini TTS only for the quota sample marker", async () => {
-    vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak: vi.fn() });
-    const { narratorKind, preferGeminiTts } = await import("./narrator.js");
-    // Flag off: quota alone never voices.
-    expect(narratorKind(SAMPLE)).toBe("web-speech");
-    preferGeminiTts(true);
-    expect(narratorKind(SAMPLE)).toBe("gemini-tts");
-  });
-
-  it("needs quota config for Gemini TTS, not just the flag", async () => {
-    vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak: vi.fn() });
-    const quota = await import("./quota-app.js");
-    vi.mocked(quota.isQuotaConfigured).mockReturnValue(false);
-    const { narratorKind, preferGeminiTts } = await import("./narrator.js");
-    preferGeminiTts(true);
-    expect(narratorKind(SAMPLE)).toBe("web-speech");
-  });
-
-  it("falls back to Web Speech when TTS synthesis fails", async () => {
-    const spoken: string[] = [];
-    vi.stubGlobal("speechSynthesis", {
-      cancel: vi.fn(),
-      speak: vi.fn((u: { text: string }) => spoken.push(u.text)),
-    });
-    vi.stubGlobal(
-      "SpeechSynthesisUtterance",
-      class {
-        text: string;
-        onend: (() => void) | null = null;
-        onerror: (() => void) | null = null;
-        rate = 1;
-        constructor(text: string) {
-          this.text = text;
-          queueMicrotask(() => this.onend?.());
-        }
-      },
+    expect(hasNarrationFile("la-01")).toBe(true);
+    expect(narrationFileUrl("la-01")?.endsWith("/narration/la-01.mp3")).toBe(
+      true,
     );
-    synthesizeNarrationInCloud.mockRejectedValueOnce(new Error("401"));
-    const { narrate, preferGeminiTts } = await import("./narrator.js");
-    preferGeminiTts(true);
-    // No AudioContext in Node: playBuffer path is skipped only when
-    // synthesis throws first — here it does, so Web Speech covers.
-    await expect(narrate("the script", SAMPLE)).resolves.toBe("web-speech");
-    expect(spoken).toEqual(["the script"]);
+    expect(hasNarrationFile("xx-99")).toBe(false);
+    expect(hasNarrationFile(undefined)).toBe(false);
+    expect(narrationFileUrl("xx-99")).toBeNull();
+    expect(narrationFileUrl(undefined)).toBeNull();
+  });
+
+  it("uses Web Speech for markers without a manifest entry", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubAutoSpeech(web);
+    const { narrate, narratorKind } = await import("./narrator.js");
+    expect(narratorKind("xx-99")).toBe("web-speech");
+    expect(narratorKind(undefined)).toBe("web-speech");
+    await expect(narrate("the script", "xx-99")).resolves.toBe("web-speech");
+    // No audio element for a marker with no file — speech only.
+    expect(files.elements).toHaveLength(0);
+    expect(web.spoken).toEqual(["the script"]);
+  });
+
+  it("uses Web Speech for file markers when audio elements are missing", async () => {
+    const web = newWebSpy();
+    stubAutoSpeech(web);
+    const { narrate, narratorKind } = await import("./narrator.js");
+    expect(narratorKind("la-01")).toBe("web-speech");
+    await expect(narrate("the script", "la-01")).resolves.toBe("web-speech");
+    expect(web.spoken).toEqual(["the script"]);
+  });
+});
+
+describe("narration file playback", () => {
+  it("loads the marker's file and ends the run when it ends", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const { narrate } = await import("./narrator.js");
+
+    let resolved = false;
+    const p = narrate("the script", "la-01").then((kind) => {
+      resolved = true;
+      return kind;
+    });
+    await waitFor(() => files.elements.length === 1, "audio to load");
+    expect(files.elements[0]?.src.endsWith("/narration/la-01.mp3")).toBe(true);
+    expect(files.elements[0]?.events).toEqual(["play"]);
+    // The run's finish line is the `ended` event: still pending now.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(resolved).toBe(false);
+    files.elements[0]?.end();
+    await expect(expectPrompt(p, "file narrate")).resolves.toBe(
+      "narration-file",
+    );
+    expect(resolved).toBe(true);
+  });
+
+  it("falls back to Web Speech when the file errors on load", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubAutoSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    const p = narrate("the script", "la-01");
+    await waitFor(() => files.elements.length === 1, "audio to load");
+    files.elements[0]?.fail();
+    await expect(expectPrompt(p, "fallback narrate")).resolves.toBe(
+      "web-speech",
+    );
+    expect(web.spoken).toEqual(["the script"]);
+  });
+
+  it("falls back to Web Speech when play() rejects (no gesture)", async () => {
+    const files = newFileSpy();
+    files.plays.push(() => Promise.reject(new Error("NotAllowedError")));
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubAutoSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    await expect(
+      expectPrompt(narrate("the script", "la-01"), "rejected-play narrate"),
+    ).resolves.toBe("web-speech");
+    expect(files.elements).toHaveLength(1);
+    expect(web.spoken).toEqual(["the script"]);
+  });
+
+  it("falls back to Web Speech on a mid-play error", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubAutoSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    const p = narrate("the script", "la-01");
+    await waitFor(() => files.elements.length === 1, "audio to load");
+    // Playback started fine, then the network dropped mid-clip.
+    await new Promise((r) => setTimeout(r, 10));
+    files.elements[0]?.fail();
+    await expect(expectPrompt(p, "mid-play fallback")).resolves.toBe(
+      "web-speech",
+    );
+    expect(web.spoken).toEqual(["the script"]);
+  });
+
+  it("a failed file with no speech engine resolves instead of hanging", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const { narrate } = await import("./narrator.js");
+
+    const p = narrate("the script", "la-01");
+    await waitFor(() => files.elements.length === 1, "audio to load");
+    files.elements[0]?.fail();
+    // The fallback speaks nothing (no engine) but still settles the run.
+    await expect(expectPrompt(p, "engineless fallback")).resolves.toBe(
+      "web-speech",
+    );
+  });
+
+  it("a failed file with an empty script resolves without speaking", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    const { utterances } = stubManualSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    const p = narrate("", "la-01");
+    await waitFor(() => files.elements.length === 1, "audio to load");
+    files.elements[0]?.fail();
+    await expect(expectPrompt(p, "empty fallback")).resolves.toBe(
+      "web-speech",
+    );
+    expect(utterances).toHaveLength(0);
+    expect(web.spoken).toEqual([]);
+  });
+
+  it("a stalled clip ends the run at the duration cap, without fallback", async () => {
+    vi.useFakeTimers();
+    try {
+      const files = newFileSpy();
+      stubFileAudio(files);
+      const web = newWebSpy();
+      stubManualSpeech(web);
+      const { narrate } = await import("./narrator.js");
+
+      const p = narrate("the script", "la-01");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(files.elements).toHaveLength(1);
+      // No `ended`, no error — the wait must not hang past the cap, and
+      // the cap must not double the file with a fallback voice.
+      await vi.advanceTimersByTimeAsync(125000);
+      await expect(p).resolves.toBe("narration-file");
+      expect(web.spoken).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe("narration stop (generation token)", () => {
-  async function expectPrompt<T>(p: Promise<T>, what: string): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        p,
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error(`${what} hung`)), 2000);
-        }),
-      ]);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+  it("stops a file run mid-play: audio pauses, no fallback, prompt resolve", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubManualSpeech(web);
+    const { narrate, stopNarration } = await import("./narrator.js");
 
-  async function waitFor(cond: () => boolean, what: string): Promise<void> {
-    const start = Date.now();
-    while (!cond()) {
-      if (Date.now() - start > 2000) {
-        throw new Error(`timed out waiting for ${what}`);
-      }
-      await new Promise((r) => setTimeout(r, 5));
-    }
-  }
-
-  function deferred<T>(): {
-    promise: Promise<T>;
-    resolve: (v: T) => void;
-    reject: (e: unknown) => void;
-  } {
-    let resolve!: (v: T) => void;
-    let reject!: (e: unknown) => void;
-    const promise = new Promise<T>((res, rej) => {
-      resolve = res;
-      reject = rej;
-    });
-    return { promise, resolve, reject };
-  }
-
-  interface AudioSpy {
-    events: string[];
-    decodes: number[];
-    endPlayback: () => void;
-  }
-
-  /** Fake AudioContext: playback runs until `endPlayback` (or stop). */
-  function stubGeminiAudio(spy: AudioSpy, decodeGate?: Promise<unknown>): void {
-    const enders: Array<() => void> = [];
-    spy.endPlayback = () => {
-      for (const end of enders.splice(0)) end();
-    };
-    vi.stubGlobal("window", {
-      AudioContext: class {
-        decodeAudioData = async (buf: ArrayBuffer) => {
-          spy.events.push("decode");
-          spy.decodes.push(buf.byteLength);
-          if (decodeGate) await decodeGate;
-          return { duration: 30 };
-        };
-        createBufferSource = () => {
-          const src = {
-            buffer: null,
-            onended: null as (() => void) | null,
-            connect: vi.fn(),
-            start: vi.fn(() => {
-              spy.events.push("start");
-              enders.push(() => src.onended?.());
-            }),
-            stop: vi.fn(() => {
-              spy.events.push("stop");
-            }),
-          };
-          return src;
-        };
-        resume = async () => undefined;
-        close = vi.fn(async () => {
-          spy.events.push("close");
-        });
-      },
-      setTimeout: () => 0,
-    });
-  }
-
-  function stubWebSpeech(spy: { spoken: string[]; cancelled: number }): void {
-    vi.stubGlobal("speechSynthesis", {
-      cancel: vi.fn(() => {
-        spy.cancelled++;
-      }),
-      speak: vi.fn((u: { text: string }) => spy.spoken.push(u.text)),
-    });
-    vi.stubGlobal(
-      "SpeechSynthesisUtterance",
-      class {
-        text: string;
-        onend: (() => void) | null = null;
-        onerror: (() => void) | null = null;
-        rate = 1;
-        constructor(text: string) {
-          this.text = text;
-        }
-      },
+    const p = narrate("the script", "la-01");
+    await waitFor(() => files.elements.length === 1, "audio to load");
+    stopNarration();
+    await expect(expectPrompt(p, "stopped file narrate")).resolves.toBe(
+      "narration-file",
     );
-  }
-
-  it("never plays a synthesis that resolves after a stop", async () => {
-    const audio: AudioSpy = { events: [], decodes: [], endPlayback: () => {} };
-    stubGeminiAudio(audio);
-    const synth = deferred<ArrayBuffer>();
-    synthesizeNarrationInCloud.mockReturnValueOnce(synth.promise);
-    const { narrate, preferGeminiTts, stopNarration } =
-      await import("./narrator.js");
-    preferGeminiTts(true);
-
-    const p = narrate("dead run script", SAMPLE);
-    stopNarration();
-    synth.resolve(new ArrayBuffer(8));
-    await expectPrompt(p, "stale narrate");
-    expect(audio.events).not.toContain("start");
-    expect(audio.events).not.toContain("decode");
-  });
-
-  it("never starts playback when the stop lands during decode", async () => {
-    const audio: AudioSpy = { events: [], decodes: [], endPlayback: () => {} };
-    const decodeGate = deferred<unknown>();
-    stubGeminiAudio(audio, decodeGate.promise);
-    const synth = deferred<ArrayBuffer>();
-    synthesizeNarrationInCloud.mockReturnValueOnce(synth.promise);
-    const { narrate, preferGeminiTts, stopNarration } =
-      await import("./narrator.js");
-    preferGeminiTts(true);
-
-    const p = narrate("the script", SAMPLE);
-    synth.resolve(new ArrayBuffer(8));
-    await waitFor(() => audio.events.includes("decode"), "decode to start");
-    stopNarration();
-    decodeGate.resolve(undefined);
-    await expectPrompt(p, "decode-stale narrate");
-    expect(audio.events).not.toContain("start");
-  });
-
-  it("silences an active playback on stop and resolves promptly", async () => {
-    const audio: AudioSpy = { events: [], decodes: [], endPlayback: () => {} };
-    stubGeminiAudio(audio);
-    synthesizeNarrationInCloud.mockResolvedValueOnce(new ArrayBuffer(8));
-    const { narrate, preferGeminiTts, stopNarration } =
-      await import("./narrator.js");
-    preferGeminiTts(true);
-
-    const p = narrate("the script", SAMPLE);
-    await waitFor(() => audio.events.includes("start"), "playback to start");
-    stopNarration();
-    await expectPrompt(p, "stopped narrate");
-    expect(audio.events).toContain("stop");
-    expect(audio.events).toContain("close");
+    expect(files.elements[0]?.events).toEqual(["play", "pause"]);
+    // The dead run falls back to nothing over the next run's voice.
+    expect(web.spoken).toEqual([]);
+    // A late `ended` racing the stop is already settled: still silent.
+    files.elements[0]?.end();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(web.spoken).toEqual([]);
   });
 
   it("two sequential narrations produce exactly one active voice", async () => {
-    const audio: AudioSpy = { events: [], decodes: [], endPlayback: () => {} };
-    stubGeminiAudio(audio);
-    const first = deferred<ArrayBuffer>();
-    const second = deferred<ArrayBuffer>();
-    synthesizeNarrationInCloud
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(second.promise);
-    const { narrate, preferGeminiTts, stopNarration } =
-      await import("./narrator.js");
-    preferGeminiTts(true);
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const { narrate, stopNarration } = await import("./narrator.js");
 
-    const p1 = narrate("dead run script", SAMPLE);
+    const p1 = narrate("dead run script", "la-01");
+    await waitFor(() => files.elements.length === 1, "first audio");
     stopNarration();
-    const p2 = narrate("new run script", SAMPLE);
-    // Crash timing: the dead run's synthesis resolves AFTER the restart.
-    first.resolve(new ArrayBuffer(8));
-    second.resolve(new ArrayBuffer(16));
-    await waitFor(() => audio.events.includes("start"), "restart voice");
-    audio.endPlayback();
+    const p2 = narrate("new run script", "la-01");
+    await waitFor(() => files.elements.length === 2, "restart audio");
+    // Crash timing: the dead run's `ended` fires AFTER the restart.
+    files.elements[0]?.end();
     await expectPrompt(p1, "stale narrate");
-    await expectPrompt(p2, "restart narrate");
-    expect(audio.events.filter((e) => e === "start")).toHaveLength(1);
-    expect(audio.decodes).toEqual([16]);
+    files.elements[1]?.end();
+    await expect(expectPrompt(p2, "restart narrate")).resolves.toBe(
+      "narration-file",
+    );
+    expect(files.elements[0]?.events).toEqual(["play", "pause"]);
+    expect(files.elements[1]?.events).toEqual(["play"]);
   });
 
-  it("stays silent when a stale synthesis rejects (no fallback speech)", async () => {
-    const web = { spoken: [] as string[], cancelled: 0 };
-    stubWebSpeech(web);
-    const audio: AudioSpy = { events: [], decodes: [], endPlayback: () => {} };
-    stubGeminiAudio(audio);
-    const synth = deferred<ArrayBuffer>();
-    synthesizeNarrationInCloud.mockReturnValueOnce(synth.promise);
-    const { narrate, preferGeminiTts, stopNarration } =
-      await import("./narrator.js");
-    preferGeminiTts(true);
+  it("stays silent when a stopped file errors (no fallback speech)", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubManualSpeech(web);
+    const { narrate, stopNarration } = await import("./narrator.js");
 
-    const p = narrate("dead run script", SAMPLE);
+    const p = narrate("dead run script", "la-01");
+    await waitFor(() => files.elements.length === 1, "audio to load");
     stopNarration();
-    synth.reject(new Error("403"));
-    await expectPrompt(p, "stale rejected narrate");
+    files.elements[0]?.fail();
+    await expect(expectPrompt(p, "stale failed narrate")).resolves.toBe(
+      "narration-file",
+    );
     expect(web.spoken).toEqual([]);
-    expect(audio.events).not.toContain("start");
+  });
+
+  it("a play() grant racing a stop re-pauses the stale starter", async () => {
+    const grant = deferred<void>();
+    const files = newFileSpy();
+    files.plays.push(() => grant.promise);
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubManualSpeech(web);
+    const { narrate, stopNarration } = await import("./narrator.js");
+
+    const p = narrate("the script", "la-01");
+    await waitFor(() => files.elements.length === 1, "audio to load");
+    stopNarration();
+    // The grant lands after the stop: the stale element never sounds.
+    grant.resolve();
+    await expect(expectPrompt(p, "grant-race narrate")).resolves.toBe(
+      "narration-file",
+    );
+    await waitFor(
+      () => (files.elements[0]?.events.length ?? 0) >= 3,
+      "stale re-pause",
+    );
+    expect(files.elements[0]?.events).toEqual(["play", "pause", "pause"]);
+    expect(web.spoken).toEqual([]);
+  });
+
+  it("a second file run without a stop silences the first, no fallback", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubManualSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    // Contract-violating overlap (callers stop first): the orphan must
+    // still never play over the newer run, nor fall back to speech.
+    const p1 = narrate("orphaned script", "la-01");
+    await waitFor(() => files.elements.length === 1, "first audio");
+    const p2 = narrate("new run script", "la-01");
+    await waitFor(() => files.elements.length === 2, "second audio");
+    expect(files.elements[0]?.events).toEqual(["play", "pause"]);
+    files.elements[0]?.end();
+    await expectPrompt(p1, "orphaned narrate");
+    files.elements[1]?.end();
+    await expect(expectPrompt(p2, "superseding narrate")).resolves.toBe(
+      "narration-file",
+    );
+    expect(web.spoken).toEqual([]);
   });
 
   it("quitting mid-run stops a Web Speech voice and resolves it", async () => {
-    const web = { spoken: [] as string[], cancelled: 0 };
-    stubWebSpeech(web);
+    const web = newWebSpy();
+    stubManualSpeech(web);
     const { narrate, stopNarration } = await import("./narrator.js");
 
-    // Non-sample marker: Web Speech path, utterance never ends on its
+    // Marker with no file: Web Speech path, utterance never ends on its
     // own (worst case: an Android build where cancel fires no event).
-    const p = narrate("the script", "la-01");
+    const p = narrate("the script", "xx-99");
     await waitFor(() => web.spoken.length === 1, "speech to start");
     stopNarration();
     await expectPrompt(p, "stopped web narrate");
@@ -722,33 +879,26 @@ describe("narration voice preference order", () => {
   });
 });
 
-describe("narrator selection + TTS fallback (playback)", () => {
-  it("plays synthesized audio through AudioContext when TTS succeeds", async () => {
-    synthesizeNarrationInCloud.mockResolvedValueOnce(new ArrayBuffer(8));
-    const started: string[] = [];
+describe("narration network silence", () => {
+  it("file playback makes zero fetch calls (no per-play cloud)", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const fetches: string[] = [];
     vi.stubGlobal(
-      "window",
-      {
-        AudioContext: class {
-          decodeAudioData = async () => ({ duration: 1 });
-          createBufferSource = () => ({
-            buffer: null,
-            onended: null as (() => void) | null,
-            connect: vi.fn(),
-            start: vi.fn(function (this: { onended: (() => void) | null }) {
-              started.push("audio");
-              queueMicrotask(() => this.onended?.());
-            }),
-          });
-          resume = async () => undefined;
-          close = async () => undefined;
-        },
-        setTimeout: () => 0,
-      },
+      "fetch",
+      vi.fn(async (url: string) => {
+        fetches.push(String(url));
+        throw new Error("narration must not fetch");
+      }),
     );
-    const { narrate, preferGeminiTts } = await import("./narrator.js");
-    preferGeminiTts(true);
-    await expect(narrate("the script", SAMPLE)).resolves.toBe("gemini-tts");
-    expect(started).toEqual(["audio"]);
+    const { narrate } = await import("./narrator.js");
+
+    const p = narrate("the script", "la-01");
+    await waitFor(() => files.elements.length === 1, "audio to load");
+    files.elements[0]?.end();
+    await expectPrompt(p, "silent file narrate");
+    // The clip loads through the media element, never through code —
+    // no per-play synthesis, no quota call, no fetch at all.
+    expect(fetches).toEqual([]);
   });
 });

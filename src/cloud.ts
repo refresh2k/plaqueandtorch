@@ -5,9 +5,11 @@
  * ("quota", project `fbailogic26vrt-3073`) — hosting and everything else
  * stay on `plaque-and-torch`. Without quota configuration each function
  * throws `CloudNotReadyError` and the game runs on-device; with it, real
- * bodies serve TTS narration, card art, quest linking, the Maps
- * grounding test, and the cloud quiz fallback. Callers always degrade:
- * no cloud failure ever blocks gameplay.
+ * bodies serve card art, quest linking, the Maps grounding test, and
+ * the cloud quiz fallback. Callers always degrade: no cloud failure
+ * ever blocks gameplay. (Narration is NOT a cloud call site anymore:
+ * every marker plays its pre-generated file from `public/narration/`
+ * with a Web Speech fallback — zero play-time TTS.)
  */
 import { getGenerativeModel } from "firebase/ai";
 import type { Marker, Quest, QuizQuestion, RewardCard } from "./types.js";
@@ -15,7 +17,6 @@ import { generateCardArt } from "./card-art.js";
 import { linkCloudQuests, QUEST_LINK_MODEL } from "./cloud-quests.js";
 import { getQuotaAI, isQuotaConfigured } from "./quota-app.js";
 import { parseNanoQuiz } from "./quiz.js";
-import { synthesizeStoryAudio } from "./storyteller.js";
 
 export class CloudNotReadyError extends Error {
   constructor(job: string) {
@@ -60,15 +61,6 @@ export async function generateQuizInCloud(
   const parsed = parseNanoQuiz(result.response.text());
   if (!parsed) throw new Error("Cloud quiz reply was unusable.");
   return [...parsed];
-}
-
-/** Gemini TTS narration in the storyteller voice (WAV bytes). */
-export async function synthesizeNarrationInCloud(
-  script: string,
-): Promise<ArrayBuffer> {
-  ready("Gemini TTS");
-  const audio = await synthesizeStoryAudio(script);
-  return audio.slice().buffer as ArrayBuffer;
 }
 
 /** Reward-card image from the cleared markers' story beats (data URL). */

@@ -1,14 +1,14 @@
 /**
  * Storyteller voice: Gemini TTS via Firebase AI Logic on the quota app.
  *
- * Synthesis runs against the Sprint 2 quota project through the second
- * FirebaseApp in `quota-app.ts` — never against the live project's free
- * tier. One characterful storyteller voice, no picker: the narrator
- * sounds like a storyteller, not the Booth's Brassmaster.
+ * Per-play synthesis is RETIRED: the game ships pre-generated narration
+ * files (`public/narration/`, one per marker) and plays them directly —
+ * the narrator makes zero TTS calls. This module stays as the voice
+ * spec: `scripts/pregenerate-narration.mjs` asserts its pinned model +
+ * voice before batching, so a future regeneration uses the same voice.
  *
- * Unary `generateContent` returns complete audio; this module hands raw
- * bytes to the narrator, which plays them and falls back to Web Speech
- * on any failure. TTS NEVER blocks a run.
+ * One characterful storyteller voice, no picker: the narrator sounds
+ * like a storyteller, not the Booth's Brassmaster.
  */
 
 import {

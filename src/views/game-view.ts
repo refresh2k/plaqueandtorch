@@ -61,7 +61,7 @@ export function mountGame(
 
   const engineKind = narratorKind(run.marker.id);
   const engineLabel =
-    engineKind === "gemini-tts"
+    engineKind === "narration-file"
       ? "Storyteller voice"
       : engineKind === "web-speech"
         ? "Web Speech"

@@ -1,59 +1,88 @@
 /**
- * Narration: Gemini TTS storyteller voice on the quota sample marker,
- * Web Speech (`speechSynthesis`) everywhere else — zero quota, costs
- * nothing. Never gates gameplay: when no voice exists, narration
- * resolves silently and the run still plays; when TTS fails, Web
- * Speech covers the run instead of failing it.
+ * Narration: pre-generated storyteller audio files (`public/narration/`,
+ * one per marker, listed in its `manifest.json`), played directly with
+ * an audio element — no per-play generation, no cloud call. Web Speech
+ * (`speechSynthesis`) with the chosen on-device voice covers any file
+ * failure (missing, unloadable, mid-play error). Never gates gameplay:
+ * when no voice exists, narration resolves silently and the run still
+ * plays; when the file fails, Web Speech covers the run instead.
  */
-import { synthesizeNarrationInCloud } from "./cloud.js";
-import { isQuotaConfigured } from "./quota-app.js";
+import narrationManifest from "../public/narration/manifest.json";
 import { NARRATION_WPS, RUN_DURATION_S, RUN_MIN_S } from "./game-config.js";
 
-export type NarratorKind = "web-speech" | "gemini-tts" | "silent";
+export type NarratorKind = "narration-file" | "web-speech" | "silent";
 
-/**
- * Quota-window sample gate: Gemini TTS narrates ONE seeded marker run
- * (First Rock Salt Mine, Avery Island — first stop of the Baton Rouge
- * quest chain), keeping Sprint 2 quota to a single sample voice. Every
- * other marker stays on Web Speech. After the Nov 23 point-back, make
- * `isStorytellerSample` return true to voice every run from the game's
- * own project (see QUOTA-POINTBACK.md).
- */
-export const STORYTELLER_SAMPLE_MARKER_ID = "la-05";
-
-export function isStorytellerSample(markerId: string | undefined): boolean {
-  return markerId === STORYTELLER_SAMPLE_MARKER_ID;
+interface NarrationManifestEntry {
+  file: string;
+  durationS: number;
 }
 
-let geminiPreferred = false;
+interface NarrationManifestFile {
+  entries: Record<string, NarrationManifestEntry>;
+}
 
-/** Flip on once the quota account + voice are wired (main.ts boot). */
-export function preferGeminiTts(on: boolean): void {
-  geminiPreferred = on;
+/** Manifest entries by marker id (bundled at build time, offline-safe). */
+const manifestEntries: Record<string, NarrationManifestEntry> =
+  (narrationManifest as unknown as NarrationManifestFile).entries ?? {};
+
+/** True when the pre-generation run shipped narration audio for `markerId`. */
+export function hasNarrationFile(markerId: string | undefined): boolean {
+  return (
+    typeof markerId === "string" &&
+    manifestEntries[markerId] !== undefined &&
+    typeof manifestEntries[markerId]?.file === "string"
+  );
+}
+
+function narrationBase(): string {
+  const base = import.meta.env.BASE_URL ?? "/";
+  return base.endsWith("/") ? base : `${base}/`;
+}
+
+/** Playback URL for a marker's pre-generated narration, or null. */
+export function narrationFileUrl(markerId: string | undefined): string | null {
+  if (!hasNarrationFile(markerId)) return null;
+  const entry = manifestEntries[markerId as string] as NarrationManifestEntry;
+  return `${narrationBase()}narration/${entry.file}`;
+}
+
+/**
+ * Longest a file wait may run: the manifest clip length plus a tail,
+ * capped — the same shape as the retired buffer path's cap. A stalled
+ * element (network hang, suspended output) that hits it ends the run
+ * without a fallback voice doubling the file.
+ */
+function narrationCapMs(markerId: string): number {
+  const durationS = manifestEntries[markerId]?.durationS;
+  if (typeof durationS !== "number" || !(durationS > 0)) return 120000;
+  return Math.min(120000, Math.ceil(durationS * 1000) + 4000);
+}
+
+/** True when the runtime can play audio elements (every browser). */
+function canPlayAudio(): boolean {
+  return typeof Audio !== "undefined";
 }
 
 export function narratorKind(markerId?: string): NarratorKind {
-  if (geminiPreferred && isQuotaConfigured() && isStorytellerSample(markerId)) {
-    return "gemini-tts";
-  }
+  if (hasNarrationFile(markerId) && canPlayAudio()) return "narration-file";
   if (typeof speechSynthesis !== "undefined") return "web-speech";
   return "silent";
 }
 
 /**
  * Narration generation: every `narrate` captures the current value, every
- * `stopNarration` bumps it. Cloud synthesis is async, so a stop usually
- * lands while synthesis is still in flight — no AudioContext exists yet
- * to close. The token is what reaches that voice anyway: when the stale
- * synthesis resolves, its generation no longer matches and it never
- * plays. Firebase AI Logic `generateContent` takes no AbortSignal, so
- * the in-flight synthesis itself cannot be cancelled — the token check
- * at play time is the guarantee, not the abort.
+ * `stopNarration` bumps it. File playback is async, so a stop usually
+ * lands while the clip is still playing — the token is what reaches
+ * that voice anyway: when the stale wait resolves, its generation no
+ * longer matches and it never falls back to speech over the new run's
+ * voice. Stopping the audio element itself is synchronous in
+ * `stopNarration`; the token check at resolve time is the guarantee,
+ * not the pause.
  *
- * RUN-TTS-TIMING PROTOCOL (next run): the run ends when the narration
- * promise resolves, so a stale narration resolving late must never end
- * a new run. Capture `narrationGeneration()` next to the `narrate` call
- * and only end the run when the captured token still matches at resolve
+ * RUN-TTS-TIMING PROTOCOL: the run ends when the narration promise
+ * resolves, so a stale narration resolving late must never end a new
+ * run. Capture `narrationGeneration()` next to the `narrate` call and
+ * only end the run when the captured token still matches at resolve
  * time — the token below is what makes that safe.
  */
 let narrationGen = 0;
@@ -68,8 +97,9 @@ export function narrationGeneration(): number {
  * star layout to the story up front: word count at the narrator's pace,
  * clamped to the playable span. The run still ends on the live narration
  * promise resolving — this only lays out a track the story can fill.
- * (The storyteller path learns its exact clip length at decode time, mid
- * run — too late to size this run's layout, so it shares the estimate.)
+ * (The file's exact clip length is known from the manifest, but runs
+ * are capped at RUN_DURATION_S by the engine cap backstop either way,
+ * so the shared word-based estimate still sizes every layout.)
  */
 export function estimateNarrationS(text: string): number {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
@@ -304,7 +334,7 @@ function speakWeb(text: string, onend: () => void): void {
     // A chunk ending — or erroring — advances the queue; the tracked
     // promise resolves only after the LAST chunk. A stop (or a newer
     // narration) bumps the generation, and a stale queue never speaks
-    // another chunk — matching the stale-synthesis guarantee in `narrate`.
+    // another chunk — matching the stale-file guarantee in `narrate`.
     const advance = (): void => {
       if (done || gen !== narrationGen) {
         finish();
@@ -366,85 +396,113 @@ export async function narrate(
 ): Promise<NarratorKind> {
   const kind = narratorKind(markerId);
   const gen = narrationGen;
+  if (kind === "narration-file" && markerId !== undefined) {
+    const url = narrationFileUrl(markerId);
+    // The manifest entry existed at selection time, so a null URL here
+    // is unreachable — but a narration never hangs on an unreachable.
+    const played = url ? await playFile(url, markerId, gen) : false;
+    // Stale file run (a stop landed mid-play): stay silent — a fallback
+    // here would speak the dead run's script over the new run's voice.
+    if (gen !== narrationGen) return kind;
+    if (played) return kind;
+    // Missing, unloadable, or errored file: Web Speech covers the run.
+    await speakWebTracked(text);
+    return "web-speech";
+  }
   if (kind === "web-speech") {
     await speakWebTracked(text);
     return kind;
   }
-  if (kind === "gemini-tts") {
-    try {
-      const audio = await synthesizeNarrationInCloud(text);
-      // Stale synthesis (a stop landed mid-flight): never play the dead
-      // run's narration, never fall through to playback.
-      if (gen !== narrationGen) return kind;
-      await playBuffer(audio, gen);
-      return kind;
-    } catch {
-      // Stale failure (stop landed mid-flight): stay silent — a fallback
-      // here would speak the dead run's script over the new run's voice.
-      if (gen !== narrationGen) return kind;
-      // Quota or wiring issue: fall back to Web Speech, never fail the run.
-      await speakWebTracked(text);
-      return "web-speech";
-    }
-  }
   return kind;
 }
 
-let activeCtx: AudioContext | null = null;
-let activeSource: AudioBufferSourceNode | null = null;
-/** Resolver for the in-flight `playBuffer` wait, if any. */
-let pendingPlayResolve: (() => void) | null = null;
+interface ActiveFile {
+  audio: HTMLAudioElement;
+  capId: ReturnType<typeof setTimeout>;
+  finish: (played: boolean) => void;
+}
 
-async function playBuffer(buf: ArrayBuffer, gen: number): Promise<void> {
-  if (gen !== narrationGen) return;
-  const Ctor: typeof AudioContext | undefined =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return;
-  const ctx = new Ctor();
-  activeCtx = ctx;
-  let src: AudioBufferSourceNode | null = null;
-  try {
-    await ctx.resume().catch(() => undefined);
-    if (gen !== narrationGen) return;
-    const data = await ctx.decodeAudioData(buf.slice(0));
-    // A stop that landed during decode still wins: never start playback.
-    if (gen !== narrationGen) return;
-    await new Promise<void>((resolve) => {
-      pendingPlayResolve = resolve;
-      let capId = 0;
-      const done = (): void => {
-        clearTimeout(capId);
-        if (pendingPlayResolve === resolve) pendingPlayResolve = null;
-        resolve();
-      };
-      src = ctx.createBufferSource();
-      activeSource = src;
-      src.buffer = data;
-      src.onended = done;
-      src.connect(ctx.destination);
-      try {
-        src.start();
-      } catch {
-        done();
-        return;
-      }
-      // A suspended context (no gesture yet) never fires onended: cap
-      // the wait at the clip length plus a tail so we never hang.
-      const capMs = Math.min(120000, data.duration * 1000 + 4000);
-      capId = window.setTimeout(done, capMs);
-    });
-  } finally {
-    // A newer voice may have taken over since: only release our own.
-    if (src && activeSource === src) activeSource = null;
-    if (activeCtx === ctx) activeCtx = null;
-    await ctx.close().catch(() => undefined);
+let activeFile: ActiveFile | null = null;
+
+/**
+ * Play a pre-generated narration file. Resolves true when the clip
+ * played to its `ended` event (or hit the duration cap); false when the
+ * file failed — missing, unloadable, mid-play error, rejected play —
+ * so the caller falls back to Web Speech. A stale wait (a stop landed
+ * mid-play) also resolves false, but the caller checks the generation
+ * first and stays silent instead of falling back.
+ */
+function playFile(
+  url: string,
+  markerId: string,
+  gen: number,
+): Promise<boolean> {
+  // A stop that landed before this run's audio exists: never create it.
+  if (gen !== narrationGen) return Promise.resolve(false);
+  // Contract-violating overlap (a previous file run never stopped):
+  // silence it so two files never play at once. Settled as played so
+  // the orphaned wait ends quietly instead of falling back to speech.
+  if (activeFile) {
+    const orphan = activeFile;
+    try {
+      orphan.audio.pause();
+    } catch {
+      // Already quiet — finishing below still ends its wait.
+    }
+    orphan.finish(true);
   }
+  return new Promise<boolean>((resolve) => {
+    let audio: HTMLAudioElement;
+    try {
+      audio = new Audio(url);
+    } catch {
+      resolve(false);
+      return;
+    }
+    let settled = false;
+    const finish = (played: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(capId);
+      audio.onended = null;
+      audio.onerror = null;
+      if (activeFile?.finish === finish) activeFile = null;
+      resolve(played);
+    };
+    // A stalled element (network hang, suspended output) never fires
+    // `ended`: cap the wait at the clip length plus a tail and end the
+    // run without a fallback voice doubling the file.
+    const capId = setTimeout(() => finish(true), narrationCapMs(markerId));
+    activeFile = { audio, capId, finish };
+    audio.onended = () => finish(true);
+    audio.onerror = () => finish(false);
+    try {
+      const started = audio.play();
+      if (started && typeof started.catch === "function") {
+        void started.then(
+          () => {
+            // A stop that landed between `play()` and its grant still
+            // wins: re-pause the stale starter so it never sounds.
+            if (gen !== narrationGen) {
+              try {
+                audio.pause();
+              } catch {
+                // Already quiet — the wait resolved at stop time.
+              }
+            }
+          },
+          () => finish(false),
+        );
+      }
+    } catch {
+      finish(false);
+    }
+  });
 }
 
 export function stopNarration(): void {
-  // Bump first: any in-flight synthesis whose generation no longer
-  // matches is stale and will never play (see `narrate`).
+  // Bump first: any in-flight file wait whose generation no longer
+  // matches is stale and will never fall back to speech (see `narrate`).
   narrationGen++;
   try {
     speechSynthesis?.cancel();
@@ -460,26 +518,17 @@ export function stopNarration(): void {
     pendingWebResolve = null;
     resolve();
   }
-  if (activeSource) {
-    const src = activeSource;
-    activeSource = null;
+  // Stop the file voice, if any, and drop its pending wait so the
+  // stopped `narrate` promise resolves now instead of hanging to its
+  // duration cap — without playing and without falling back to speech.
+  if (activeFile) {
+    const file = activeFile;
+    activeFile = null;
     try {
-      src.onended = null;
-      src.stop();
+      file.audio.pause();
     } catch {
-      // Already stopped — the context close below still silences.
+      // Already stopped — finishing below still ends the wait.
     }
-  }
-  if (activeCtx) {
-    const ctx = activeCtx;
-    activeCtx = null;
-    void ctx.close().catch(() => undefined);
-  }
-  // Drop the pending playback wait so the stopped `narrate` promise
-  // resolves now instead of hanging to its 120 s cap — without playing.
-  if (pendingPlayResolve) {
-    const resolve = pendingPlayResolve;
-    pendingPlayResolve = null;
-    resolve();
+    file.finish(false);
   }
 }

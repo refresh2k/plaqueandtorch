@@ -7,10 +7,6 @@ vi.mock("./quota-app.js", () => ({
   isQuotaConfigured: vi.fn(() => true),
 }));
 
-vi.mock("./storyteller.js", () => ({
-  synthesizeStoryAudio: vi.fn(async () => new Uint8Array([1, 2, 3, 4])),
-}));
-
 vi.mock("./card-art.js", () => ({
   generateCardArt: vi.fn(async () => "data:image/png;base64,art"),
 }));
@@ -81,9 +77,6 @@ describe("cloud call sites", () => {
     await expect(cloud.generateQuizInCloud(marker())).rejects.toMatchObject({
       name: "CloudNotReadyError",
     });
-    await expect(
-      cloud.synthesizeNarrationInCloud("script"),
-    ).rejects.toMatchObject({ name: "CloudNotReadyError" });
     await expect(cloud.generateCardImageInCloud(card())).rejects.toMatchObject(
       { name: "CloudNotReadyError" },
     );
@@ -96,13 +89,6 @@ describe("cloud call sites", () => {
     const cloud = await import("./cloud.js");
     const quests = await cloud.linkQuestsInCloud([marker()]);
     expect(quests).toEqual([fakeQuest]);
-  });
-
-  it("synthesizes narration to an ArrayBuffer", async () => {
-    const cloud = await import("./cloud.js");
-    const buf = await cloud.synthesizeNarrationInCloud("script");
-    expect(buf).toBeInstanceOf(ArrayBuffer);
-    expect(buf.byteLength).toBe(4);
   });
 
   it("generates card images through the art module", async () => {
