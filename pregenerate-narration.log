@@ -5,3 +5,15 @@ muse:   .agents: project-skills-untrusted: project skills skipped because worksp
 muse:   Run `muse skills list --source all` for full diagnostics.
 muse: Agent delegation: auto unavailable: workspace is untrusted.
 muse: warning: project MCP servers from .mcp.json, if any, are not loaded because the workspace is untrusted; restart with --trust-workspace to load them
+Full batch is running: 448 markers to go after the 2-marker test (al-01, al-02 already done and gated). Expected wall-clock is roughly 2–2.5 hours at the enforced ≥4s+jitter pacing with ~15–20s TTS latency per call. Progress and the final summary land in the batch log; the script writes each MP3 and the manifest incrementally, so an interruption loses nothing. I'll verify, commit, and report when it completes.
+Done and committed at `bdd8d5e` — no deploy, per the brief.
+
+**Results.** Generated 448, skipped-as-existing 2 (al-01, al-02 from the pre-batch live test, both gate-valid), failed 0. All 450 scripts came from the stored story store (376 plaque / 69 wikipedia / 5 brief); `condenseLocally` fallback wired to the real function but never needed. Total audio 72.18 MB, average 164.3 KB per file (range 103.7–232.2 KB), durations 26.5–59.5s.
+
+**How.** New [pregenerate-narration.mjs](/home/refresh/plaque-torch/scripts/pregenerate-narration.mjs) reads the game's own `SEED_MARKERS`, resolves scripts via the real `getStoredStory`/`condenseLocally` (compiled from `src/story.ts` with the repo's tsc), and synthesizes with the proven storyteller voice (`gemini-3.8-flash-tts` / Charon / en-US — startup-asserted against `src/storyteller.ts`) through the AI Logic gateway with headless-Chrome App Check minting. No ffmpeg on the box, so encoding is MP3 mono 32 kbps via the pure-JS `@breezystack/lamejs` devDependency (the `lamejs` package itself is broken under Node). Manifest at [manifest.json](/home/refresh/plaque-torch/public/narration/manifest.json) carries file, duration, bytes, and script sha256 per marker.
+
+**Rate limiting (as applied).** Minimum 4s between call starts + 0–2s jitter, strictly serial; observed gaps 10.2–21.5s (TTS latency dominates). Retry-After honored, 30s-doubling backoff armed; zero 429s, zero 5xx, zero cooldowns. One App Check exchange 403 recovered on mint retry; 3 mints total. Wall-clock 1h58m.
+
+**Verification.** Independent re-check of all 450 files on disk: frame-walk valid, manifest bytes/durations match, all 450 script hashes match the story store. Repo suite 302/302 green, `tsc` clean. Untouched: `src/narrator.ts`, gameplay, marker data, story scripts. No secrets in the commit (key-prefix grep clean).
+
+**Deferred, explicitly:** playback wiring (follow-up run); the `viewport: null` Chrome-launch fix lives only in the new script, not backported to `generate-stories.mjs`; two files (al-01 54.6s/218KB class) run near the duration/size top end but inside all gates.
