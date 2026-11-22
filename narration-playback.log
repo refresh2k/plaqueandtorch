@@ -1,7 +1,86 @@
-muse: workspace root: /home/refresh/plaque-torch (explicit)
-muse: The Linux sandbox uses Bubblewrap and needs access to create user namespaces.
-muse: Skills: 27 loaded · 1 warning
-muse:   .agents: project-skills-untrusted: project skills skipped because workspace is untrusted
-muse:   Run `muse skills list --source all` for full diagnostics.
-muse: Agent delegation: auto unavailable: workspace is untrusted.
-muse: warning: project MCP servers from .mcp.json, if any, are not loaded because the workspace is untrusted; restart with --trust-workspace to load them
+# Narration playback — play the pre-generated files (Nov 22, 2026)
+
+Marker narration plays `public/narration/<markerId>.mp3` (bundled manifest)
+through an audio element. The chunked Web Speech path with the
+voice-selection upgrade stays as the fallback. No per-play synthesis, no
+quota sample gate.
+
+## What changed
+- [src/narrator.ts](src/narrator.ts): file-first `narrate()`. Markers with
+  a manifest entry play `/narration/<id>.mp3` via `new Audio()`; the run
+  still ends on the narration promise, now resolved by the element's
+  `ended` event (duration+tail wait cap, 120s max, same shape as the
+  retired buffer cap). Any file failure — missing entry aside (those go
+  straight to speech), load error, rejected `play()`, mid-play error —
+  falls back to the chunked `speakWeb` path for that run. Stop/supersede
+  pauses the element and settles the wait; stale waits never fall back
+  over a newer run (generation token, plus a re-pause if a `play()` grant
+  lands after a stop). `NarratorKind` is now
+  `narration-file | web-speech | silent`.
+- [src/views/game-view.ts](src/views/game-view.ts): engine label keys on
+  `narration-file` (still "Storyteller voice" — same voice, now a file).
+- [src/main.ts](src/main.ts): boot wiring for the sample gate removed.
+- [src/cloud.ts](src/cloud.ts) + [src/cloud.test.ts](src/cloud.test.ts):
+  `synthesizeNarrationInCloud` removed (last per-play caller gone).
+- [src/storyteller.ts](src/storyteller.ts): kept as the voice spec —
+  `scripts/pregenerate-narration.mjs` asserts its pinned model/voice —
+  header notes the play-time retirement. Constants untouched.
+- [QUOTA-POINTBACK.md](QUOTA-POINTBACK.md): TTS sample-gate steps retired.
+- [src/narrator.test.ts](src/narrator.test.ts): reworked to file-first —
+  selection, URL resolution, 450/450 manifest coverage, playback,
+  fallback (load error, rejected play, mid-play error, engineless,
+  empty script, stall cap), stale-run guarantees, fetch silence.
+
+## What was removed
+- `isStorytellerSample`, `STORYTELLER_SAMPLE_MARKER_ID`, `preferGeminiTts`
+  (+ boot call), the `gemini-tts` kind, the cloud-synthesis + AudioContext
+  playback path in the narrator, `synthesizeNarrationInCloud`.
+- Live bundle contains zero occurrences of the retired symbols.
+
+## Caching
+- No service worker exists in this repo (verified: no sw/workbox in
+  `dist/`), so there is no precache to exclude narration from and no
+  runtime caching to extend. Shipped WITHOUT runtime caching per the
+  prompt's fallback option — narration files load on demand, ~170KB each.
+  Deferred: add a SW with cache-first runtime caching for `/narration/*`
+  if offline replay is wanted (do not precache: 74MB).
+
+## Tests
+- Baseline (starting HEAD `085cfbb`): 302 passed. Now: 32 files / 309
+  passed, `tsc` clean, `npm run build` passes.
+- The 35s cap behavior is engine-side (`stepRun` cap backstop +
+  `estimateNarrationS` sizing) and is preserved untouched; file clips
+  longer than 35s end at the cap, which stops the audio via cleanup.
+
+## Headless (system Chrome, 390×844, prod build, script at
+`/tmp/plaque-narration-playback-check.mjs`): 14/14
+- File leg: la-05 run loads `/narration/la-05.mp3`, run ends when the
+  (0.7s substituted) clip ends — quiz appears, exactly one file voice,
+  zero fallback speech.
+- Fallback leg: file blocked → 4 script chunks spoken covering the run's
+  story, run still ends.
+- Stop leg: real mp3 playing (currentTime>0) → Abandon run pauses it;
+  1.2s later still paused, no new audio, no fallback speech.
+- Zero quota-project requests across all narration legs; zero app console
+  errors (the one console error is the script's own aborted file request
+  in the fallback leg). Speech stubbed at `speak()` (record + auto-end):
+  proves fallback invocation/order, not voice quality.
+- Screenshot: `/tmp/plaque-narration-playback-390-file.png` (quiz after
+  the clip ended).
+- Real audio quality stays James's phone verdict.
+
+## Deploy
+- https://plaque-and-torch.web.app (461 files in `dist/`, 454 uploaded
+  new; deployed size 79M — 74M narration + ~5M app).
+- Live bundle `assets/index-B4-7UgvT.js` matches local `dist/` hash.
+- Live narration file verified 200 (audio/mpeg):
+  https://plaque-and-torch.web.app/narration/la-05.mp3
+  (+ `manifest.json` 200).
+
+## Deferred (explicit)
+- SW runtime caching for `/narration/*` (no SW today; shipped without).
+- `estimateNarrationS` still word-based (not manifest durations) — track
+  sizing unchanged; runs cap at 35s engine-side regardless.
+- `storyteller.ts` synthesis functions kept untested-but-present as the
+  voice spec for future regeneration batches (covered by
+  `storyteller.test.ts`, unused at play time).
