@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { condenseLocally, stripMarkdown, wordCount } from "./story.js";
-import { ALL_MARKERS } from "./markers.js";
+import {
+  condenseLocally,
+  getStoredStory,
+  stripMarkdown,
+  wordCount,
+  writeStory,
+} from "./story.js";
+import STORY_STORE from "./data/stories.json";
+import { ALL_MARKERS, getMarker, PLACED_MARKERS } from "./markers.js";
 import { STORY_WORDS_MAX } from "./game-config.js";
+import type { Marker } from "./types.js";
 
 describe("story", () => {
   it("strips markdown to plain speech text", () => {
@@ -24,5 +32,89 @@ describe("story", () => {
   it("leads with the marker title", () => {
     const script = condenseLocally(ALL_MARKERS[0]!);
     expect(script.startsWith(ALL_MARKERS[0]!.title)).toBe(true);
+  });
+
+  it("resolves a stored story for a covered marker", () => {
+    const ids = Object.keys(
+      (STORY_STORE as unknown as { stories: Record<string, unknown> }).stories,
+    );
+    expect(ids.length).toBeGreaterThan(0);
+    const marker = getMarker(ids[0]!)!;
+    const stored = getStoredStory(marker.id);
+    expect(stored).toBeDefined();
+    expect(typeof stored!.text).toBe("string");
+    expect(stored!.text.length).toBeGreaterThan(0);
+    expect(["plaque", "wikipedia", "brief"]).toContain(stored!.basis);
+  });
+
+  it("returns undefined for a marker with no stored story", () => {
+    expect(getStoredStory("no-such-marker")).toBeUndefined();
+  });
+
+  it("prefers the stored story over live generation", async () => {
+    const ids = Object.keys(
+      (STORY_STORE as unknown as { stories: Record<string, unknown> }).stories,
+    );
+    const marker = getMarker(ids[0]!)!;
+    const story = await writeStory(marker);
+    expect(story.text).toBe(getStoredStory(marker.id)!.text);
+    expect(story.source).toBe("in_cloud");
+    expect(story.wordCount).toBe(wordCount(story.text));
+  });
+
+  it("falls back to local condensation without a stored story", async () => {
+    const marker: Marker = {
+      ...ALL_MARKERS[0]!,
+      id: "test-no-stored-story",
+    };
+    expect(getStoredStory(marker.id)).toBeUndefined();
+    // Nano is absent in Node, so the fallback is the condensation itself.
+    const story = await writeStory(marker);
+    expect(story.text).toBe(condenseLocally(marker));
+    expect(story.source).toBe("on_device");
+  });
+
+  it("covers every placed marker with a gate-passing story", () => {
+    const store = (
+      STORY_STORE as unknown as {
+        stories: Record<string, { text: string; basis: string; article?: string }>;
+      }
+    ).stories;
+    expect(Object.keys(store).length).toBe(PLACED_MARKERS.length);
+    for (const marker of PLACED_MARKERS) {
+      const entry = store[marker.id];
+      expect(entry, `missing story for ${marker.id}`).toBeDefined();
+      expect(getStoredStory(marker.id), `malformed story for ${marker.id}`).toBeDefined();
+      const n = wordCount(entry.text);
+      const [lo, hi] = entry.basis === "plaque" ? [80, 130] : [50, 130];
+      expect(n, `${marker.id} word count ${n}`).toBeGreaterThanOrEqual(lo);
+      expect(n, `${marker.id} word count ${n}`).toBeLessThanOrEqual(hi);
+      if (entry.basis === "plaque") {
+        // Plaque stories must not re-read the inscription: no verbatim
+        // run of 8+ words.
+        const toks = (t: string): string[] =>
+          t
+            .toLowerCase()
+            .replace(/[^a-z0-9'\s]/g, " ")
+            .split(/\s+/)
+            .filter(Boolean);
+        const src8 = new Set<string>();
+        const st = toks(stripMarkdown(marker.inscription));
+        for (let i = 0; i + 8 <= st.length; i++) {
+          src8.add(st.slice(i, i + 8).join(" "));
+        }
+        const ht = toks(entry.text);
+        for (let i = 0; i + 8 <= ht.length; i++) {
+          expect(
+            src8.has(ht.slice(i, i + 8).join(" ")),
+            `${marker.id} re-reads its inscription`,
+          ).toBe(false);
+        }
+      }
+      if (entry.basis === "wikipedia") {
+        expect(typeof entry.article).toBe("string");
+        expect(entry.article!.length).toBeGreaterThan(0);
+      }
+    }
   });
 });
