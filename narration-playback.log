@@ -9,56 +9,22 @@ quota sample gate.
 - [src/narrator.ts](src/narrator.ts): file-first `narrate()`. Markers with
   a manifest entry play `/narration/<id>.mp3` via `new Audio()`; the run
   still ends on the narration promise, now resolved by the element's
-  `ended` event (duration+tail wait cap, 120s max, same shape as the
-  retired buffer cap). Any file failure — missing entry aside (those go
-  straight to speech), load error, rejected `play()`, mid-play error —
-  falls back to the chunked `speakWeb` path for that run. Stop/supersede
-  pauses the element and settles the wait; stale waits never fall back
-  over a newer run (generation token, plus a re-pause if a `play()` grant
-  lands after a stop). `NarratorKind` is now
-  `narration-file | web-speech | silent`.
-- [src/views/game-view.ts](src/views/game-view.ts): engine label keys on
-  `narration-file` (still "Storyteller voice" — same voice, now a file).
-- [src/main.ts](src/main.ts): boot wiring for the sample gate removed.
-- [src/cloud.ts](src/cloud.ts) + [src/cloud.test.ts](src/cloud.test.ts):
-  `synthesizeNarrationInCloud` removed (last per-play caller gone).
-- [src/storyteller.ts](src/storyteller.ts): kept as the voice spec —
-  `scripts/pregenerate-narration.mjs` asserts its pinned model/voice —
-  header notes the play-time retirement. Constants untouched.
-- [QUOTA-POINTBACK.md](QUOTA-POINTBACK.md): TTS sample-gate steps retired.
-- [src/narrator.test.ts](src/narrator.test.ts): reworked to file-first —
-  selection, URL resolution, 450/450 manifest coverage, playback,
-  fallback (load error, rejected play, mid-play error, engineless,
-  empty script, stall cap), stale-run guarantees, fetch silence.
+  `ended` event (duration+taiDone — narration now plays the pre-generated files, deployed live.
 
-## What was removed
-- `isStorytellerSample`, `STORYTELLER_SAMPLE_MARKER_ID`, `preferGeminiTts`
-  (+ boot call), the `gemini-tts` kind, the cloud-synthesis + AudioContext
-  playback path in the narrator, `synthesizeNarrationInCloud`.
-- Live bundle contains zero occurrences of the retired symbols.
+**What changed**
+- [src/narrator.ts](/home/refresh/plaque-torch/src/narrator.ts): file-first playback. Markers with a manifest entry play `/narration/<id>.mp3` via an audio element; the run still ends on the narration promise, now resolved by `ended` (duration+tail wait cap, 120s max). Any file failure (load error, rejected `play()`, mid-play error) falls back to the chunked Web Speech path with the voice upgrade. Stop/supersede pauses the element; stale runs never fall back over a newer voice. Kinds are now `narration-file | web-speech | silent`.
+- [game-view.ts](/home/refresh/plaque-torch/src/views/game-view.ts): engine label keys on `narration-file` (still reads "Storyteller voice"). [main.ts](/home/refresh/plaque-torch/src/main.ts): sample-gate boot call gone. [cloud.ts](/home/refresh/plaque-torch/src/cloud.ts): `synthesizeNarrationInCloud` removed. [narrator.test.ts](/home/refresh/plaque-torch/src/narrator.test.ts): reworked to file-first, including a 450/450 manifest-coverage test. [storyteller.ts](/home/refresh/plaque-torch/src/storyteller.ts) kept as the voice spec for future batches (constants untouched); [QUOTA-POINTBACK.md](/home/refresh/plaque-torch/QUOTA-POINTBACK.md) updated.
 
-## Caching
-- No service worker exists in this repo (verified: no sw/workbox in
-  `dist/`), so there is no precache to exclude narration from and no
-  runtime caching to extend. Shipped WITHOUT runtime caching per the
-  prompt's fallback option — narration files load on demand, ~170KB each.
-  Deferred: add a SW with cache-first runtime caching for `/narration/*`
-  if offline replay is wanted (do not precache: 74MB).
+**What was removed:** `isStorytellerSample`, `STORYTELLER_SAMPLE_MARKER_ID`, `preferGeminiTts`, the `gemini-tts` kind, the cloud-synthesis + AudioContext path, `synthesizeNarrationInCloud`. Zero occurrences of the retired symbols in the live bundle. The 35s cap is engine-side and preserved untouched.
 
-## Tests
-- Baseline (starting HEAD `085cfbb`): 302 passed. Now: 32 files / 309
-  passed, `tsc` clean, `npm run build` passes.
-- The 35s cap behavior is engine-side (`stepRun` cap backstop +
-  `estimateNarrationS` sizing) and is preserved untouched; file clips
-  longer than 35s end at the cap, which stops the audio via cleanup.
+**Tests:** baseline 302 passed → now 32 files / 309 passed, `tsc` clean, `npm run build` passes.
 
-## Headless (system Chrome, 390×844, prod build, script at
-`/tmp/plaque-narration-playback-check.mjs`): 14/14
-- File leg: la-05 run loads `/narration/la-05.mp3`, run ends when the
-  (0.7s substituted) clip ends — quiz appears, exactly one file voice,
-  zero fallback speech.
-- Fallback leg: file blocked → 4 script chunks spoken covering the run's
-  story, run still ends.
+**Headless (system Chrome, 390×844, prod build): 14/14.** File leg: la-05 loads `/narration/la-05.mp3`, run ends when the clip ends, one voice, no fallback speech. Blocked-file leg: 4 fallback chunks cover the run's story, run still ends. Stop leg: real mp3 paused on quit, nothing stale 1.2s later. Zero quota-project requests during narration legs; zero app console errors. Speech was stubbed at `speak()` (invocation/order only) — real audio quality stays James's phone verdict.
+
+**Deploy:** [plaque-and-torch.web.app](https://plaque-and-torch.web.app), live bundle `assets/index-B4-7UgvT.js` (matches local hash). Deployed size 79M (461 files). Verified live 200: [la-05.mp3](https://plaque-and-torch.web.app/narration/la-05.mp3) (audio/mpeg).
+
+**Deferred, explicitly:** no service worker exists in the repo, so per the prompt's fallback I shipped *without* runtime caching (no precache to pollute either) — add a SW with cache-first `/narration/*` later if offline replay is wanted. Track sizing stays word-based, not manifest durations. Full details in [narration-playback.log](/home/refresh/plaque-torch/narration-playback.log).
+till ends.
 - Stop leg: real mp3 playing (currentTime>0) → Abandon run pauses it;
   1.2s later still paused, no new audio, no fallback speech.
 - Zero quota-project requests across all narration legs; zero app console
