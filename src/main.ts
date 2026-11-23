@@ -10,6 +10,7 @@ import {
   type MarkerSet,
 } from "./marker-sets.js";
 import { fetchActiveMarkerSetId } from "./remote-config.js";
+import { generateMissingCardArt, generateQuestCardArt } from "./card-art.js";
 import { loadProgress, resetProgress, saveProgress } from "./store.js";
 import type { GameProgress, Marker } from "./types.js";
 import { showSaveWarning } from "./views/common.js";
@@ -68,8 +69,9 @@ async function boot(): Promise<void> {
       showSaveWarning(view, err);
       return;
     }
-    // Card art needs no trigger: every quest's canonical image ships
-    // with the game and the shelf resolves it synchronously.
+    // Card-art triggers live at the conquer and collection branches
+    // below (mint-time generation for art-less quests, shelf-view retry
+    // for already-earned ones) — never here, so routine saves stay quiet.
   };
 
   const show = (screen: Screen): void => {
@@ -99,6 +101,10 @@ async function boot(): Promise<void> {
           void resetProgress().then(() => window.location.reload());
         },
       );
+      // Shelf-view retry: an already-earned art-less card gets an
+      // attempt on view (quiet period applies). The art saves through
+      // `save` and shows on revisit — generation never gates the shelf.
+      void generateMissingCardArt(() => progress, save);
     } else if (screen.name === "plaque") {
       mountPlaque(
         view,
@@ -130,9 +136,16 @@ async function boot(): Promise<void> {
         screen.run.quiz,
         () => {
           const result = applyConquer(progress, screen.run.marker);
-          void save(result.progress).then(() =>
-            show({ name: "conquered", marker: screen.run.marker, result }),
-          );
+          void save(result.progress).then(() => {
+            // Mint-time generation: each newly completed quest whose
+            // card has no saved and no manifest art starts its own
+            // generation flight. Fire-and-forget — the conquered screen
+            // mounts immediately and the art lands via `save`.
+            for (const q of result.completedQuests) {
+              void generateQuestCardArt(q.id, () => progress, save);
+            }
+            show({ name: "conquered", marker: screen.run.marker, result });
+          });
         },
         () => {
           // One wrong: streak breaks, the WHOLE run replays with a FRESH

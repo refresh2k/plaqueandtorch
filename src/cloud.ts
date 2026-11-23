@@ -6,11 +6,12 @@
  * live configuration each function throws `CloudNotReadyError` and the
  * game runs on-device; with it, real bodies serve quest linking, the
  * Maps grounding test, and the cloud quiz fallback. Callers always
- * degrade: no cloud failure ever blocks gameplay. (Narration and card
- * art are NOT cloud call sites: every marker plays its pre-generated
- * file from `public/narration/` with a Web Speech fallback, and every
- * quest's card art ships in `public/card-art/` — zero play-time
- * generation.)
+ * degrade: no cloud failure ever blocks gameplay. (Narration is NOT a
+ * cloud call site: every marker plays its pre-generated file from
+ * `public/narration/` with a Web Speech fallback. Card art for the 18
+ * catalog quests ships in `public/card-art/`; regional quests without
+ * manifest art generate custom art at quest time through `card-art.ts`,
+ * on this same live AI handle — see that module.)
  */
 import { getGenerativeModel } from "firebase/ai";
 import type { Marker, Quest, QuizQuestion } from "./types.js";

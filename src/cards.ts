@@ -1,9 +1,10 @@
 /**
  * Reward cards: each card is built from the specific markers cleared for
- * its quest (names, era, theme, story beats), and all of one quest's art
- * is shared — the canonical image lives with the game, not the player.
- * Art resolution (saved imageUrl, then canonical, then procedural) lives
- * in card-art; the shelf just renders what it resolves.
+ * its quest (names, era, theme, story beats). Catalog quests share one
+ * canonical image that lives with the game; regional quests without one
+ * get custom art generated at quest time, saved on the card, and reused.
+ * Art resolution (saved imageUrl, then canonical, then generated-or-
+ * procedural) lives in card-art; the shelf just renders what it resolves.
  */
 import { type CardArtManifest, resolveCardArt } from "./card-art.js";
 import { hashString } from "./geo.js";
