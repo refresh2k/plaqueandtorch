@@ -299,6 +299,44 @@ export function resolveNarrationVoice(): Promise<SpeechSynthesisVoice | null> {
   });
 }
 
+/**
+ * Gap between a `speechSynthesis.cancel()` and the first `speak()`, in ms.
+ * Android Chrome swallows an utterance spoken in the same tick as a cancel
+ * — chunk 1 never starts, fires no event, and the queue hangs in silence.
+ * Speaking on a later task keeps the cancel's clearing without its swallow.
+ */
+export const SPEECH_CANCEL_GAP_MS = 100;
+
+/**
+ * Start watchdog per Web Speech chunk, in ms. A chunk that fires no
+ * onstart/onend/onerror within this long of `speak()` is retried once,
+ * then skipped — a swallowed chunk never hangs the narration silently.
+ */
+export const SPEECH_START_WATCHDOG_MS = 1500;
+
+/**
+ * True when the speech engine holds speech worth clearing (speaking,
+ * queued, or paused). An idle engine needs no `cancel()` — and skipping
+ * it is exactly what keeps chunk 1 out of the cancel-swallow window.
+ * Engines without readable state (older builds, test stubs) report busy,
+ * preserving the historical always-cancel behavior there.
+ */
+function speechEngineBusy(): boolean {
+  try {
+    if (typeof speechSynthesis === "undefined") return false;
+    const s = speechSynthesis as unknown as {
+      speaking?: unknown;
+      pending?: unknown;
+      paused?: unknown;
+    };
+    const states = [s.speaking, s.pending, s.paused];
+    if (!states.some((v) => typeof v === "boolean")) return true;
+    return states.some((v) => v === true);
+  } catch {
+    return true;
+  }
+}
+
 function speakWeb(text: string, onend: () => void): void {
   const gen = narrationGen;
   const chunks = chunkSpeechScript(text);
@@ -307,10 +345,17 @@ function speakWeb(text: string, onend: () => void): void {
     onend();
     return;
   }
-  try {
-    speechSynthesis.cancel();
-  } catch {
-    // No speech engine — the chunk attempts below still resolve.
+  // Clear stale queued speech — but only when the engine actually holds
+  // some. An unconditional cancel in the same tick as chunk 1's speak()
+  // is the Android swallow: chunk 1 dies eventless and hangs the queue.
+  let didCancel = false;
+  if (speechEngineBusy()) {
+    try {
+      speechSynthesis.cancel();
+      didCancel = true;
+    } catch {
+      // No speech engine — the chunk attempts below still resolve.
+    }
   }
   // Resolve the session voice once per narration — but never let chunk 1
   // wait for it: on Android builds where `voiceschanged` never fires
@@ -324,7 +369,15 @@ function speakWeb(text: string, onend: () => void): void {
     sessionVoice = voice;
   });
   let sessionVoice: SpeechSynthesisVoice | null | undefined = cachedVoice;
-  speakQueue();
+  // After a cancel, chunk 1 waits out the swallow window before speaking;
+  // without a cancel there is no window and it speaks at once, as today.
+  // (A stop landing in the gap still resolves: the queue's first act is
+  // the generation check, and the stop resolves the tracked wait anyway.)
+  if (didCancel) {
+    setTimeout(speakQueue, SPEECH_CANCEL_GAP_MS);
+  } else {
+    speakQueue();
+  }
   return;
   function speakQueue(): void {
     let index = 0;
@@ -350,7 +403,7 @@ function speakWeb(text: string, onend: () => void): void {
       }
       speakChunk();
     };
-    const speakChunk = (): void => {
+    const speakChunk = (attempt = 0): void => {
       if (done || gen !== narrationGen) {
         finish();
         return;
@@ -364,8 +417,37 @@ function speakWeb(text: string, onend: () => void): void {
         if (voice) utter.voice = voice;
         utter.rate = NARRATION_RATE;
         utter.pitch = NARRATION_PITCH;
-        utter.onend = advance;
-        utter.onerror = advance;
+        // Start watchdog: an eventless chunk (Android swallowed it, the
+        // engine never unlocked) is spoken once more, then skipped — the
+        // queue always moves, never hangs in silence. A late event from a
+        // dead attempt finds chunkDone set and changes nothing.
+        let chunkDone = false;
+        const watchdog = setTimeout(() => {
+          if (chunkDone) return;
+          chunkDone = true;
+          if (attempt < 1 && !done && gen === narrationGen) {
+            speakChunk(attempt + 1);
+          } else {
+            advance();
+          }
+        }, SPEECH_START_WATCHDOG_MS);
+        utter.onstart = () => {
+          // Audibly started: the watchdog's job is over (onend/onerror
+          // still advance the queue below).
+          clearTimeout(watchdog);
+        };
+        utter.onend = () => {
+          if (chunkDone) return;
+          chunkDone = true;
+          clearTimeout(watchdog);
+          advance();
+        };
+        utter.onerror = () => {
+          if (chunkDone) return;
+          chunkDone = true;
+          clearTimeout(watchdog);
+          advance();
+        };
         speechSynthesis.speak(utter);
       } catch {
         // A chunk the engine rejects must not hang the run: skip it.
@@ -438,6 +520,15 @@ let activeFile: ActiveFile | null = null;
  */
 let sharedAudio: HTMLAudioElement | null = null;
 
+/**
+ * Playback URL currently loaded in the shared element, as last assigned
+ * below. Re-setting `src` to the URL it already holds drops the tap's
+ * primed state on strict Android Chrome — so both `primeNarration` and
+ * `playFile` point the element through `pointSharedAudio`, which skips a
+ * redundant assignment and keeps the blessed element untouched.
+ */
+let sharedAudioUrl: string | null = null;
+
 function ensureSharedAudio(): HTMLAudioElement | null {
   if (sharedAudio) return sharedAudio;
   try {
@@ -449,23 +540,67 @@ function ensureSharedAudio(): HTMLAudioElement | null {
 }
 
 /**
+ * Point the shared element at `url`, unless it already plays that URL —
+ * in which case the element (and its tap blessing) is left alone. The
+ * content-attribute check covers an element that arrived pre-pointed;
+ * the tracked-URL check covers the usual prime-then-play sequence.
+ */
+function pointSharedAudio(audio: HTMLAudioElement, url: string): void {
+  if (sharedAudioUrl === url) return;
+  try {
+    if (
+      typeof audio.getAttribute === "function" &&
+      audio.getAttribute("src") === url
+    ) {
+      sharedAudioUrl = url;
+      return;
+    }
+  } catch {
+    // Unreadable state — fall through to the assignment.
+  }
+  audio.src = url;
+  sharedAudioUrl = url;
+}
+
+/**
  * Gesture priming: call synchronously inside the player's tap on "Carry
- * the torch — play the run" (and the retry tap). Points the shared
- * narration element at the marker's file and `play()`s it while the
- * tap's user activation is fresh, then pauses it back at 0 — the
- * in-gesture `play()` call is what blesses the element on strict
- * autoplay policies, and the run's `playFile` starts it audibly right
- * after. A no-op when the marker has no file (the Web Speech path is
- * used as today) or a file is already sounding.
+ * the torch — play the run" (and the retry tap). Unlocks BOTH narration
+ * engines while the tap's user activation is fresh:
+ *
+ * - Speech: speaks one short empty utterance in-gesture, so the Web
+ *   Speech fallback is unlocked on Samsung builds that otherwise never
+ *   start it. Runs for every marker, file or not — the fallback is what
+ *   needs the unlock.
+ * - File: points the shared narration element at the marker's file and
+ *   `play()`s it while activation is fresh, then pauses it back at 0 —
+ *   the in-gesture `play()` call is what blesses the element on strict
+ *   autoplay policies, and the run's `playFile` starts it audibly right
+ *   after, without re-setting `src`. A no-op when the marker has no
+ *   file (the Web Speech path is used as today) or a file is sounding.
  */
 export function primeNarration(markerId: string | undefined): void {
+  // Speech unlock first: unconditional, so file-less markers (whose whole
+  // narration IS the fallback) get it too. The utterance is empty and
+  // silent — engine activity for the unlock, nothing audible.
+  try {
+    if (
+      typeof speechSynthesis !== "undefined" &&
+      typeof SpeechSynthesisUtterance !== "undefined"
+    ) {
+      const unlock = new SpeechSynthesisUtterance("");
+      unlock.volume = 0;
+      speechSynthesis.speak(unlock);
+    }
+  } catch {
+    // No speech engine — the file path below is unaffected.
+  }
   if (activeFile) return;
   const url = narrationFileUrl(markerId);
   if (!url || !canPlayAudio()) return;
   const audio = ensureSharedAudio();
   if (!audio) return;
   try {
-    audio.src = url;
+    pointSharedAudio(audio, url);
   } catch {
     return;
   }
@@ -528,11 +663,13 @@ function playFile(
     orphan.finish(true);
   }
   // The run sounds through the shared narration element — the same one
-  // the player's tap primed — restarted at the clip's head.
+  // the player's tap primed — restarted at the clip's head. When the tap
+  // already pointed it at this clip, `src` is left untouched: re-setting
+  // the same URL drops the primed state on strict Android Chrome.
   const audio = ensureSharedAudio();
   if (!audio) return Promise.resolve(false);
   try {
-    audio.src = url;
+    pointSharedAudio(audio, url);
   } catch {
     return Promise.resolve(false);
   }

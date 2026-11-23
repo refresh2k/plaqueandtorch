@@ -112,11 +112,18 @@ export function mountPlaque(
 ): void {
   const template = templateFor(marker);
 
-  // Generation window: prep starts the moment the plaque renders.
+  // Generation window: prep starts the moment the plaque renders, so it
+  // is usually done before the tap — and the tap can then start the run
+  // synchronously, inside its own user activation (see below).
+  let prepReady: RunPrep | null = null;
   const prepPromise = Promise.all([
     writeStory(marker),
     generateQuiz(marker),
-  ]).then(([story, quiz]): RunPrep => ({ story, quiz }));
+  ]).then(([story, quiz]): RunPrep => {
+    const prep: RunPrep = { story, quiz };
+    prepReady = prep;
+    return prep;
+  });
 
   const paras = stripMarkdown(marker.inscription)
     .split(/\n+/)
@@ -173,9 +180,16 @@ export function mountPlaque(
 
   root.querySelector("#plaque-back")!.addEventListener("click", onBack);
   root.querySelector("#plaque-play")!.addEventListener("click", () => {
-    // Bless the run's narration element inside the tap: the game view
-    // mounts (and narrates) asynchronously after prep, outside gesture.
+    // Bless the run's narration element inside the tap, then start the
+    // run on the same stack when prep already finished while the player
+    // read: the audible play() keeps the tap's user activation, which a
+    // play() after an async gap loses on strict Android Chrome. Only a
+    // tap that beats prep still waits for it (blessed, as before).
     primeNarration(marker.id);
-    void prepPromise.then(onPlay);
+    if (prepReady) {
+      onPlay(prepReady);
+    } else {
+      void prepPromise.then(onPlay);
+    }
   });
 }

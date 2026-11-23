@@ -193,6 +193,54 @@ function newWebSpy(): WebSpeechSpy {
   return { spoken: [], cancelled: 0 };
 }
 
+interface StatefulSpeechSpy {
+  utterances: Array<{
+    text: string;
+    onstart: (() => void) | null;
+    onend: (() => void) | null;
+    onerror: (() => void) | null;
+  }>;
+  cancelled: number;
+}
+
+/** Stub speech engine with readable busy state (speaking/pending/paused). */
+function stubStatefulSpeech(
+  spy: StatefulSpeechSpy,
+  state: { speaking: boolean; pending: boolean; paused: boolean },
+): void {
+  vi.stubGlobal("speechSynthesis", {
+    speaking: state.speaking,
+    pending: state.pending,
+    paused: state.paused,
+    cancel: vi.fn(() => {
+      spy.cancelled++;
+    }),
+    speak: vi.fn((u: StatefulSpeechSpy["utterances"][number]) => {
+      spy.utterances.push(u);
+    }),
+  });
+  vi.stubGlobal(
+    "SpeechSynthesisUtterance",
+    class {
+      text: string;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      rate = 1;
+      pitch = 1;
+      constructor(text: string) {
+        this.text = text;
+      }
+    },
+  );
+}
+
+function newStatefulSpy(): StatefulSpeechSpy {
+  return { utterances: [], cancelled: 0 };
+}
+
+const IDLE_ENGINE = { speaking: false, pending: false, paused: false };
+
 describe("narrator selection (file first)", () => {
   it("stays silent with no engines at all", async () => {
     const { narrate, narratorKind } = await import("./narrator.js");
@@ -649,7 +697,21 @@ describe("narration gesture priming (shared element)", () => {
     ]);
   });
 
-  it("priming without a file is a no-op; the run uses Web Speech", async () => {
+  it("priming a file marker also unlocks the speech fallback in the tap", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubAutoSpeech(web);
+    const { primeNarration } = await import("./narrator.js");
+
+    primeNarration("la-01");
+    expect(files.elements).toHaveLength(1);
+    // One silent empty utterance per tap: engine activity that unlocks
+    // the fallback on Samsung builds, nothing audible.
+    expect(web.spoken).toEqual([""]);
+  });
+
+  it("priming without a file unlocks speech but builds no element", async () => {
     const files = newFileSpy();
     stubFileAudio(files);
     const web = newWebSpy();
@@ -659,9 +721,55 @@ describe("narration gesture priming (shared element)", () => {
     primeNarration("xx-99");
     primeNarration(undefined);
     expect(files.elements).toHaveLength(0);
+    // No file to bless — but the fallback unlock still runs, since a
+    // file-less run IS the fallback.
+    expect(web.spoken).toEqual(["", ""]);
     await expect(narrate("the script", "xx-99")).resolves.toBe("web-speech");
     expect(files.elements).toHaveLength(0);
-    expect(web.spoken).toEqual(["the script"]);
+    expect(web.spoken).toEqual(["", "", "the script"]);
+  });
+
+  it("a primed run never re-sets src; a new marker re-points it once", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const { narrate, primeNarration, stopNarration } =
+      await import("./narrator.js");
+
+    primeNarration("la-01");
+    const el = files.elements[0];
+    if (!el) throw new Error("prime created no element");
+    let srcSets = 0;
+    let current = el.src;
+    Object.defineProperty(el, "src", {
+      configurable: true,
+      get: () => current,
+      set: (v: string) => {
+        srcSets++;
+        current = v;
+      },
+    });
+    const plays = (): number =>
+      el.events.filter((e) => e === "play").length;
+    const p1 = narrate("first run script", "la-01");
+    await waitFor(() => plays() === 2, "run play");
+    // The tap already pointed the element at this clip: the run's start
+    // touches nothing, keeping the primed state strict Chrome needs.
+    expect(srcSets).toBe(0);
+    expect(current.endsWith("/narration/la-01.mp3")).toBe(true);
+    el.end();
+    await expect(expectPrompt(p1, "primed narrate")).resolves.toBe(
+      "narration-file",
+    );
+    // A different marker's clip re-points the shared element exactly once.
+    stopNarration();
+    const p2 = narrate("other marker script", "tx-08");
+    await waitFor(() => plays() === 3, "second play");
+    expect(srcSets).toBe(1);
+    expect(current.endsWith("/narration/tx-08.mp3")).toBe(true);
+    el.end();
+    await expect(expectPrompt(p2, "repointed narrate")).resolves.toBe(
+      "narration-file",
+    );
   });
 
   it("stopNarration pauses and resets the primed element", async () => {
@@ -914,6 +1022,151 @@ describe("chunked web-speech narration", () => {
 
     await expectPrompt(narrate("", "tx-08"), "empty narrate");
     expect(web.utterances).toHaveLength(0);
+  });
+});
+
+describe("web-speech cancel separation (Android swallow)", () => {
+  it("an idle engine is never cancelled and chunk 1 speaks at once", async () => {
+    const web = newStatefulSpy();
+    stubStatefulSpeech(web, IDLE_ENGINE);
+    const { narrate } = await import("./narrator.js");
+
+    const p = narrate("the script", "xx-99");
+    // No cancel, no gap: chunk 1 speaks on the narrate stack itself.
+    expect(web.cancelled).toBe(0);
+    expect(web.utterances).toHaveLength(1);
+    expect(web.utterances[0]?.text).toBe("the script");
+    web.utterances[0]?.onend?.();
+    await expect(expectPrompt(p, "idle narrate")).resolves.toBe("web-speech");
+  });
+
+  it("a busy engine is cancelled first and chunk 1 waits out the gap", async () => {
+    vi.useFakeTimers();
+    try {
+      const web = newStatefulSpy();
+      stubStatefulSpeech(web, {
+        speaking: true,
+        pending: false,
+        paused: false,
+      });
+      const { narrate, SPEECH_CANCEL_GAP_MS } = await import("./narrator.js");
+      expect(SPEECH_CANCEL_GAP_MS).toBe(100);
+
+      const p = narrate("the script", "xx-99");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(web.cancelled).toBe(1);
+      // Still inside the swallow window: nothing spoken yet.
+      expect(web.utterances).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(SPEECH_CANCEL_GAP_MS);
+      expect(web.utterances).toHaveLength(1);
+      expect(web.utterances[0]?.text).toBe("the script");
+      web.utterances[0]?.onend?.();
+      await expect(p).resolves.toBe("web-speech");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("an engine without readable state keeps the historical cancel", async () => {
+    // Today's stub shape (no speaking/pending/paused): cancel as before,
+    // with chunk 1 deferred past the swallow window.
+    const web = newWebSpy();
+    stubAutoSpeech(web);
+    const { narrate } = await import("./narrator.js");
+
+    const p = narrate("the script", "xx-99");
+    await waitFor(() => web.spoken.length === 1, "deferred first chunk");
+    expect(web.cancelled).toBe(1);
+    await expect(expectPrompt(p, "legacy narrate")).resolves.toBe(
+      "web-speech",
+    );
+  });
+});
+
+describe("web-speech start watchdog", () => {
+  it("retries an eventless chunk 1 once, then ends the run anyway", async () => {
+    vi.useFakeTimers();
+    try {
+      const web = newStatefulSpy();
+      stubStatefulSpeech(web, IDLE_ENGINE);
+      const { narrate, SPEECH_START_WATCHDOG_MS } =
+        await import("./narrator.js");
+      expect(SPEECH_START_WATCHDOG_MS).toBe(1500);
+
+      const p = narrate("the script", "xx-99");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(web.utterances).toHaveLength(1);
+      // Chunk 1 swallowed — no event within the watchdog: one retry.
+      await vi.advanceTimersByTimeAsync(SPEECH_START_WATCHDOG_MS);
+      expect(web.utterances).toHaveLength(2);
+      expect(web.utterances[1]?.text).toBe("the script");
+      // The retry swallowed too: the queue advances instead of hanging.
+      await vi.advanceTimersByTimeAsync(SPEECH_START_WATCHDOG_MS);
+      await expect(p).resolves.toBe("web-speech");
+      expect(web.utterances).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("an onstart disarms the watchdog for a long chunk", async () => {
+    vi.useFakeTimers();
+    try {
+      const web = newStatefulSpy();
+      stubStatefulSpeech(web, IDLE_ENGINE);
+      const { narrate, SPEECH_START_WATCHDOG_MS } =
+        await import("./narrator.js");
+
+      const p = narrate("the script", "xx-99");
+      await vi.advanceTimersByTimeAsync(0);
+      // Audibly started: no retry no matter how long the chunk runs.
+      web.utterances[0]?.onstart?.();
+      await vi.advanceTimersByTimeAsync(SPEECH_START_WATCHDOG_MS * 3);
+      expect(web.utterances).toHaveLength(1);
+      web.utterances[0]?.onend?.();
+      await expect(p).resolves.toBe("web-speech");
+      expect(web.utterances).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a late event from a dead attempt never double-advances", async () => {
+    vi.useFakeTimers();
+    try {
+      const web = newStatefulSpy();
+      stubStatefulSpeech(web, IDLE_ENGINE);
+      const { narrate, SPEECH_START_WATCHDOG_MS } =
+        await import("./narrator.js");
+      // Two chunks that never pack together (101 + 1 + 101 > 180).
+      const s1 = `${"W".repeat(100)}.`;
+      const s2 = `${"V".repeat(100)}.`;
+
+      const p = narrate(`${s1} ${s2}`, "xx-99");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(web.utterances).toHaveLength(1);
+      // Chunk 1 swallowed: the watchdog retries it.
+      await vi.advanceTimersByTimeAsync(SPEECH_START_WATCHDOG_MS);
+      expect(web.utterances).toHaveLength(2);
+      // The swallowed attempt's engine event arrives late: ignored — the
+      // queue must not skip ahead to chunk 2 on it.
+      web.utterances[0]?.onend?.();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(web.utterances).toHaveLength(2);
+      // The live retry ends normally: chunk 2 speaks next, unskipped.
+      web.utterances[1]?.onend?.();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(web.utterances).toHaveLength(3);
+      expect(web.utterances[2]?.text).toBe(s2);
+      // Chunk 2 swallowed twice: retried once, then the run still ends.
+      await vi.advanceTimersByTimeAsync(SPEECH_START_WATCHDOG_MS);
+      expect(web.utterances).toHaveLength(4);
+      expect(web.utterances[3]?.text).toBe(s2);
+      await vi.advanceTimersByTimeAsync(SPEECH_START_WATCHDOG_MS);
+      await expect(p).resolves.toBe("web-speech");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

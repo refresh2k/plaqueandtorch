@@ -113,9 +113,14 @@ async function boot(): Promise<void> {
         screen.marker,
         (prep: RunPrep) => {
           const run: RunContext = { marker: screen.marker, ...prep, attempt: 0 };
-          void save({ ...progress, attempts: progress.attempts + 1 }).then(() =>
-            show({ name: "game", run }),
-          );
+          // Mount the run on this stack: the plaque tap calls here
+          // synchronously when prep is ready, and the narration play()
+          // must keep that tap's user activation — gating the mount on
+          // the attempts write re-opens the async gap strict Android
+          // Chrome silences. The write lands in the background; `save`
+          // snapshots attempts in memory first, so nothing is lost.
+          show({ name: "game", run });
+          void save({ ...progress, attempts: progress.attempts + 1 });
         },
         () => show({ name: "map" }),
       );
@@ -138,16 +143,19 @@ async function boot(): Promise<void> {
           );
         },
         () => {
-          // One wrong: streak breaks, the WHOLE run replays.
+          // One wrong: streak breaks, the WHOLE run replays. Mounted on
+          // this stack for the same reason as the plaque tap: the replay
+          // tap's activation must still cover the narration play().
           const run: RunContext = {
             ...screen.run,
             attempt: screen.run.attempt + 1,
           };
+          show({ name: "game", run });
           void save({
             ...progress,
             streakCurrent: 0,
             attempts: progress.attempts + 1,
-          }).then(() => show({ name: "game", run }));
+          });
         },
       );
     } else if (screen.name === "conquered") {

@@ -3,6 +3,7 @@
  * one wrong replays the WHOLE run — that is the design intent.
  */
 import { gradeQuiz, type QuizAnswers } from "../quiz.js";
+import { primeNarration } from "../narrator.js";
 import type { GeneratedQuiz, Marker } from "../types.js";
 import { badgeHtml } from "../badges.js";
 import { escapeHtml } from "./common.js";
@@ -87,6 +88,11 @@ export function mountQuiz(
       error.textContent =
         "One wrong — you replay the WHOLE run, story and all. That is the point.";
       btn.textContent = "Replay the whole run";
+      // Re-bless the narration element inside the replay tap (attached
+      // first, so it runs before onFail mounts the run on this stack).
+      btn.addEventListener("click", () => primeNarration(marker.id), {
+        once: true,
+      });
       btn.addEventListener("click", onFail, { once: true });
     }
   });

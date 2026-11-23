@@ -1,0 +1,159 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEMO_MARKERS } from "../markers.js";
+import type { GeneratedQuiz, StoryScript } from "../types.js";
+import type { RunPrep } from "./plaque-view.js";
+
+const { writeStoryMock, generateQuizMock, primeMock } = vi.hoisted(() => ({
+  writeStoryMock: vi.fn(),
+  generateQuizMock: vi.fn(),
+  primeMock: vi.fn(),
+}));
+
+vi.mock("../narrator.js", () => ({ primeNarration: primeMock }));
+vi.mock("../story.js", () => ({
+  writeStory: writeStoryMock,
+  stripMarkdown: (s: string) => s,
+}));
+vi.mock("../quiz.js", () => ({ generateQuiz: generateQuizMock }));
+vi.mock("./plaque-fit.js", () => ({ fitPlaqueText: vi.fn() }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.resetModules();
+  vi.clearAllMocks();
+});
+
+type Listener = () => void;
+
+interface FakeNode {
+  listeners: Map<string, Listener[]>;
+  addEventListener: (type: string, fn: Listener) => void;
+  fire: (type: string) => void;
+  [key: string]: unknown;
+}
+
+function fakeNode(extra: Record<string, unknown> = {}): FakeNode {
+  const listeners = new Map<string, Listener[]>();
+  return {
+    listeners,
+    addEventListener: (type: string, fn: Listener) => {
+      listeners.set(type, [...(listeners.get(type) ?? []), fn]);
+    },
+    fire: (type: string) => {
+      for (const fn of [...(listeners.get(type) ?? [])]) fn();
+    },
+    ...extra,
+  };
+}
+
+const story: StoryScript = {
+  text: "The torch was lit and carried far.",
+  wordCount: 7,
+  source: "on_device",
+  modelNote: "test",
+};
+
+const quiz: GeneratedQuiz = {
+  questions: [
+    {
+      question: "What was lit?",
+      options: ["The torch", "The plaque", "The map", "The quiz"],
+      correctIndex: 0,
+    },
+    {
+      question: "How far?",
+      options: ["Near", "Far", "Nowhere", "Back"],
+      correctIndex: 1,
+    },
+  ],
+  source: "on_device",
+  modelNote: "test",
+};
+
+async function mount(): Promise<{
+  play: FakeNode;
+  plays: RunPrep[];
+  markerId: string;
+}> {
+  vi.stubGlobal("window", {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  });
+  const { mountPlaque } = await import("./plaque-view.js");
+  const marker = DEMO_MARKERS[0];
+  if (!marker) throw new Error("DEMO_MARKERS empty");
+  const text = fakeNode();
+  const img = fakeNode({ complete: true, naturalWidth: 10 });
+  const frame = fakeNode({ querySelector: (_sel: string) => img });
+  const play = fakeNode();
+  const back = fakeNode();
+  const plays: RunPrep[] = [];
+  const root = {
+    innerHTML: "",
+    querySelector: (sel: string): FakeNode => {
+      switch (sel) {
+        case ".plaque-text":
+          return text;
+        case ".plaque-frame":
+          return frame;
+        case "#plaque-back":
+          return back;
+        case "#plaque-play":
+          return play;
+        default:
+          throw new Error(`unexpected selector ${sel}`);
+      }
+    },
+  };
+  mountPlaque(
+    root as unknown as HTMLElement,
+    marker,
+    (prep) => {
+      plays.push(prep);
+    },
+    () => {},
+  );
+  return { play, plays, markerId: marker.id };
+}
+
+describe("plaque play tap (gesture-kept run start)", () => {
+  it("starts the run synchronously in the tap when prep already finished", async () => {
+    writeStoryMock.mockResolvedValue(story);
+    generateQuizMock.mockResolvedValue(quiz);
+    const h = await mount();
+    // Prep lands while the player reads the plaque.
+    await new Promise((r) => setTimeout(r, 10));
+
+    h.play.fire("click");
+    // Same stack, no await between: primed AND started — the audible
+    // play() keeps the tap's user activation on strict Android Chrome.
+    expect(primeMock).toHaveBeenCalledWith(h.markerId);
+    expect(h.plays).toHaveLength(1);
+    expect(h.plays[0]).toEqual({ story, quiz });
+  });
+
+  it("blesses the element and waits for prep when the tap beats it", async () => {
+    let resolveStory!: (s: StoryScript) => void;
+    let resolveQuiz!: (q: GeneratedQuiz) => void;
+    writeStoryMock.mockReturnValue(
+      new Promise<StoryScript>((r) => {
+        resolveStory = r;
+      }),
+    );
+    generateQuizMock.mockReturnValue(
+      new Promise<GeneratedQuiz>((r) => {
+        resolveQuiz = r;
+      }),
+    );
+    const h = await mount();
+
+    h.play.fire("click");
+    expect(primeMock).toHaveBeenCalledWith(h.markerId);
+    expect(h.plays).toHaveLength(0);
+    resolveStory(story);
+    resolveQuiz(quiz);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(h.plays).toHaveLength(1);
+    expect(h.plays[0]).toEqual({ story, quiz });
+  });
+});
