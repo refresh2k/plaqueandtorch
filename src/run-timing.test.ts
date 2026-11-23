@@ -19,6 +19,14 @@ vi.mock("./narrator.js", () => ({
   primeNarration: () => {},
 }));
 
+// Retry regenerates the quiz in the background — these timing tests stub
+// generation (never the network) so they stay offline and instant.
+const { generateQuizMock } = vi.hoisted(() => ({ generateQuizMock: vi.fn() }));
+
+vi.mock("./quiz.js", () => ({
+  generateQuiz: generateQuizMock,
+}));
+
 type Listener = (e: never) => void;
 
 interface StubEl {
@@ -266,9 +274,20 @@ function mountGameWithTiming(opts: { kind?: string } = {}): TimingHarness {
 }
 
 const timingHarnesses: TimingHarness[] = [];
+const stubQuiz = {
+  questions: [
+    { question: "Fresh Q1?", options: ["a", "b", "c", "d"], correctIndex: 0 },
+    { question: "Fresh Q2?", options: ["a", "b", "c", "d"], correctIndex: 1 },
+  ],
+  source: "on_device",
+  modelNote: "stubbed regeneration",
+} as unknown as GeneratedQuiz;
+generateQuizMock.mockResolvedValue(stubQuiz);
+
 afterEach(() => {
   while (timingHarnesses.length > 0) timingHarnesses.pop()!.cleanup();
   vi.clearAllMocks();
+  generateQuizMock.mockResolvedValue(stubQuiz);
 });
 
 function mountedTiming(opts: { kind?: string } = {}): TimingHarness {

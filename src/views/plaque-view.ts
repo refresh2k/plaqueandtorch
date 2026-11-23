@@ -118,7 +118,7 @@ export function mountPlaque(
   let prepReady: RunPrep | null = null;
   const prepPromise = Promise.all([
     writeStory(marker),
-    generateQuiz(marker),
+    generateQuiz(marker, { attempt: 0 }),
   ]).then(([story, quiz]): RunPrep => {
     const prep: RunPrep = { story, quiz };
     prepReady = prep;

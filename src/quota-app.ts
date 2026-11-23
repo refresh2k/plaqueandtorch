@@ -1,42 +1,28 @@
 /**
- * Sprint 2 quota project connection for Plaque & Torch cloud calls.
+ * Firebase AI connection for Plaque & Torch cloud calls.
  *
- * A SECOND FirebaseApp instance ("quota") used ONLY for AI calls
- * (storyteller TTS, reward-card art, cloud quest linking, Maps
- * grounding test, cloud quiz fallback), so they consume the Sprint 2
- * quota project's quota instead of the live project's free tier.
- * Hosting stays on `plaque-and-torch` — this module never touches it.
+ * Run Y point-back (Nov 23): the Sprint 2 quota project is DELETED, so
+ * the AI handle below runs against the game's OWN project
+ * `plaque-and-torch` (its free tier) instead. Hosting never moved — it
+ * was always on `plaque-and-torch`.
  *
- * Config is read from `quota-firebase-config.json` at the repo root
- * (bundled at build time); the values are never hard-coded here. The
- * reCAPTCHA Enterprise site key comes from
- * `VITE_QUOTA_APPCHECK_SITE_KEY` via `import.meta.env` — also never
- * hard-coded. Without a valid App Check token the quota backend 401s
- * ("Firebase App Check token is invalid" — the Booth's Nov 20 lesson),
- * so App Check is wired here from the start.
+ * A SECOND FirebaseApp instance ("quota" — the historical instance name,
+ * kept so every call site stays untouched) used ONLY for AI calls (cloud
+ * quest linking, Maps grounding test, cloud quiz fallback). Config comes
+ * from the same `VITE_FIREBASE_*` env vars `src/firebase.ts` reads —
+ * never hard-coded here.
  *
- * The quota project is DELETED Mon Nov 23, 2026 at midnight PT. See
- * `QUOTA-POINTBACK.md` for the exact steps to point AI calls back at
- * `plaque-and-torch` afterwards.
+ * No App Check: the live project has AI Logic enforcement OFF (verified
+ * Run X3 — bare SDK calls serve), so the handle carries `appCheck: null`
+ * and plain (non-limited-use) tokens by design.
  */
 
 import { initializeApp, type FirebaseApp } from "firebase/app";
-import {
-  initializeAppCheck,
-  ReCaptchaEnterpriseProvider,
-  type AppCheck,
-} from "firebase/app-check";
+import type { AppCheck } from "firebase/app-check";
 import { getAI, GoogleAIBackend, type AI } from "firebase/ai";
-import quotaConfig from "../quota-firebase-config.json";
 
-declare global {
-  interface Window {
-    FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string;
-  }
-}
-
-/** Sprint 2 quota project id. Cloud requests carry this in the URL path. */
-export const QUOTA_PROJECT_ID = "fbailogic26vrt-3073";
+/** Live project id. Cloud requests carry this in the URL path. */
+export const AI_PROJECT_ID = "plaque-and-torch";
 
 export interface QuotaHandles {
   app: FirebaseApp;
@@ -44,77 +30,78 @@ export interface QuotaHandles {
   appCheck: AppCheck | null;
 }
 
-/** True when the staged quota config has the fields AI calls need. */
+interface LiveConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+}
+
+/**
+ * Live config from the same `VITE_FIREBASE_*` env vars `src/firebase.ts`
+ * reads. Static member access (not firebaseConfig()'s dynamic lookup),
+ * matching this module's long-standing shape — and the shape the test
+ * runner's env stubbing reaches.
+ */
+function liveConfig(): LiveConfig {
+  return {
+    apiKey: (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined) ?? "",
+    authDomain:
+      (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined) ?? "",
+    projectId:
+      (import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined) ?? "",
+    appId: (import.meta.env.VITE_FIREBASE_APP_ID as string | undefined) ?? "",
+  };
+}
+
+/** True when the live config has the fields AI calls need. */
 export function isQuotaConfigured(): boolean {
-  const cfg = quotaConfig as Partial<Record<string, unknown>>;
-  return (
-    typeof cfg.apiKey === "string" &&
-    cfg.apiKey.length > 0 &&
-    typeof cfg.projectId === "string" &&
-    cfg.projectId.length > 0 &&
-    typeof cfg.appId === "string" &&
-    cfg.appId.length > 0
-  );
+  const cfg = liveConfig();
+  for (const v of [cfg.apiKey, cfg.projectId, cfg.appId]) {
+    if (typeof v !== "string" || v.length === 0 || v === "placeholder") {
+      return false;
+    }
+  }
+  return true;
 }
 
 let cached: QuotaHandles | null = null;
 
 /**
- * Initialize the quota app exactly once. Throws only when called
+ * Initialize the AI app exactly once. Throws only when called
  * without configuration — callers must check `isQuotaConfigured()`
  * first and degrade gracefully (cloud features never block the game).
- * A missing App Check site key, or a non-DOM caller (Node, tests)
- * where reCAPTCHA cannot run, never throws either: the handle comes
- * back with `appCheck: null` and the cloud call degrades to its
- * offline fallback if the backend rejects it.
  */
 export function getQuotaAI(): QuotaHandles {
   if (cached) return cached;
 
   if (!isQuotaConfigured()) {
     throw new Error(
-      "Quota project is not configured. See QUOTA-POINTBACK.md.",
+      "Firebase AI is not configured (VITE_FIREBASE_* env). " +
+        "See QUOTA-POINTBACK.md.",
     );
   }
 
   // Named instance: the default app (if ever configured) is owned by
   // firebase.ts / remote-config.ts.
-  const app = initializeApp(quotaConfig, "quota");
+  const cfg = liveConfig();
+  const app = initializeApp(
+    {
+      apiKey: cfg.apiKey,
+      authDomain: cfg.authDomain,
+      projectId: cfg.projectId,
+      appId: cfg.appId,
+    },
+    "quota",
+  );
 
-  // App Check (reCAPTCHA Enterprise), mirroring the Booth's quota app:
-  // the quota backend rejects AI calls without a valid token. The
-  // `typeof window` guard keeps Node callers (tests) safe; in a
-  // browser this behaves exactly like the live app's block.
-  let appCheck: AppCheck | null = null;
-  const siteKey = import.meta.env.VITE_QUOTA_APPCHECK_SITE_KEY as
-    | string
-    | undefined;
-  if (import.meta.env.DEV && typeof window !== "undefined") {
-    window.FIREBASE_APPCHECK_DEBUG_TOKEN =
-      (import.meta.env.VITE_APPCHECK_DEBUG_TOKEN as string | undefined) ||
-      true;
-  }
-  // App Check needs a DOM (the provider injects the reCAPTCHA
-  // script at init). Non-DOM callers skip it and keep a standing
-  // handle with `appCheck: null`.
-  if (siteKey && typeof document !== "undefined") {
-    appCheck = initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider(siteKey),
-      isTokenAutoRefreshEnabled: true,
-    });
-  } else if (!siteKey && !import.meta.env.DEV) {
-    console.warn(
-      "[plaque-torch] VITE_QUOTA_APPCHECK_SITE_KEY is unset; quota cloud calls need a reCAPTCHA Enterprise site key in production.",
-    );
-  }
-
-  // Firebase AI Logic, Gemini Developer API backend. Limited-use App
-  // Check tokens (replay protection) whenever App Check is active.
+  // Firebase AI Logic, Gemini Developer API backend. No App Check on
+  // the live project (enforcement OFF), so plain tokens.
   const ai = getAI(app, {
     backend: new GoogleAIBackend(),
-    useLimitedUseAppCheckTokens: appCheck !== null,
+    useLimitedUseAppCheckTokens: false,
   });
 
-  cached = { app, ai, appCheck };
+  cached = { app, ai, appCheck: null };
   return cached;
 }

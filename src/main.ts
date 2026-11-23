@@ -16,7 +16,7 @@ import { showSaveWarning } from "./views/common.js";
 import { mountHometown } from "./views/home-view.ts";
 import { mountMap } from "./views/map-view.ts";
 import { mountPlaque, type RunPrep } from "./views/plaque-view.ts";
-import { mountGame, type RunContext } from "./views/game-view.ts";
+import { buildRetryRun, mountGame, type RunContext } from "./views/game-view.ts";
 import { mountQuiz } from "./views/quiz-view.ts";
 import { applyConquer, mountConquered, type ConquerResult } from "./views/conquered-view.ts";
 import { mountCollection } from "./views/collection-view.ts";
@@ -120,7 +120,7 @@ async function boot(): Promise<void> {
       cleanup = mountGame(
         view,
         screen.run,
-        () => show({ name: "quiz", run: screen.run }),
+        (quiz) => show({ name: "quiz", run: { ...screen.run, quiz } }),
         () => show({ name: "map" }),
       );
     } else if (screen.name === "quiz") {
@@ -135,13 +135,12 @@ async function boot(): Promise<void> {
           );
         },
         () => {
-          // One wrong: streak breaks, the WHOLE run replays. Mounted on
-          // this stack for the same reason as the plaque tap: the replay
-          // tap's activation must still cover the narration play().
-          const run: RunContext = {
-            ...screen.run,
-            attempt: screen.run.attempt + 1,
-          };
+          // One wrong: streak breaks, the WHOLE run replays with a FRESH
+          // quiz (the retry never reuses this run's questions). Mounted
+          // on this stack for the same reason as the plaque tap: the
+          // replay tap's activation must still cover the narration
+          // play() — the fresh quiz generates in the background.
+          const run: RunContext = buildRetryRun(screen.run);
           show({ name: "game", run });
           void save({
             ...progress,

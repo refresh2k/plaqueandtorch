@@ -13,6 +13,23 @@ import { fitPlaqueText, PLAQUE_FIT_MIN_PX } from "./views/plaque-fit.js";
 import { mountPlaque } from "./views/plaque-view.js";
 import { PLAQUE_TEMPLATES, templateFor } from "./views/plaques.js";
 
+// The plaque's generation window kicks off quiz generation on mount —
+// stub it (never the network) so these fit tests stay offline and fast.
+const { generateQuizMock } = vi.hoisted(() => ({ generateQuizMock: vi.fn() }));
+
+vi.mock("./quiz.js", () => ({
+  generateQuiz: generateQuizMock,
+}));
+
+generateQuizMock.mockResolvedValue({
+  questions: [
+    { question: "Stubbed Q1?", options: ["a", "b", "c", "d"], correctIndex: 0 },
+    { question: "Stubbed Q2?", options: ["a", "b", "c", "d"], correctIndex: 1 },
+  ],
+  source: "on_device",
+  modelNote: "stubbed generation",
+});
+
 function pngSize(path: string): { w: number; h: number } {
   const b = readFileSync(path);
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };

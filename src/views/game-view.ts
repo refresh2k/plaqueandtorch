@@ -22,6 +22,7 @@ import {
   type RunState,
 } from "../engine.js";
 import { hashString } from "../geo.js";
+import { generateQuiz, type GenerateQuizOptions } from "../quiz.js";
 import {
   estimateNarrationS,
   narrate,
@@ -40,12 +41,39 @@ export interface RunContext {
   story: StoryScript;
   quiz: GeneratedQuiz;
   attempt: number;
+  /**
+   * Fresh quiz generating in the background for THIS attempt (set by
+   * buildRetryRun after a failed quiz). Adopted while the run plays;
+   * `quiz` stands in until it lands.
+   */
+  quizPromise?: Promise<GeneratedQuiz>;
+}
+
+export type QuizGenerator = (
+  marker: Marker,
+  opts: GenerateQuizOptions,
+) => Promise<GeneratedQuiz>;
+
+/**
+ * Retry context after a failed quiz: the attempt counter advances and a
+ * FRESH quiz generates — the retry never reuses the failed run's quiz,
+ * so memorizing the first try's answers cannot pass the second. The
+ * promise kicks off now; callers mount synchronously (narration keeps
+ * the tap's user activation) and the run adopts it while playing.
+ * `generate` is injectable for tests.
+ */
+export function buildRetryRun(
+  run: RunContext,
+  generate: QuizGenerator = generateQuiz,
+): RunContext {
+  const attempt = run.attempt + 1;
+  return { ...run, attempt, quizPromise: generate(run.marker, { attempt }) };
 }
 
 export function mountGame(
   root: HTMLElement,
   run: RunContext,
-  onSurvived: () => void,
+  onSurvived: (quiz: GeneratedQuiz) => void,
   onQuit: () => void,
 ): () => void {
   const seed = hashString(`run:${run.marker.id}:${run.attempt}`);
@@ -61,6 +89,30 @@ export function mountGame(
   let last = 0;
   let silentRun = false;
   let cleaned = false;
+  // Fresh quiz per attempt: the plaque prepped this run's quiz, and every
+  // retry regenerates in the background while the run plays — a retried
+  // run never quizzes the questions the player just saw. `attemptQuiz`
+  // is what the quiz screen will show; `quizPending` is the fresher one
+  // still generating (adopted on arrival, even mid-run).
+  let attemptQuiz = run.quiz;
+  let quizPending: Promise<GeneratedQuiz> | null = null;
+  let quizEpoch = 0;
+  const refreshQuiz = (pending: Promise<GeneratedQuiz>): void => {
+    const epoch = ++quizEpoch;
+    quizPending = pending;
+    void pending.then(
+      (fresh) => {
+        if (!cleaned && epoch === quizEpoch) {
+          attemptQuiz = fresh;
+          quizPending = null;
+        }
+      },
+      () => {
+        if (epoch === quizEpoch) quizPending = null;
+      },
+    );
+  };
+  if (run.quizPromise) refreshQuiz(run.quizPromise);
 
   const engineKind = narratorKind(run.marker.id);
   const engineLabel =
@@ -192,8 +244,27 @@ export function mountGame(
     const passed = evaluateStoryEnd(state);
     updateHud();
     if (passed) {
+      // A retry's fresh quiz is usually adopted long before the finish;
+      // only a tap that beats generation holds the quiz screen briefly.
+      // Rejection still quizzes — the standing quiz, never a hang.
+      if (quizPending) {
+        hint.textContent = "Preparing fresh questions…";
+        void quizPending.then(
+          (fresh) => {
+            if (cleaned) return;
+            cleanup();
+            onSurvived(fresh);
+          },
+          () => {
+            if (cleaned) return;
+            cleanup();
+            onSurvived(attemptQuiz);
+          },
+        );
+        return;
+      }
       cleanup();
-      onSurvived();
+      onSurvived(attemptQuiz);
       return;
     }
     state.status = "failed";
@@ -279,6 +350,14 @@ export function mountGame(
   retryBtn.addEventListener("click", () => {
     stopNarration();
     runBacks++;
+    // A failed run retries with a freshly generating quiz (same attempt,
+    // new salt), adopted while the new run plays.
+    refreshQuiz(
+      generateQuiz(run.marker, {
+        attempt: run.attempt,
+        salt: `runback-${runBacks}`,
+      }),
+    );
     // Re-bless the narration element inside the retry gesture before
     // the new run's narration starts.
     primeNarration(run.marker.id);

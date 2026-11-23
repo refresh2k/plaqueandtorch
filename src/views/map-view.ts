@@ -878,7 +878,7 @@ function mountMapInner(
   ).fonts?.ready;
   if (fontsReady) void fontsReady.then(reassertMount, () => {});
 
-  // Cloud quest linking (quota window): one async pass per mount while no
+  // Cloud quest linking (live project): one async pass per mount while no
   // uncompleted cloud chain is cached. Sees only the visible set, never
   // gates the map, and failure keeps the local chains standing.
   let cloudCancelled = false;

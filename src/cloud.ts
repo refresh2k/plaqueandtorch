@@ -1,16 +1,16 @@
 /**
- * Firebase AI Logic call sites on the Sprint 2 quota project.
+ * Firebase AI Logic call sites on the game's own project.
  *
- * Every function runs against the second FirebaseApp in `quota-app.ts`
- * ("quota", project `fbailogic26vrt-3073`) — hosting and everything else
- * stay on `plaque-and-torch`. Without quota configuration each function
- * throws `CloudNotReadyError` and the game runs on-device; with it, real
- * bodies serve quest linking, the Maps grounding test, and
- * the cloud quiz fallback. Callers always degrade: no cloud failure
- * ever blocks gameplay. (Narration and card art are NOT cloud call
- * sites anymore: every marker plays its pre-generated file from
- * `public/narration/` with a Web Speech fallback, and every quest's
- * card art ships in `public/card-art/` — zero play-time generation.)
+ * Run Y point-back: every function runs against the second FirebaseApp
+ * in `quota-app.ts` (project `plaque-and-torch`, no App Check). Without
+ * live configuration each function throws `CloudNotReadyError` and the
+ * game runs on-device; with it, real bodies serve quest linking, the
+ * Maps grounding test, and the cloud quiz fallback. Callers always
+ * degrade: no cloud failure ever blocks gameplay. (Narration and card
+ * art are NOT cloud call sites: every marker plays its pre-generated
+ * file from `public/narration/` with a Web Speech fallback, and every
+ * quest's card art ships in `public/card-art/` — zero play-time
+ * generation.)
  */
 import { getGenerativeModel } from "firebase/ai";
 import type { Marker, Quest, QuizQuestion } from "./types.js";
@@ -21,8 +21,8 @@ import { parseNanoQuiz } from "./quiz.js";
 export class CloudNotReadyError extends Error {
   constructor(job: string) {
     super(
-      `${job} needs the Sprint 2 quota project (quota-firebase-config.json ` +
-        `+ VITE_QUOTA_APPCHECK_SITE_KEY). The game runs on-device without it.`,
+      `${job} needs the live plaque-and-torch Firebase config ` +
+        `(VITE_FIREBASE_* env). The game runs on-device without it.`,
     );
     this.name = "CloudNotReadyError";
   }
@@ -45,9 +45,10 @@ const CLOUD_QUIZ_PROMPT = (title: string, inscription: string): string =>
   `Title: ${title}\nInscription: ${inscription.slice(0, 2000)}`;
 
 /**
- * Cloud Flash fallback for quiz/story when Nano is absent. Implemented
- * and tested, but NOT wired into `generateQuiz` — quiz logic is frozen
- * for this run (see QUOTA-POINTBACK.md for the one-line hookup).
+ * Cloud Flash fallback for the quiz when Nano is absent or unusable.
+ * Wired into `generateQuiz` (Run Y) between Nano and the local
+ * generator; throws on transport errors and unusable replies so the
+ * caller falls through to the local generator.
  */
 export async function generateQuizInCloud(
   marker: Marker,

@@ -1,9 +1,12 @@
 /**
- * Quiz: 2 questions per marker. Nano generates (single-turn JSON); when Nano
- * or the cloud is unavailable, a deterministic local generator builds real
- * questions from the inscription's facts (years, numbers, names) with
- * fallback question shapes so every marker always yields a valid quiz.
- * Both correct to conquer — one wrong replays the whole run.
+ * Quiz: 2 questions per marker. Cascade: Nano first (single-turn JSON),
+ * then the cloud Flash fallback (Firebase AI Logic on the live project),
+ * then a local generator that builds real questions from the
+ * inscription's facts (years, numbers, names) with fallback question
+ * shapes so every marker always yields a valid quiz. Each step fails
+ * soft into the next; the return shape (questions, source, modelNote)
+ * always says honestly which step served. Both correct to conquer — one
+ * wrong replays the whole run, with a freshly generated quiz.
  */
 import { QUIZ_QUESTION_COUNT } from "./game-config.js";
 import { hashString, mulberry32 } from "./geo.js";
@@ -143,6 +146,9 @@ function questionFromFact(
 ): QuizQuestion | null {
   const line = blanked(fact.sentence, fact.value);
   if (line === fact.sentence) return null;
+  // The value must be FULLY hidden: a fact like "18" in a sentence that
+  // also holds "1885" would give itself away through the longer number.
+  if (line.includes(fact.value)) return null;
   let options: string[];
   if (fact.kind === "year") {
     options = [fact.value, ...yearDistractors(rng, Number(fact.value))];
@@ -230,14 +236,46 @@ function stateFallbackQuestion(rng: () => number, marker: Marker): QuizQuestion 
   };
 }
 
-/** Deterministic local quiz — same marker always yields a valid quiz. */
-export function buildQuizLocally(marker: Marker): GeneratedQuiz {
-  const rng = mulberry32(hashString(`quiz:${marker.id}`));
+/** Longest gameplay ever waits on the cloud quiz step. */
+export const CLOUD_QUIZ_TIMEOUT_MS = 8000;
+
+/** Attempt-specific seed for the local generator (fresh quiz per try). */
+export interface LocalQuizOptions {
+  attempt?: number;
+  salt?: string | number;
+}
+
+export interface GenerateQuizOptions extends LocalQuizOptions {
+  /** Override the cloud-step timeout (tests). Defaults to 8 s. */
+  cloudTimeoutMs?: number;
+}
+
+function seedFor(marker: Marker, opts: LocalQuizOptions): string {
+  // No attempt info: the historical seed, so unseeded calls stay exactly
+  // as deterministic as before. Any attempt info varies the seed, so
+  // offline retries never repeat identical questions.
+  if (opts.attempt === undefined && opts.salt === undefined) {
+    return `quiz:${marker.id}`;
+  }
+  return `quiz:${marker.id}:${opts.attempt ?? 0}:${opts.salt ?? ""}`;
+}
+
+/**
+ * Local quiz — same marker + same seed always yields a valid quiz.
+ * Pass the attempt (and a retry salt) so every try varies.
+ */
+export function buildQuizLocally(
+  marker: Marker,
+  opts: LocalQuizOptions = {},
+): GeneratedQuiz {
+  const rng = mulberry32(hashString(seedFor(marker, opts)));
   const facts = extractFacts(marker.inscription);
-  // Prefer one year/number fact and one name fact for variety.
+  // Prefer one year/number fact and one name fact for variety — shuffled
+  // within each group so the attempt seed varies WHICH facts serve, not
+  // just the distractors and option order.
   const ordered = [
-    ...facts.filter((f) => f.kind !== "name"),
-    ...facts.filter((f) => f.kind === "name"),
+    ...shuffled(rng, facts.filter((f) => f.kind !== "name")),
+    ...shuffled(rng, facts.filter((f) => f.kind === "name")),
   ];
   const questions: QuizQuestion[] = [];
   const usedSentences = new Set<string>();
@@ -308,7 +346,29 @@ export function parseNanoQuiz(raw: string): [QuizQuestion, QuizQuestion] | null 
   }
 }
 
-export async function generateQuiz(marker: Marker): Promise<GeneratedQuiz> {
+/** Race a promise against a timeout that rejects. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Cloud quiz timed out after ${ms} ms.`));
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
+/**
+ * Nano → cloud Flash → local generator. Every step fails soft into the
+ * next: Nano missing/unusable, cloud error/timeout/unusable reply, and
+ * the local generator (seeded by this attempt) always serves. Gameplay
+ * never waits on the cloud step past its timeout.
+ */
+export async function generateQuiz(
+  marker: Marker,
+  opts: GenerateQuizOptions = {},
+): Promise<GeneratedQuiz> {
   try {
     const raw = await askNano(
       QUIZ_PROMPT(marker.title, stripMarkdown(marker.inscription)),
@@ -318,7 +378,26 @@ export async function generateQuiz(marker: Marker): Promise<GeneratedQuiz> {
       return { questions: parsed, source: "on_device", modelNote: "Gemini Nano" };
     }
   } catch {
-    // Fall through: cloud Flash fallback lands with tomorrow's quota.
+    // Fall through to the cloud Flash fallback.
   }
-  return buildQuizLocally(marker);
+  try {
+    // Dynamic import: cloud.ts parses replies with parseNanoQuiz from
+    // this module, so a static import would cycle quiz ↔ cloud.
+    const { generateQuizInCloud } = await import("./cloud.js");
+    const questions = await withTimeout(
+      generateQuizInCloud(marker),
+      opts.cloudTimeoutMs ?? CLOUD_QUIZ_TIMEOUT_MS,
+    );
+    const [first, second] = questions;
+    if (first && second) {
+      return {
+        questions: [first, second],
+        source: "in_cloud",
+        modelNote: "Gemini Flash (cloud)",
+      };
+    }
+  } catch {
+    // Fall through to the local generator.
+  }
+  return buildQuizLocally(marker, opts);
 }
