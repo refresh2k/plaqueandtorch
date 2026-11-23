@@ -4,9 +4,13 @@
  * canonical image that lives with the game; regional quests without one
  * get custom art generated at quest time, saved on the card, and reused.
  * Art resolution (saved imageUrl, then canonical, then generated-or-
- * procedural) lives in card-art; the shelf just renders what it resolves.
+ * placeholder) lives in card-art; the shelf just renders what it resolves.
  */
-import { type CardArtManifest, resolveCardArt } from "./card-art.js";
+import {
+  type CardArtManifest,
+  placeholderArtUrl,
+  resolveCardArt,
+} from "./card-art.js";
 import { hashString } from "./geo.js";
 import { questDominantEra, storyBeats } from "./quests.js";
 import type { Marker, Quest, RewardCard } from "./types.js";
@@ -48,7 +52,7 @@ export function cardHtml(card: RewardCard, manifest?: CardArtManifest): string {
   const art = artUrl
     ? `<img class="card-art" src="${escapeHtml(artUrl)}" alt="Generated art for ${escapeHtml(card.questName)}" />`
     : `<div class="card-art card-art--procedural" style="--card-hue:${hue}" aria-hidden="true">
-         <span class="card-art-emblem">❖</span>
+         <img class="card-art-photo" src="${escapeHtml(placeholderArtUrl())}" alt="" loading="lazy" onerror="this.remove()" />
        </div>`;
   return `<article class="reward-card" style="--card-hue:${hue}">
     ${art}

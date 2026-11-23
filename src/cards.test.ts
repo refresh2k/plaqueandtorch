@@ -32,9 +32,11 @@ describe("reward-card rendering", () => {
     expect(html).not.toContain("card-art--procedural");
   });
 
-  it("falls back to the procedural placeholder with no art anywhere", () => {
+  it("falls back to the placeholder image with no art anywhere", () => {
     const html = cardHtml(card({ questId: "q-missing" }), { q1: "q1.jpg" });
+    expect(html).toContain('src="/card-art/placeholder.jpg"');
+    // The gradient container stays behind the image as the final fallback.
     expect(html).toContain("card-art--procedural");
-    expect(html).not.toContain("<img");
+    expect(html).toContain("onerror");
   });
 });

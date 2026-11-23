@@ -8,8 +8,8 @@
  *
  * Lookup order for a card: the card's saved imageUrl first (per-player
  * generated art stays with its owner), then the canonical manifest art
- * for its quest, then runtime generation, then the procedural
- * placeholder. Triggers (fire-and-forget, in main.ts): quest completion
+ * for its quest, then runtime generation, then the placeholder
+ * image. Triggers (fire-and-forget, in main.ts): quest completion
  * mints a card and starts generation for THAT quest when it has no saved
  * and no manifest art; the shelf retries an already-earned art-less card
  * on view. Every art-less quest card gets its own attempt — no cap.
@@ -48,6 +48,13 @@ export const ART_RETRY_QUIET_MAX_MS = 4 * 60 * 60 * 1000;
 
 /** Quest id -> file name under public/card-art/. */
 export type CardArtManifest = Record<string, string>;
+
+/**
+ * Generic historical-marker image shown for art-less cards (no saved
+ * art, no canonical painting, generation unavailable or still pending).
+ * A static asset, NOT a quest painting — never add it to manifest.json.
+ */
+export const PLACEHOLDER_ART_FILE = "placeholder.jpg";
 
 const bundledManifest: CardArtManifest =
   (cardArtManifest ?? {}) as CardArtManifest;
@@ -92,9 +99,14 @@ export function canonicalArtUrl(
   return file ? `${cardArtBase()}card-art/${file}` : null;
 }
 
+/** Playback URL for the generic placeholder image. Pure. */
+export function placeholderArtUrl(): string {
+  return `${cardArtBase()}card-art/${PLACEHOLDER_ART_FILE}`;
+}
+
 /**
  * The art a reward card shows: its saved imageUrl first, then the
- * canonical manifest art for its quest, else null (procedural card
+ * canonical manifest art for its quest, else null (placeholder image
  * while runtime generation is pending, quiet, or unavailable).
  * Pure — the manifest param exists for tests; callers use the bundle.
  */
@@ -131,7 +143,7 @@ export function cardsNeedingArt(
 /**
  * Generate the card's art as a data URL on the live project. Throws on
  * any failure (unconfigured AI, billing/quota errors, empty image) —
- * the caller catches and the procedural card stands without art.
+ * the caller catches and the placeholder image stands without art.
  */
 export async function generateCardArt(card: RewardCard): Promise<string> {
   const { ai } = getQuotaAI();
@@ -228,7 +240,7 @@ export async function generateQuestCardArt(
       ),
     });
   } catch {
-    // Art failed (billing, quota, network): the procedural card stands,
+    // Art failed (billing, quota, network): the placeholder image stands,
     // and this quest stays quiet for a while (see above) so a
     // billing-blocked project is not hammered. Other quests are
     // unaffected — one quest's failure never blocks another's attempt.

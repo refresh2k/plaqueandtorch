@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -13,6 +13,7 @@ import {
   generateMissingCardArt,
   generateQuestCardArt,
   isArtQuiet,
+  placeholderArtUrl,
   quietMsForFailures,
   resolveCardArt,
   __resetCardArtRuntimeForTest,
@@ -108,9 +109,30 @@ describe("reward-card art", () => {
     expect(resolveCardArt(card(), manifest)).toBe("/card-art/q1.jpg");
   });
 
-  it("lookup order: null (procedural card) when neither exists", () => {
+  it("lookup order: null (placeholder image) when neither exists", () => {
     expect(resolveCardArt(card({ questId: "q-missing" }), manifest)).toBeNull();
     expect(resolveCardArt(card(), {})).toBeNull();
+  });
+
+  it("resolution order unchanged: saved → manifest → generation → placeholder image", () => {
+    expect(
+      resolveCardArt(
+        card({ imageUrl: "data:image/png;base64,own" }),
+        manifest,
+      ),
+    ).toBe("data:image/png;base64,own");
+    expect(resolveCardArt(card(), manifest)).toBe("/card-art/q1.jpg");
+    expect(resolveCardArt(card({ questId: "q-missing" }), manifest)).toBeNull();
+    expect(cardNeedsArt(card({ questId: "q-missing" }), manifest)).toBe(true);
+    expect(placeholderArtUrl()).toBe("/card-art/placeholder.jpg");
+  });
+
+  it("placeholder is a static asset, not a quest painting", () => {
+    const dir = fileURLToPath(new URL("../public/card-art/", import.meta.url));
+    const shipped = JSON.parse(readFileSync(`${dir}manifest.json`, "utf8"));
+    expect(Object.values(shipped)).not.toContain("placeholder.jpg");
+    expect(shipped["placeholder"]).toBeUndefined();
+    expect(existsSync(`${dir}placeholder.jpg`)).toBe(true);
   });
 
   it("needs generation only when saved and manifest art are both absent", () => {
