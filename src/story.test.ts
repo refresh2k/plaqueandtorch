@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   condenseLocally,
@@ -49,6 +50,22 @@ describe("story", () => {
 
   it("returns undefined for a marker with no stored story", () => {
     expect(getStoredStory("no-such-marker")).toBeUndefined();
+  });
+
+  it("has no duplicated story keys (strict raw scan; JSON.parse hides them)", () => {
+    // A normal import silently keeps the last of any duplicated keys, so
+    // scan the raw text: every "<id>": { occurrence must be unique and
+    // every occurrence must survive parsing (Run Z).
+    const raw = readFileSync(new URL("./data/stories.json", import.meta.url), "utf8");
+    const keys = [...raw.matchAll(/"([a-z]{2}-\d+)"\s*:\s*\{/g)].map(
+      (m) => m[1] as string,
+    );
+    const dupes = [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i))];
+    expect(dupes, `duplicated story keys: ${dupes.join(", ")}`).toEqual([]);
+    const store = (
+      STORY_STORE as unknown as { stories: Record<string, unknown> }
+    ).stories;
+    expect(keys.length).toBe(Object.keys(store).length);
   });
 
   it("prefers the stored story over live generation", async () => {
