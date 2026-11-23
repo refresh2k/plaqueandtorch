@@ -3,7 +3,7 @@
  * renderer driven by the game view. The run lasts as long as the story
  * being told; collecting STAR_PASS_RATE of the run's stars by story end
  * reaches the quiz, and hitting an obstacle restarts the whole run.
- * RUN_DURATION_S is only a cap against a runaway story. Obstacle and
+ * RUN_BACKSTOP_S is only a backstop against a runaway story. Obstacle and
  * star layouts are seeded per (marker, attempt) so retries feel fair,
  * not random-punishing.
  *
@@ -11,7 +11,7 @@
  * buffering, generous hitboxes, obstacles visible well ahead, wide
  * spacing, and a gentle speed ramp. No pixel-perfect timing anywhere.
  */
-import { RUN_DURATION_S, STAR_PASS_RATE } from "./game-config.js";
+import { RUN_BACKSTOP_S, STAR_PASS_RATE } from "./game-config.js";
 import { mulberry32 } from "./geo.js";
 import { ERA_SKINS } from "./themes.js";
 import type { EraTheme } from "./types.js";
@@ -80,8 +80,9 @@ export interface RunState {
   t: number;
   /**
    * Sized story span in seconds: the narration estimate this track was
-   * laid for. The speed ramp and progress bar run over it; the hard
-   * finish is the narration (or the RUN_DURATION_S cap backstop).
+   * laid for. The speed ramp and progress bar run over it; the run
+   * ends on the narration, and only a runaway story ever reaches the
+   * RUN_BACKSTOP_S backstop.
    */
   targetS: number;
   /** Player center Y. */
@@ -103,13 +104,13 @@ export function groundRestY(): number {
 }
 
 /** Current scroll speed: linear ramp from START to END over the span. */
-export function speedAt(t: number, spanS: number = RUN_DURATION_S): number {
+export function speedAt(t: number, spanS: number = RUN_BACKSTOP_S): number {
   const k = Math.min(1, Math.max(0, t / spanS));
   return SPEED_START_PX_S + (SPEED_END_PX_S - SPEED_START_PX_S) * k;
 }
 
 /** Total distance the world scrolls over a span of `spanS` seconds. */
-export function runDistance(spanS: number = RUN_DURATION_S): number {
+export function runDistance(spanS: number = RUN_BACKSTOP_S): number {
   return ((SPEED_START_PX_S + SPEED_END_PX_S) / 2) * spanS;
 }
 
@@ -117,8 +118,8 @@ export function runDistance(spanS: number = RUN_DURATION_S): number {
  * Lay out a run: obstacles and stars for a `spanS`-second story, seeded.
  * The span sizes the track; the live narration sets the finish line.
  */
-export function createRun(seed: number, spanS: number = RUN_DURATION_S): RunState {
-  const targetS = Math.min(Math.max(spanS, 1), RUN_DURATION_S);
+export function createRun(seed: number, spanS: number = RUN_BACKSTOP_S): RunState {
+  const targetS = Math.min(Math.max(spanS, 1), RUN_BACKSTOP_S);
   const rng = mulberry32(seed);
   const obstacles: Obstacle[] = [];
   const layoutEnd = WORLD_W + runDistance(targetS) + WORLD_W;
@@ -252,8 +253,9 @@ export function stepRun(state: RunState, dt: number): void {
       return;
     }
   }
-  // Cap backstop only: the live narration normally ends the run first.
-  if (state.t >= RUN_DURATION_S) {
+  // Backstop only: the live narration normally ends the run first.
+  // This is the one place a hard cap may end a run.
+  if (state.t >= RUN_BACKSTOP_S) {
     state.status = "survived";
   }
 }

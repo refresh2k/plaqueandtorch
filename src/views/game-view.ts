@@ -50,10 +50,12 @@ export function mountGame(
 ): () => void {
   const seed = hashString(`run:${run.marker.id}:${run.attempt}`);
   const passPct = Math.round(STAR_PASS_RATE * 100);
-  // The track is sized to the story up front; the live narration sets
-  // the finish line. Silent runs (no voice at all) have no finish line
-  // to hear, so they run out their sized span instead.
-  const storyS = estimateNarrationS(run.story.text);
+  // The track is sized to the story up front — the file's real
+  // duration plus a tail when the marker has one, the word-based
+  // estimate otherwise; the live narration sets the finish line.
+  // Silent runs (no voice at all) have no finish line to hear, so
+  // they run out their sized span instead.
+  const storyS = estimateNarrationS(run.story.text, run.marker.id);
   let state: RunState = createRun(seed, storyS);
   let raf = 0;
   let last = 0;
@@ -178,9 +180,10 @@ export function mountGame(
   };
 
   /**
-   * Score the run at story end (or the cap backstop): the quiz on a
-   * pass, the run-it-back path on a shortfall. A crash owns its own
-   * ending — this only scores running/survived runs.
+   * Score the run at story end (or the 75 s backstop, only when the
+   * narration never finishes): the quiz on a pass, the run-it-back
+   * path on a shortfall. A crash owns its own ending — this only
+   * scores running/survived runs.
    */
   const finishRun = (): void => {
     if (cleaned) return;
@@ -246,7 +249,7 @@ export function mountGame(
       }
       raf = requestAnimationFrame(frame);
     } else if (state.status === "survived") {
-      // Cap backstop hit while the story rambles on: score it now.
+      // Backstop hit while the story rambles on: score it now.
       finishRun();
     } else if (state.status === "crashed") {
       failRun(

@@ -31,12 +31,11 @@ import {
   WORLD_W,
   type RunState,
 } from "./engine.js";
-import { RUN_DURATION_S, STAR_PASS_RATE } from "./game-config.js";
+import { RUN_BACKSTOP_S, STAR_PASS_RATE } from "./game-config.js";
 
 describe("runner core", () => {
-  it("runs 30–40s per the brief", () => {
-    expect(RUN_DURATION_S).toBeGreaterThanOrEqual(30);
-    expect(RUN_DURATION_S).toBeLessThanOrEqual(40);
+  it("backstops runaway runs at 75s — the run itself ends on the narration", () => {
+    expect(RUN_BACKSTOP_S).toBe(75);
   });
 
   it("spawns enough obstacles to cover the run, first one well ahead", () => {
@@ -170,7 +169,7 @@ describe("runner core", () => {
 
   it("speed ramps gently across the run", () => {
     expect(speedAt(0)).toBe(SPEED_START_PX_S);
-    expect(speedAt(RUN_DURATION_S)).toBe(SPEED_END_PX_S);
+    expect(speedAt(RUN_BACKSTOP_S)).toBe(SPEED_END_PX_S);
     expect(SPEED_END_PX_S).toBeGreaterThan(SPEED_START_PX_S);
     expect(SPEED_END_PX_S / SPEED_START_PX_S).toBeLessThan(1.6);
   });
@@ -195,7 +194,7 @@ describe("runner core", () => {
   it("a casual player with a 250ms reaction delay clears 85% of the stars", () => {
     // The difficulty test is a human thumb, not an autopilot: this bot
     // jumps on 250ms-stale observations and still passes every seed —
-    // surviving the cap AND clearing the star bar at story end.
+    // surviving the backstop AND clearing the star bar at story end.
     const REACT_S = 0.25;
     const TRIGGER_S = 0.65; // observed time-to-front that fires a jump
     let survivals = 0;
@@ -206,7 +205,7 @@ describe("runner core", () => {
       const dt = 1 / 60;
       const hist: { t: number; ttf: number; grounded: boolean }[] = [];
       let lastJump = -10;
-      const frames = Math.ceil((RUN_DURATION_S + 1) / dt);
+      const frames = Math.ceil((RUN_BACKSTOP_S + 1) / dt);
       for (let i = 0; i < frames && s.status === "running"; i++) {
         const speed = speedAt(s.t, s.targetS);
         const next = s.obstacles.find(
@@ -229,8 +228,8 @@ describe("runner core", () => {
         stepRun(s, dt);
       }
       if (s.status === "survived") survivals++;
-      // Score like the game view: stars still ahead at the cap never
-      // counted, what reached the player gates the quiz.
+      // Score like the game view: stars still ahead at the backstop
+      // never counted, what reached the player gates the quiz.
       if (evaluateStoryEnd(s)) passes++;
       minPct = Math.min(minPct, (s.starsCollected / s.stars.length) * 100);
     }
@@ -290,7 +289,7 @@ describe("star threshold + sized runs", () => {
   it("shorter stories lay shorter tracks (same seed, shared prefix)", () => {
     const full = createRun(11);
     const short = createRun(11, 12);
-    expect(full.targetS).toBe(RUN_DURATION_S);
+    expect(full.targetS).toBe(RUN_BACKSTOP_S);
     expect(short.targetS).toBe(12);
     expect(short.obstacles.length).toBeLessThan(full.obstacles.length);
     expect(short.stars.length).toBeLessThan(full.stars.length);
@@ -300,7 +299,7 @@ describe("star threshold + sized runs", () => {
       expect(short.obstacles[i]!.x).toBe(full.obstacles[i]!.x);
       expect(short.obstacles[i]!.w).toBe(full.obstacles[i]!.w);
     }
-    // The ramp and progress bar run over the sized span, not the cap.
+    // The ramp and progress bar run over the sized span, not the backstop.
     expect(runDistance(12)).toBeLessThan(runDistance());
     expect(speedAt(6, 12)).toBeGreaterThan(speedAt(6));
     const s = createRun(11, 12);
@@ -308,12 +307,12 @@ describe("star threshold + sized runs", () => {
     expect(runProgress(s)).toBeCloseTo(0.5, 9);
   });
 
-  it("the cap still ends a run the narration never finishes", () => {
+  it("the backstop still ends a run the narration never finishes", () => {
     const s = createRun(7, 12);
     s.obstacles = [];
     s.stars = [];
-    for (let t = 0; t < RUN_DURATION_S + 1; t += 1 / 60) stepRun(s, 1 / 60);
-    expect(s.t).toBeGreaterThanOrEqual(RUN_DURATION_S);
+    for (let t = 0; t < RUN_BACKSTOP_S + 1; t += 1 / 60) stepRun(s, 1 / 60);
+    expect(s.t).toBeGreaterThanOrEqual(RUN_BACKSTOP_S);
     expect(s.status).toBe("survived");
   });
 });

@@ -8,7 +8,12 @@
  * plays; when the file fails, Web Speech covers the run instead.
  */
 import narrationManifest from "../public/narration/manifest.json";
-import { NARRATION_WPS, RUN_DURATION_S, RUN_MIN_S } from "./game-config.js";
+import {
+  NARRATION_FILE_TAIL_S,
+  NARRATION_WPS,
+  RUN_BACKSTOP_S,
+  RUN_MIN_S,
+} from "./game-config.js";
 
 export type NarratorKind = "narration-file" | "web-speech" | "silent";
 
@@ -93,18 +98,34 @@ export function narrationGeneration(): number {
 }
 
 /**
- * Estimated narration length in seconds, for sizing the run's track and
- * star layout to the story up front: word count at the narrator's pace,
- * clamped to the playable span. The run still ends on the live narration
- * promise resolving — this only lays out a track the story can fill.
- * (The file's exact clip length is known from the manifest, but runs
- * are capped at RUN_DURATION_S by the engine cap backstop either way,
- * so the shared word-based estimate still sizes every layout.)
+ * Real narration file length in seconds from the manifest, or null when
+ * the marker has no shipped file (or its entry has no usable duration).
  */
-export function estimateNarrationS(text: string): number {
+export function narrationDurationS(markerId: string | undefined): number | null {
+  if (typeof markerId !== "string") return null;
+  const durationS = manifestEntries[markerId]?.durationS;
+  return typeof durationS === "number" && durationS > 0 ? durationS : null;
+}
+
+/**
+ * Run span in seconds, for sizing the run's track and star layout to the
+ * story up front. A marker WITH a narration file gets the file's real
+ * manifest duration plus a short tail, so the track fits the voice. Web
+ * Speech and silent runs (no file) size from the word count at the
+ * narrator's pace. Both clamp only to the playable span — the run still
+ * ends on the live narration promise resolving, never on a cap.
+ */
+export function estimateNarrationS(text: string, markerId?: string): number {
+  const fileS = narrationDurationS(markerId);
+  if (fileS !== null) {
+    return Math.min(
+      RUN_BACKSTOP_S,
+      Math.max(RUN_MIN_S, fileS + NARRATION_FILE_TAIL_S),
+    );
+  }
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   return Math.min(
-    RUN_DURATION_S,
+    RUN_BACKSTOP_S,
     Math.max(RUN_MIN_S, words / NARRATION_WPS),
   );
 }

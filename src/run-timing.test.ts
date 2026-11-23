@@ -389,15 +389,15 @@ describe("run timed to the narration", () => {
     expect(h.runT()).toBeGreaterThanOrEqual(20);
   });
 
-  it("the cap backstop scores a run the narration never finishes", () => {
+  it("the 75s backstop scores a run the narration never finishes", () => {
     const h = mountedTiming();
     h.clearObstacles();
-    // Narration stays pending forever; the cap ends and scores it.
+    // Narration stays pending forever; the backstop ends and scores it.
     // Sprinting grabs only the ground trails — far short of 85%.
     expect(h.runUntilSettled()).toBe("failed");
     expect(h.survivedCalls()).toBe(0);
     expect(h.retryVisible()).toBe(true);
     expect(h.hint()).toContain("Short of stars");
-    expect(h.runT()).toBeGreaterThanOrEqual(35);
+    expect(h.runT()).toBeGreaterThanOrEqual(75);
   });
 });

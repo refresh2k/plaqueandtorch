@@ -791,19 +791,38 @@ describe("narration gesture priming (shared element)", () => {
 });
 
 describe("narration length estimate (run sizing)", () => {
-  it("sizes the track from the word count, clamped to the playable span", async () => {
+  it("sizes file-less runs from the word count, clamped only by the backstop", async () => {
     const { estimateNarrationS } = await import("./narrator.js");
     const words = (n: number): string =>
       Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
-    // 75–100-word stories fill most of the cap, never exceed it.
+    // No 35 s clamp: long stories size past it, up to the 75 s backstop.
     expect(estimateNarrationS(words(75))).toBeCloseTo(75 / 2.75, 9);
-    expect(estimateNarrationS(words(100))).toBe(35);
-    expect(estimateNarrationS(words(200))).toBe(35);
+    expect(estimateNarrationS(words(100))).toBeCloseTo(100 / 2.75, 9);
+    expect(estimateNarrationS(words(200))).toBeCloseTo(200 / 2.75, 9);
+    expect(estimateNarrationS(words(300))).toBe(75);
     // Short stories end the run short — with a playable minimum.
     expect(estimateNarrationS(words(40))).toBeCloseTo(40 / 2.75, 9);
     expect(estimateNarrationS(words(15))).toBe(8);
     expect(estimateNarrationS("")).toBe(8);
     expect(estimateNarrationS("   ")).toBe(8);
+    // Unknown markers and missing ids have no file: word-based too.
+    expect(estimateNarrationS(words(100), "xx-99")).toBeCloseTo(100 / 2.75, 9);
+    expect(estimateNarrationS(words(100), undefined)).toBeCloseTo(100 / 2.75, 9);
+  });
+
+  it("sizes file runs from the manifest duration plus a short tail", async () => {
+    const { estimateNarrationS, narrationDurationS } =
+      await import("./narrator.js");
+    // ms-09 (Bluff Park, Natchez): the 43.01 s file that used to cut off.
+    expect(narrationDurationS("ms-09")).toBe(43.01);
+    expect(narrationDurationS("xx-99")).toBeNull();
+    expect(narrationDurationS(undefined)).toBeNull();
+    const words = (n: number): string =>
+      Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
+    // The file's real length wins over the word count, whatever it says.
+    expect(estimateNarrationS(words(10), "ms-09")).toBe(45.01);
+    expect(estimateNarrationS(words(114), "ms-09")).toBe(45.01);
+    expect(estimateNarrationS(words(200), "ms-09")).toBe(45.01);
   });
 });
 

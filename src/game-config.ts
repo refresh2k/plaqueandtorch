@@ -31,10 +31,18 @@ export const COUNTY_BONUS_REVEAL_KM = 80;
 export const QUEST_REVEAL_BONUS_KM = 100;
 
 /**
- * Runner run-length CAP in seconds (brief: 30–40 s). The run ends when the
- * narration ends; this only bounds a runaway story, it is not the target.
+ * Runner run-length BACKSTOP in seconds. The run ends when the narration
+ * ends; this only bounds a runaway story, it is never the target — the
+ * only place a hard cap may end a run. 75 s clears the longest shipped
+ * narration file (57.3 s) plus its tail with wide margin.
  */
-export const RUN_DURATION_S = 35;
+export const RUN_BACKSTOP_S = 75;
+
+/**
+ * Tail in seconds after a narration file's real duration: the run's sized
+ * span is durationS + this, so the finish lands just past the last word.
+ */
+export const NARRATION_FILE_TAIL_S = 2;
 
 /**
  * Shortest sized run in seconds: even a one-line story gets a playable
