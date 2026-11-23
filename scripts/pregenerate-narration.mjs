@@ -24,10 +24,15 @@
  *   resume (max 3 cooldowns per run, then stop — re-runnable, costs nil)
  * - no secret is ever printed: only key lengths, HTTP statuses, counts
  *
- * Encoding: 24 kHz mono PCM from TTS -> MP3 (mono, 32 kbps) via the pure-JS
- * `@breezystack/lamejs` devDependency — no ffmpeg on the box. Sanity gate
- * per file: nonzero, valid MP3 frame walk, duration 10-60 s. Failures are
- * deleted and retried once; persistent failures are listed, never dropped.
+ * Encoding (Run U): 24 kHz mono PCM from TTS -> MP3 (mono, 32 kbps) via
+ * `scripts/encode-narration.py` (real libmp3lame through pip `lameenc`).
+ * Run G's pure-JS `@breezystack/lamejs` encoder emits valid MP3 frames of
+ * DIGITAL SILENCE at 24000 Hz input — that is what shipped 450 silent
+ * files. It is no longer used. Sanity gate per file: nonzero, valid MP3
+ * frame walk, duration 10-60 s, AND decode-back RMS above LOUD_MIN_RMS
+ * (pip `miniaudio`). The startup encoder check encodes a LOUD probe and
+ * requires a loud decode-back. Failures are deleted and retried once;
+ * persistent failures are listed, never dropped.
  *
  * Re-runnable: markers whose output file already exists and passes the
  * sanity gate are skipped, so re-running finishes an interrupted set. Files
@@ -49,6 +54,7 @@ import {
   createRequire,
 } from "node:module";
 import {
+  execFileSync,
   execSync,
 } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -95,6 +101,11 @@ const TOKEN_REFRESH_AGE_MS = 50 * 60 * 1000;
 const MP3_BITRATE_KBPS = 32;
 const DUR_MIN_S = 10;
 const DUR_MAX_S = 60;
+// Loudness gate (Run U): decoded-MP3 RMS as a fraction of full scale.
+// Run G shipped valid-frame digital silence (~1e-6 RMS); real speech is
+// ~0.05-0.2. 0.02 (-34 dB) is far below speech, far above silence.
+const LOUD_MIN_RMS = 0.02;
+const ENC_SIDECAR = join(root, "scripts", "encode-narration.py");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nowIso = () => new Date().toISOString();
@@ -304,24 +315,42 @@ function inspectMp3(buf) {
   return { frames, sampleRate, durationS: (frames * samplesPerFrame) / sampleRate };
 }
 
-/** Encode 16-bit mono PCM to MP3 bytes at the batch bitrate. */
+/**
+ * Encode 16-bit mono PCM to MP3 bytes at the batch bitrate, via the
+ * lameenc sidecar (real libmp3lame). The sidecar decodes the MP3 back and
+ * enforces the loudness gate itself: it exits nonzero on silence, so a
+ * silent encode throws here instead of shipping. Returns { mp3, loud }
+ * where loud is the decode-back report { rms, rms_db, ... }.
+ */
 async function encodeMp3(pcm, sampleRate) {
-  const { Mp3Encoder } = await import("@breezystack/lamejs");
-  const enc = new Mp3Encoder(1, sampleRate, MP3_BITRATE_KBPS);
-  const chunks = [];
-  const N = 1152;
-  for (let i = 0; i < pcm.length; i += N) {
-    const d = enc.encodeBuffer(pcm.subarray(i, i + N));
-    if (d.length) chunks.push(Buffer.from(d));
+  const tag = `.enc-${process.pid}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const tmpPcm = join(OUT_DIR, `${tag}.pcm`);
+  const tmpMp3 = join(OUT_DIR, `${tag}.mp3`);
+  try {
+    writeFileSync(tmpPcm, Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength));
+    let out;
+    try {
+      out = execFileSync("python3", [
+        ENC_SIDECAR, "encode",
+        "--pcm", tmpPcm, "--rate", String(sampleRate),
+        "--mp3", tmpMp3, "--bitrate", String(MP3_BITRATE_KBPS),
+        "--min-rms", String(LOUD_MIN_RMS),
+      ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    } catch (e) {
+      throw new Error(`mp3 encode/gate failed: ${(e.stderr || e.message || "").toString().trim().slice(0, 200)}`);
+    }
+    return { mp3: readFileSync(tmpMp3), loud: JSON.parse(out) };
+  } finally {
+    for (const f of [tmpPcm, tmpMp3]) {
+      try { unlinkSync(f); } catch { /* best effort */ }
+    }
   }
-  const tail = enc.flush();
-  if (tail.length) chunks.push(Buffer.from(tail));
-  return Buffer.concat(chunks);
 }
 
 /**
  * Sanity gate for a shipped file: nonzero, valid MP3 frames, duration in
- * bounds. Returns the inspection on pass; throws with the reason on fail.
+ * bounds, AND audible (decode-back RMS above LOUD_MIN_RMS). Returns the
+ * inspection on pass; throws with the reason on fail.
  */
 function gateAudioFile(path) {
   const buf = readFileSync(path);
@@ -330,6 +359,24 @@ function gateAudioFile(path) {
   if (info.durationS < DUR_MIN_S || info.durationS > DUR_MAX_S) {
     throw new Error(`duration ${info.durationS.toFixed(1)}s outside ${DUR_MIN_S}-${DUR_MAX_S}s`);
   }
+  // Loudness: Run G's files pass every check above and are silent.
+  // A kept file must prove it is audible.
+  let rep;
+  try {
+    const out = execFileSync("python3", [
+      ENC_SIDECAR, "verify", path, "--min-rms", String(LOUD_MIN_RMS),
+    ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    rep = JSON.parse(out);
+  } catch (e) {
+    let detail = (e.stderr || e.message || "").toString().trim().slice(0, 160);
+    try {
+      const r = JSON.parse((e.stdout || "").toString());
+      detail = `rms ${r.rms} (${r.rms_db} dB) < ${LOUD_MIN_RMS}`;
+    } catch { /* keep detail */ }
+    throw new Error(`loudness gate failed: ${detail}`);
+  }
+  info.rms = rep.rms;
+  info.rmsDb = rep.rms_db;
   return info;
 }
 
@@ -441,22 +488,29 @@ async function main() {
     `https://firebasevertexai.googleapis.com/v1beta/projects/${cfg.projectId}` +
     `/models/${TTS_MODEL}:generateContent`;
 
-  // Encoder check BEFORE any model call: a batch with no encoder burns
-  // quota for audio it cannot ship.
-  const encCheck = await encodeMp3(new Int16Array(24000), 24000);
-  inspectMp3(encCheck);
-  console.log(`[${nowIso()}] encoder ok: @breezystack/lamejs MP3 mono ${MP3_BITRATE_KBPS}kbps`);
-
+  // Encoder check BEFORE any model call: encode a LOUD probe and require
+  // the decode-back to be loud. (Run G checked a silent probe for frame
+  // validity only — the exact hole that shipped 450 silent files.)
   mkdirSync(OUT_DIR, { recursive: true });
+  const probe = new Int16Array(48000);
+  for (let i = 0; i < probe.length; i++) {
+    probe[i] = Math.round(20000 * Math.sin((2 * Math.PI * 440 * i) / 24000));
+  }
+  const encCheck = await encodeMp3(probe, 24000);
+  inspectMp3(encCheck.mp3);
+  console.log(`[${nowIso()}] encoder ok: lameenc MP3 mono ${MP3_BITRATE_KBPS}kbps (probe rms ${encCheck.loud.rms}, ${encCheck.loud.rms_db} dB)`);
+
   const manifest = loadManifest() ?? {
     generatedAt: nowIso(),
     model: TTS_MODEL,
     voice: TTS_VOICE,
     language: TTS_LANGUAGE,
-    encoder: `@breezystack/lamejs MP3 mono ${MP3_BITRATE_KBPS}kbps`,
+    encoder: `lameenc MP3 mono ${MP3_BITRATE_KBPS}kbps (scripts/encode-narration.py)`,
     format: "mp3",
     entries: {},
   };
+  // Run U re-encodes every file: the manifest must name the real encoder.
+  manifest.encoder = `lameenc MP3 mono ${MP3_BITRATE_KBPS}kbps (scripts/encode-narration.py)`;
 
   // Resolve every script up front (no model calls): dry-run prints the
   // plan, and the full run fails fast on a resolution bug.
@@ -667,11 +721,13 @@ async function main() {
     if (wavS < DUR_MIN_S || wavS > DUR_MAX_S) {
       throw new Error(`tts audio ${wavS.toFixed(1)}s outside ${DUR_MIN_S}-${DUR_MAX_S}s (${audio.mimeType})`);
     }
-    const mp3 = await encodeMp3(Int16Array.from(pcm), sampleRate);
+    console.log(`  tts ${audio.mimeType} sr=${sampleRate} wav=${wavS.toFixed(1)}s`);
+    const { mp3, loud } = await encodeMp3(Int16Array.from(pcm), sampleRate);
     const tmp = `${outPath}.tmp`;
     writeFileSync(tmp, mp3);
     renameSync(tmp, outPath);
     const info = gateAudioFile(outPath);
+    info.rmsDb = loud.rms_db;
     manifest.entries[p.marker.id] = {
       file: `${p.marker.id}.mp3`,
       durationS: Math.round(info.durationS * 100) / 100,
@@ -726,7 +782,7 @@ async function main() {
         try {
           const info = await voiceMarker(p);
           stats.generated++;
-          console.log(`  ok ${info.durationS.toFixed(1)}s ${manifest.entries[p.marker.id].bytes}B`);
+          console.log(`  ok ${info.durationS.toFixed(1)}s ${manifest.entries[p.marker.id].bytes}B rms ${info.rmsDb} dB`);
           break;
         } catch (e) {
           if (/stopping \(re-run to resume\)/.test(e.message)) throw e;
