@@ -8,8 +8,19 @@
  */
 import { STORY_WORDS_MAX, STORY_WORDS_MIN } from "./game-config.js";
 import STORY_STORE from "./data/stories.json";
-import { askNano } from "./nano.js";
+import { askNano, withTimeout } from "./nano.js";
 import type { Marker, StoryScript } from "./types.js";
+
+/**
+ * Longest the story step waits on Nano — same bound as the quiz Nano
+ * step, for the same present-but-unready desktop Chrome case.
+ */
+export const NANO_STORY_TIMEOUT_MS = 8000;
+
+export interface WriteStoryOptions {
+  /** Override the Nano-step timeout (tests). Defaults to 8 s. */
+  nanoTimeoutMs?: number;
+}
 
 export type StoryBasis = "plaque" | "wikipedia" | "brief";
 
@@ -102,7 +113,34 @@ export function validStoryLength(text: string): boolean {
   return n >= 40 && n <= 140;
 }
 
-export async function writeStory(marker: Marker): Promise<StoryScript> {
+/**
+ * Synchronous story: the stored entry when well-formed, else the local
+ * condensation. Never touches Nano — the prep fallback when the live
+ * step is still pending or failed.
+ */
+export function buildStoryFallback(marker: Marker): StoryScript {
+  const stored = getStoredStory(marker.id);
+  if (stored) {
+    return {
+      text: stored.text,
+      wordCount: wordCount(stored.text),
+      source: "in_cloud",
+      modelNote: `story store (${stored.basis})`,
+    };
+  }
+  const text = condenseLocally(marker);
+  return {
+    text,
+    wordCount: wordCount(text),
+    source: "on_device",
+    modelNote: "local condensation",
+  };
+}
+
+export async function writeStory(
+  marker: Marker,
+  opts: WriteStoryOptions = {},
+): Promise<StoryScript> {
   const stored = getStoredStory(marker.id);
   if (stored) {
     return {
@@ -113,8 +151,10 @@ export async function writeStory(marker: Marker): Promise<StoryScript> {
     };
   }
   try {
-    const raw = await askNano(
-      STORY_PROMPT(marker.title, stripMarkdown(marker.inscription)),
+    const raw = await withTimeout(
+      askNano(STORY_PROMPT(marker.title, stripMarkdown(marker.inscription))),
+      opts.nanoTimeoutMs ?? NANO_STORY_TIMEOUT_MS,
+      "Nano story",
     );
     const text = raw.trim();
     if (wordCount(text) >= 20 && validStoryLength(text)) {
@@ -128,11 +168,5 @@ export async function writeStory(marker: Marker): Promise<StoryScript> {
   } catch {
     // Fall through to the local condensation.
   }
-  const text = condenseLocally(marker);
-  return {
-    text,
-    wordCount: wordCount(text),
-    source: "on_device",
-    modelNote: "local condensation",
-  };
+  return buildStoryFallback(marker);
 }

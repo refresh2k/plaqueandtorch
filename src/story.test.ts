@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   condenseLocally,
   getStoredStory,
@@ -89,6 +89,26 @@ describe("story", () => {
     const story = await writeStory(marker);
     expect(story.text).toBe(condenseLocally(marker));
     expect(story.source).toBe("on_device");
+  });
+
+  it("moves past a Nano session that never resolves (unready desktop Nano)", async () => {
+    // A present-but-unready Nano: create() pends on a model download.
+    vi.stubGlobal("LanguageModel", {
+      create: () => new Promise(() => {}),
+    });
+    try {
+      const marker: Marker = {
+        ...ALL_MARKERS[0]!,
+        id: "test-no-stored-story",
+      };
+      const start = Date.now();
+      const story = await writeStory(marker, { nanoTimeoutMs: 15 });
+      expect(Date.now() - start).toBeLessThan(2000);
+      expect(story.text).toBe(condenseLocally(marker));
+      expect(story.modelNote).toBe("local condensation");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("covers every placed marker with a gate-passing story", () => {

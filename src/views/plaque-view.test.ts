@@ -10,11 +10,15 @@ const { writeStoryMock, generateQuizMock, primeMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("../narrator.js", () => ({ primeNarration: primeMock }));
-vi.mock("../story.js", () => ({
+vi.mock("../story.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../story.js")>()),
   writeStory: writeStoryMock,
   stripMarkdown: (s: string) => s,
 }));
-vi.mock("../quiz.js", () => ({ generateQuiz: generateQuizMock }));
+vi.mock("../quiz.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../quiz.js")>()),
+  generateQuiz: generateQuizMock,
+}));
 vi.mock("./plaque-fit.js", () => ({ fitPlaqueText: vi.fn() }));
 
 afterEach(() => {
@@ -70,7 +74,7 @@ const quiz: GeneratedQuiz = {
   modelNote: "test",
 };
 
-async function mount(): Promise<{
+async function mount(opts?: { prepTimeoutMs?: number }): Promise<{
   play: FakeNode;
   plays: RunPrep[];
   markerId: string;
@@ -112,6 +116,7 @@ async function mount(): Promise<{
       plays.push(prep);
     },
     () => {},
+    opts,
   );
   return { play, plays, markerId: marker.id };
 }
@@ -155,5 +160,40 @@ describe("plaque play tap (gesture-kept run start)", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(h.plays).toHaveLength(1);
     expect(h.plays[0]).toEqual({ story, quiz });
+  });
+
+  it("starts with local fallbacks when prep stalls past the bounded wait", async () => {
+    writeStoryMock.mockReturnValue(new Promise(() => {}));
+    generateQuizMock.mockReturnValue(new Promise(() => {}));
+    const h = await mount({ prepTimeoutMs: 20 });
+
+    const start = Date.now();
+    h.play.fire("click");
+    expect(primeMock).toHaveBeenCalledWith(h.markerId);
+    expect(h.plays).toHaveLength(0);
+    await new Promise((r) => setTimeout(r, 60));
+    // Bounded, and exactly once — the tap is never a dead end.
+    expect(Date.now() - start).toBeLessThan(2000);
+    expect(h.plays).toHaveLength(1);
+    expect(h.plays[0]!.quiz.questions).toHaveLength(2);
+    expect(h.plays[0]!.quiz.modelNote).toBe("local generator");
+    expect(h.plays[0]!.story.text.length).toBeGreaterThan(0);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(h.plays).toHaveLength(1);
+  });
+
+  it("still starts the run when prep rejects", async () => {
+    writeStoryMock.mockRejectedValue(new Error("story down"));
+    generateQuizMock.mockRejectedValue(new Error("quiz down"));
+    const h = await mount();
+
+    h.play.fire("click");
+    expect(primeMock).toHaveBeenCalledWith(h.markerId);
+    await new Promise((r) => setTimeout(r, 10));
+    // A rejection falls back instead of swallowing the tap.
+    expect(h.plays).toHaveLength(1);
+    expect(h.plays[0]!.quiz.questions).toHaveLength(2);
+    expect(h.plays[0]!.quiz.modelNote).toBe("local generator");
+    expect(h.plays[0]!.story.text.length).toBeGreaterThan(0);
   });
 });

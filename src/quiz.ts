@@ -10,7 +10,7 @@
  */
 import { QUIZ_QUESTION_COUNT } from "./game-config.js";
 import { hashString, mulberry32 } from "./geo.js";
-import { askNano } from "./nano.js";
+import { askNano, withTimeout } from "./nano.js";
 import { stripMarkdown } from "./story.js";
 import type { GeneratedQuiz, Marker, QuizQuestion } from "./types.js";
 
@@ -238,6 +238,12 @@ function stateFallbackQuestion(rng: () => number, marker: Marker): QuizQuestion 
 
 /** Longest gameplay ever waits on the cloud quiz step. */
 export const CLOUD_QUIZ_TIMEOUT_MS = 8000;
+/**
+ * Longest the cascade waits on the Nano quiz step. Desktop Chrome can
+ * expose a present-but-unready Nano (a create() pended on a model
+ * download); past this bound the cascade moves on to the cloud step.
+ */
+export const NANO_QUIZ_TIMEOUT_MS = 8000;
 
 /** Attempt-specific seed for the local generator (fresh quiz per try). */
 export interface LocalQuizOptions {
@@ -248,6 +254,8 @@ export interface LocalQuizOptions {
 export interface GenerateQuizOptions extends LocalQuizOptions {
   /** Override the cloud-step timeout (tests). Defaults to 8 s. */
   cloudTimeoutMs?: number;
+  /** Override the Nano-step timeout (tests). Defaults to 8 s. */
+  nanoTimeoutMs?: number;
 }
 
 function seedFor(marker: Marker, opts: LocalQuizOptions): string {
@@ -346,32 +354,21 @@ export function parseNanoQuiz(raw: string): [QuizQuestion, QuizQuestion] | null 
   }
 }
 
-/** Race a promise against a timeout that rejects. */
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`Cloud quiz timed out after ${ms} ms.`));
-    }, ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => {
-    clearTimeout(timer);
-  });
-}
-
 /**
  * Nano → cloud Flash → local generator. Every step fails soft into the
- * next: Nano missing/unusable, cloud error/timeout/unusable reply, and
- * the local generator (seeded by this attempt) always serves. Gameplay
- * never waits on the cloud step past its timeout.
+ * next: Nano missing/unusable/stalled, cloud error/timeout/unusable
+ * reply, and the local generator (seeded by this attempt) always
+ * serves. Gameplay never waits on either AI step past its timeout.
  */
 export async function generateQuiz(
   marker: Marker,
   opts: GenerateQuizOptions = {},
 ): Promise<GeneratedQuiz> {
   try {
-    const raw = await askNano(
-      QUIZ_PROMPT(marker.title, stripMarkdown(marker.inscription)),
+    const raw = await withTimeout(
+      askNano(QUIZ_PROMPT(marker.title, stripMarkdown(marker.inscription))),
+      opts.nanoTimeoutMs ?? NANO_QUIZ_TIMEOUT_MS,
+      "Nano quiz",
     );
     const parsed = parseNanoQuiz(raw);
     if (parsed) {
@@ -382,11 +379,13 @@ export async function generateQuiz(
   }
   try {
     // Dynamic import: cloud.ts parses replies with parseNanoQuiz from
-    // this module, so a static import would cycle quiz ↔ cloud.
-    const { generateQuizInCloud } = await import("./cloud.js");
+    // this module, so a static import would cycle quiz ↔ cloud. The
+    // import rides inside the timeout so the whole cloud step is
+    // bounded, not just the network call.
     const questions = await withTimeout(
-      generateQuizInCloud(marker),
+      import("./cloud.js").then((m) => m.generateQuizInCloud(marker)),
       opts.cloudTimeoutMs ?? CLOUD_QUIZ_TIMEOUT_MS,
+      "Cloud quiz",
     );
     const [first, second] = questions;
     if (first && second) {

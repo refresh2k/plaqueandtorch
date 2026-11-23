@@ -71,6 +71,28 @@ export async function checkNanoAvailability(): Promise<NanoReport> {
 export class NanoUnavailableError extends Error {}
 
 /**
+ * Race a promise against a timer that rejects. Every Nano wait in prep
+ * goes through this, so a present-but-unready on-device model (a
+ * create() pended on a download) can never stall a cascade past `ms` —
+ * the caller catches and falls through to the next step.
+ */
+export function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms} ms.`));
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
+/**
  * Single-turn on-device prompt. Resolves with trimmed text, or throws
  * NanoUnavailableError when Nano is absent — the caller falls back.
  */

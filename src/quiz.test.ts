@@ -10,7 +10,10 @@ import {
   parseNanoQuiz,
 } from "./quiz.js";
 
-vi.mock("./nano.js", () => ({ askNano: vi.fn() }));
+vi.mock("./nano.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./nano.js")>()),
+  askNano: vi.fn(),
+}));
 vi.mock("./cloud.js", () => ({ generateQuizInCloud: vi.fn() }));
 
 const askNanoMock = vi.mocked(askNano);
@@ -197,6 +200,19 @@ describe("quiz cascade (Nano → cloud → local)", () => {
     expect(Date.now() - start).toBeLessThan(2000);
     expect(quiz.source).toBe("on_device");
     expect(quiz.modelNote).toBe("local generator");
+  });
+
+  it("moves past a Nano step that never resolves (unready desktop Nano)", async () => {
+    // Desktop Chrome can expose Nano as present-but-unready — a session
+    // promise pended on a model download. The cascade must not wait.
+    askNanoMock.mockReturnValue(new Promise(() => {}));
+    cloudMock.mockResolvedValue(CLOUD_QUESTIONS);
+    const start = Date.now();
+    const quiz = await generateQuiz(ALL_MARKERS[10]!, { nanoTimeoutMs: 15 });
+    expect(Date.now() - start).toBeLessThan(2000);
+    expect(quiz.source).toBe("in_cloud");
+    expect(quiz.questions).toEqual(CLOUD_QUESTIONS);
+    expect(cloudMock).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -8,8 +8,8 @@
  * the larger size; it stays up until dismissed — reading takes time.
  */
 import { primeNarration } from "../narrator.js";
-import { generateQuiz } from "../quiz.js";
-import { writeStory } from "../story.js";
+import { buildQuizLocally, generateQuiz } from "../quiz.js";
+import { buildStoryFallback, writeStory } from "../story.js";
 import { stripMarkdown } from "../story.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "../types.js";
 import { escapeHtml } from "./common.js";
@@ -19,6 +19,19 @@ import { templateFor, type PlaqueTemplate } from "./plaques.js";
 export interface RunPrep {
   story: StoryScript;
   quiz: GeneratedQuiz;
+}
+
+/**
+ * Longest a tap waits on still-pending prep before the run starts with
+ * local fallbacks — the tap is never a dead end, however long the live
+ * steps stall. Matches the per-step AI bounds, so a working cloud step
+ * (which settles inside its own 8 s) is never preempted.
+ */
+export const PREP_CLICK_TIMEOUT_MS = 8000;
+
+export interface PlaqueViewOptions {
+  /** Override the tap fallback wait (tests). Defaults to 8 s. */
+  prepTimeoutMs?: number;
 }
 
 function plaqueFrameHtml(
@@ -109,18 +122,44 @@ export function mountPlaque(
   marker: Marker,
   onPlay: (prep: RunPrep) => void,
   onBack: () => void,
+  opts: PlaqueViewOptions = {},
 ): void {
   const template = templateFor(marker);
 
   // Generation window: prep starts the moment the plaque renders, so it
   // is usually done before the tap — and the tap can then start the run
-  // synchronously, inside its own user activation (see below).
+  // synchronously, inside its own user activation (see below). Each step
+  // settles independently: a rejected step leaves its slot empty and the
+  // local fallback fills it, so prep itself never rejects.
   let prepReady: RunPrep | null = null;
+  let started = false;
+  let storySettled: StoryScript | null = null;
+  let quizSettled: GeneratedQuiz | null = null;
+  const localPrep = (): RunPrep => ({
+    story: storySettled ?? buildStoryFallback(marker),
+    quiz: quizSettled ?? buildQuizLocally(marker, { attempt: 0 }),
+  });
+  const startRun = (prep: RunPrep): void => {
+    if (started) return;
+    started = true;
+    prepReady = prep;
+    onPlay(prep);
+  };
   const prepPromise = Promise.all([
-    writeStory(marker),
-    generateQuiz(marker, { attempt: 0 }),
-  ]).then(([story, quiz]): RunPrep => {
-    const prep: RunPrep = { story, quiz };
+    writeStory(marker).then(
+      (story) => {
+        storySettled = story;
+      },
+      () => {},
+    ),
+    generateQuiz(marker, { attempt: 0 }).then(
+      (quiz) => {
+        quizSettled = quiz;
+      },
+      () => {},
+    ),
+  ]).then((): RunPrep => {
+    const prep: RunPrep = localPrep();
     prepReady = prep;
     return prep;
   });
@@ -184,12 +223,27 @@ export function mountPlaque(
     // run on the same stack when prep already finished while the player
     // read: the audible play() keeps the tap's user activation, which a
     // play() after an async gap loses on strict Android Chrome. Only a
-    // tap that beats prep still waits for it (blessed, as before).
+    // tap that beats prep starts async: as soon as prep settles, or —
+    // the tap is never a dead end — on local fallbacks once the bounded
+    // wait elapses. The guard keeps the two racers to one start.
     primeNarration(marker.id);
     if (prepReady) {
       onPlay(prepReady);
     } else {
-      void prepPromise.then(onPlay);
+      const timer = setTimeout(
+        () => startRun(localPrep()),
+        opts.prepTimeoutMs ?? PREP_CLICK_TIMEOUT_MS,
+      );
+      void prepPromise.then(
+        (prep) => {
+          clearTimeout(timer);
+          startRun(prep);
+        },
+        () => {
+          clearTimeout(timer);
+          startRun(localPrep());
+        },
+      );
     }
   });
 }
