@@ -5,15 +5,15 @@
  * ("quota", project `fbailogic26vrt-3073`) — hosting and everything else
  * stay on `plaque-and-torch`. Without quota configuration each function
  * throws `CloudNotReadyError` and the game runs on-device; with it, real
- * bodies serve card art, quest linking, the Maps grounding test, and
+ * bodies serve quest linking, the Maps grounding test, and
  * the cloud quiz fallback. Callers always degrade: no cloud failure
- * ever blocks gameplay. (Narration is NOT a cloud call site anymore:
- * every marker plays its pre-generated file from `public/narration/`
- * with a Web Speech fallback — zero play-time TTS.)
+ * ever blocks gameplay. (Narration and card art are NOT cloud call
+ * sites anymore: every marker plays its pre-generated file from
+ * `public/narration/` with a Web Speech fallback, and every quest's
+ * card art ships in `public/card-art/` — zero play-time generation.)
  */
 import { getGenerativeModel } from "firebase/ai";
-import type { Marker, Quest, QuizQuestion, RewardCard } from "./types.js";
-import { generateCardArt } from "./card-art.js";
+import type { Marker, Quest, QuizQuestion } from "./types.js";
 import { linkCloudQuests, QUEST_LINK_MODEL } from "./cloud-quests.js";
 import { getQuotaAI, isQuotaConfigured } from "./quota-app.js";
 import { parseNanoQuiz } from "./quiz.js";
@@ -61,14 +61,6 @@ export async function generateQuizInCloud(
   const parsed = parseNanoQuiz(result.response.text());
   if (!parsed) throw new Error("Cloud quiz reply was unusable.");
   return [...parsed];
-}
-
-/** Reward-card image from the cleared markers' story beats (data URL). */
-export async function generateCardImageInCloud(
-  card: RewardCard,
-): Promise<string> {
-  ready("Reward-card image gen");
-  return generateCardArt(card);
 }
 
 /**

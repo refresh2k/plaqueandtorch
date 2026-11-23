@@ -1,9 +1,11 @@
 /**
- * Reward cards: procedural rendering + shelf tonight, image gen tomorrow.
- * Each card is built from the specific markers that player cleared (names,
- * era, theme, story beats), so no two players' cards match. Tomorrow,
- * generateCardImageInCloud fills imageUrl and the shelf prefers the art.
+ * Reward cards: each card is built from the specific markers cleared for
+ * its quest (names, era, theme, story beats), and all of one quest's art
+ * is shared — the canonical image lives with the game, not the player.
+ * Art resolution (saved imageUrl, then canonical, then procedural) lives
+ * in card-art; the shelf just renders what it resolves.
  */
+import { type CardArtManifest, resolveCardArt } from "./card-art.js";
 import { hashString } from "./geo.js";
 import { questDominantEra, storyBeats } from "./quests.js";
 import type { Marker, Quest, RewardCard } from "./types.js";
@@ -33,7 +35,7 @@ export function cardHue(card: RewardCard): number {
   return hashString(card.id) % 360;
 }
 
-export function cardHtml(card: RewardCard): string {
+export function cardHtml(card: RewardCard, manifest?: CardArtManifest): string {
   const hue = cardHue(card);
   const names = card.markerNames
     .map((n) => `<li>${escapeHtml(n)}</li>`)
@@ -41,8 +43,9 @@ export function cardHtml(card: RewardCard): string {
   const beats = card.storyBeats
     .map((b) => `<p class="card-beat">${escapeHtml(b)}</p>`)
     .join("");
-  const art = card.imageUrl
-    ? `<img class="card-art" src="${escapeHtml(card.imageUrl)}" alt="Generated art for ${escapeHtml(card.questName)}" />`
+  const artUrl = resolveCardArt(card, manifest);
+  const art = artUrl
+    ? `<img class="card-art" src="${escapeHtml(artUrl)}" alt="Generated art for ${escapeHtml(card.questName)}" />`
     : `<div class="card-art card-art--procedural" style="--card-hue:${hue}" aria-hidden="true">
          <span class="card-art-emblem">❖</span>
        </div>`;

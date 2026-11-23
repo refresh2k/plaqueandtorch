@@ -10,7 +10,6 @@ import {
   type MarkerSet,
 } from "./marker-sets.js";
 import { fetchActiveMarkerSetId } from "./remote-config.js";
-import { generateFirstCardArt } from "./card-art.js";
 import { loadProgress, resetProgress, saveProgress } from "./store.js";
 import type { GameProgress, Marker } from "./types.js";
 import { showSaveWarning } from "./views/common.js";
@@ -69,11 +68,8 @@ async function boot(): Promise<void> {
       showSaveWarning(view, err);
       return;
     }
-    // Card art arrives after the reveal — generation never gates
-    // gameplay, and the one-image cap + failure quiet period live in
-    // card-art. Retried on every save so an interrupted flight (reload,
-    // crash) still lands the art later.
-    void generateFirstCardArt(() => progress, save);
+    // Card art needs no trigger: every quest's canonical image ships
+    // with the game and the shelf resolves it synchronously.
   };
 
   const show = (screen: Screen): void => {
@@ -94,8 +90,6 @@ async function boot(): Promise<void> {
         changeHome: () => show({ name: "home" }),
         save,
       }) ?? null;
-      // Retry card art on every map visit (interrupted flights land late).
-      void generateFirstCardArt(() => progress, save);
     } else if (screen.name === "collection") {
       mountCollection(
         view,
@@ -105,8 +99,6 @@ async function boot(): Promise<void> {
           void resetProgress().then(() => window.location.reload());
         },
       );
-      // Same retry on the shelf itself: art lands, revisit to see it.
-      void generateFirstCardArt(() => progress, save);
     } else if (screen.name === "plaque") {
       mountPlaque(
         view,

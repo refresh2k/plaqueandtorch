@@ -1,20 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { emptyProgress, type RewardCard } from "./types.js";
-
-vi.mock("./quota-app.js", () => ({
-  getQuotaAI: vi.fn(() => ({ ai: { mockedAI: true } })),
-  isQuotaConfigured: vi.fn(() => true),
-}));
-
-const generateContent = vi.fn();
-vi.mock("firebase/ai", () => ({
-  getGenerativeModel: vi.fn(() => ({ generateContent })),
-  ResponseModality: { AUDIO: "AUDIO", TEXT: "TEXT", IMAGE: "IMAGE" },
-}));
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
+import { describe, expect, it } from "vitest";
+import {
+  buildCardImagePrompt,
+  canonicalArtFile,
+  canonicalArtUrl,
+  resolveCardArt,
+  type CardArtManifest,
+} from "./card-art.js";
+import type { RewardCard } from "./types.js";
 
 function card(over: Partial<RewardCard> = {}): RewardCard {
   return {
@@ -31,9 +23,10 @@ function card(over: Partial<RewardCard> = {}): RewardCard {
   };
 }
 
+const manifest: CardArtManifest = { q1: "q1.jpg", "q-abc": "q-abc.jpg" };
+
 describe("reward-card art", () => {
-  it("builds the prompt from the cleared markers (unique per run)", async () => {
-    const { buildCardImagePrompt } = await import("./card-art.js");
+  it("builds the prompt from the cleared markers (one per quest)", () => {
     const prompt = buildCardImagePrompt(card());
     expect(prompt).toContain("Echoes of Selma");
     expect(prompt).toContain("Freedom Trail");
@@ -42,103 +35,31 @@ describe("reward-card art", () => {
     expect(prompt).toContain("no words, no letters");
   });
 
-  it("returns a data URL for the generated image", async () => {
-    const { generateCardArt } = await import("./card-art.js");
-    generateContent.mockResolvedValueOnce({
-      response: {
-        inlineDataParts: () => [
-          { inlineData: { data: "aW1hZ2U=", mimeType: "image/png" } },
-        ],
-      },
-    });
-    const url = await generateCardArt(card());
-    expect(url).toBe("data:image/png;base64,aW1hZ2U=");
-    expect(generateContent).toHaveBeenCalledTimes(1);
+  it("resolves the canonical file for a covered quest, null otherwise", () => {
+    expect(canonicalArtFile("q1", manifest)).toBe("q1.jpg");
+    expect(canonicalArtFile("q-missing", manifest)).toBeNull();
+    expect(canonicalArtFile("q1", {})).toBeNull();
   });
 
-  it("throws when the response carries no image", async () => {
-    const { generateCardArt } = await import("./card-art.js");
-    generateContent.mockResolvedValueOnce({
-      response: { inlineDataParts: () => [] },
-    });
-    await expect(generateCardArt(card())).rejects.toThrow(/no image/);
+  it("builds the canonical URL under card-art/", () => {
+    expect(canonicalArtUrl("q1", manifest)).toBe("/card-art/q1.jpg");
+    expect(canonicalArtUrl("q-missing", manifest)).toBeNull();
   });
 
-  it("one-image cap: no candidate once any card has art", async () => {
-    const { firstCardNeedingArt } = await import("./card-art.js");
-    expect(firstCardNeedingArt([])).toBeNull();
-    expect(firstCardNeedingArt([card()])?.id).toBe("card-q1");
-    expect(
-      firstCardNeedingArt([card(), card({ id: "card-q2" })])?.id,
-    ).toBe("card-q1");
-    expect(
-      firstCardNeedingArt([
-        card({ imageUrl: "data:image/png;base64,x" }),
-        card({ id: "card-q2" }),
-      ]),
-    ).toBeNull();
-  });
-
-  it("saves generated art onto the first art-less card", async () => {
-    const { generateFirstCardArt } = await import("./card-art.js");
-    const progress = { ...emptyProgress(), cards: [card()] };
-    let saved = progress;
-    await generateFirstCardArt(
-      () => saved,
-      async (p) => {
-        saved = p;
-      },
-      async () => "data:image/png;base64,art",
+  it("lookup order: saved imageUrl first", () => {
+    const resolved = resolveCardArt(
+      card({ imageUrl: "data:image/png;base64,own" }),
+      manifest,
     );
-    expect(saved.cards[0]?.imageUrl).toBe("data:image/png;base64,art");
+    expect(resolved).toBe("data:image/png;base64,own");
   });
 
-  it("stays quiet for five minutes after a failure", async () => {
-    const { generateFirstCardArt } = await import("./card-art.js");
-    const progress = { ...emptyProgress(), cards: [card()] };
-    let calls = 0;
-    const failing = async (): Promise<string> => {
-      calls++;
-      throw new Error("billing required");
-    };
-    // Far-future clock so this attempt runs regardless of test order.
-    await generateFirstCardArt(
-      () => progress,
-      async () => undefined,
-      failing,
-      Date.now() + 10 * 60 * 1000,
-    );
-    expect(calls).toBe(1);
-    // Immediate retry stays quiet.
-    await generateFirstCardArt(
-      () => progress,
-      async () => undefined,
-      failing,
-    );
-    expect(calls).toBe(1);
+  it("lookup order: canonical art fills cards that have none", () => {
+    expect(resolveCardArt(card(), manifest)).toBe("/card-art/q1.jpg");
   });
 
-  it("never throws: a failed generation leaves the card procedural", async () => {
-    const { generateFirstCardArt } = await import("./card-art.js");
-    const progress = { ...emptyProgress(), cards: [card()] };
-    const saved: typeof progress[] = [];
-    let calls = 0;
-    await expect(
-      generateFirstCardArt(
-        () => progress,
-        async (p) => {
-          saved.push(p);
-        },
-        async () => {
-          calls++;
-          throw new Error("billing required");
-        },
-        // Far-future clock: run the attempt despite the quiet test above.
-        Date.now() + 10 * 60 * 1000,
-      ),
-    ).resolves.toBeUndefined();
-    expect(calls).toBe(1);
-    expect(saved).toHaveLength(0);
-    expect(progress.cards[0]?.imageUrl).toBeNull();
+  it("lookup order: null (procedural card) when neither exists", () => {
+    expect(resolveCardArt(card({ questId: "q-missing" }), manifest)).toBeNull();
+    expect(resolveCardArt(card(), {})).toBeNull();
   });
 });

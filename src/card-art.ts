@@ -1,25 +1,40 @@
 /**
- * Reward-card art: one generated image per finished quest chain, unique
- * to the player's run. The prompt is built from the exact markers that
- * player cleared (names, era, theme, story beats), so no two players'
- * cards match. Generated once, cached on the card (`imageUrl`), shown
- * on the Collection shelf — generation never gates gameplay.
+ * Reward-card art: ONE canonical image per quest, generated once at build
+ * time (scripts/pregenerate-card-art.mjs) and shared by every player who
+ * completes that quest. The manifest (public/card-art/manifest.json, quest
+ * id -> file name) ships with the game and is bundled here, so the shelf
+ * resolves art synchronously with zero play-time generation.
  *
- * Quota-window rule: ONE image total. `firstCardNeedingArt` returns a
- * candidate only while no card carries art yet.
+ * Lookup order for a card: the card's saved imageUrl first (early
+ * per-player art stays with its owner), then the canonical manifest art
+ * for its quest, then the procedural placeholder. The game makes NO
+ * image-generation calls at runtime.
+ *
+ * buildCardImagePrompt is the prompt the batch replicates (pinned by the
+ * script's startup assertion) — kept so the template has one home.
  */
 
-import { getGenerativeModel, ResponseModality } from "firebase/ai";
+import cardArtManifest from "../public/card-art/manifest.json";
 import { ERA_LABELS } from "./era.js";
-import { getQuotaAI, isQuotaConfigured } from "./quota-app.js";
-import type { GameProgress, RewardCard } from "./types.js";
+import type { RewardCard } from "./types.js";
 
 /**
  * Docs-current image model (Nano Banana 2.1, AI Logic image-gen docs,
- * Nov 20 2026). Requires a Blaze-backed project — the quota Sprint
- * covers this window; the point-back doc covers afterwards.
+ * Nov 20 2026). Build-time only: the batch reads this value out of the
+ * source. Requires a Blaze-backed project at batch time.
  */
 export const CARD_IMAGE_MODEL = "gemini-nano-banana-2.1";
+
+/** Quest id -> file name under public/card-art/. */
+export type CardArtManifest = Record<string, string>;
+
+const bundledManifest: CardArtManifest =
+  (cardArtManifest ?? {}) as CardArtManifest;
+
+function cardArtBase(): string {
+  const base = import.meta.env.BASE_URL ?? "/";
+  return base.endsWith("/") ? base : `${base}/`;
+}
 
 /** Build the image prompt from the cleared markers. Pure. */
 export function buildCardImagePrompt(card: RewardCard): string {
@@ -38,81 +53,33 @@ export function buildCardImagePrompt(card: RewardCard): string {
   );
 }
 
-/**
- * Generate the card's art as a data URL. Throws on any failure
- * (unconfigured quota app, billing/quota errors, empty image) — the
- * caller catches and the procedural card stands without art.
- */
-export async function generateCardArt(card: RewardCard): Promise<string> {
-  const { ai } = getQuotaAI();
-  const model = getGenerativeModel(ai, {
-    model: CARD_IMAGE_MODEL,
-    generationConfig: {
-      responseModalities: [ResponseModality.IMAGE],
-    },
-  });
-  const result = await model.generateContent(buildCardImagePrompt(card));
-  const parts = result.response.inlineDataParts() ?? [];
-  const image = parts.find((p) =>
-    p.inlineData?.mimeType.startsWith("image/"),
-  );
-  if (!image?.inlineData) {
-    throw new Error("Image response carried no image.");
-  }
-  return `data:${image.inlineData.mimeType};base64,${image.inlineData.data}`;
+/** Canonical art file for a quest id, or null when it has none. Pure. */
+export function canonicalArtFile(
+  questId: string,
+  manifest: CardArtManifest = bundledManifest,
+): string | null {
+  const file = manifest[questId];
+  return typeof file === "string" && file.length > 0 ? file : null;
+}
+
+/** Playback URL for a quest's canonical art, or null. Pure. */
+export function canonicalArtUrl(
+  questId: string,
+  manifest: CardArtManifest = bundledManifest,
+): string | null {
+  const file = canonicalArtFile(questId, manifest);
+  return file ? `${cardArtBase()}card-art/${file}` : null;
 }
 
 /**
- * The one card that may receive generated art: the first art-less
- * card, and only while NO card has art yet (the one-image cap). Pure.
+ * The art a reward card shows: its saved imageUrl first, then the
+ * canonical manifest art for its quest, else null (procedural card).
+ * Pure — the manifest param exists for tests; callers use the bundle.
  */
-export function firstCardNeedingArt(cards: RewardCard[]): RewardCard | null {
-  if (cards.some((c) => c.imageUrl)) return null;
-  return cards.find((c) => !c.imageUrl) ?? null;
-}
-
-let artInFlight = false;
-let lastArtFailureMs = 0;
-/** Quiet period after a failed generation (ms). */
-const ART_RETRY_QUIET_MS = 5 * 60 * 1000;
-
-/**
- * Generate art for the first art-less card and save it onto the card.
- * Reads fresh progress at completion time so a run finished mid-flight
- * is never clobbered. Never throws: art is a bonus, the card stands
- * without it. After a failure, retries stay quiet for five minutes so
- * a billing-blocked project is not hammered. The `generate` param and
- * `nowMs` exist for tests.
- */
-export async function generateFirstCardArt(
-  getProgress: () => GameProgress,
-  save: (p: GameProgress) => Promise<void>,
-  generate: (card: RewardCard) => Promise<string> = generateCardArt,
-  nowMs: number = Date.now(),
-): Promise<void> {
-  if (artInFlight) return;
-  if (nowMs - lastArtFailureMs < ART_RETRY_QUIET_MS) return;
-  const candidate = firstCardNeedingArt(getProgress().cards);
-  if (!candidate) return;
-  if (!isQuotaConfigured()) return;
-  artInFlight = true;
-  try {
-    const url = await generate(candidate);
-    lastArtFailureMs = 0;
-    const current = getProgress();
-    if (current.cards.some((c) => c.imageUrl)) return;
-    if (!current.cards.some((c) => c.id === candidate.id)) return;
-    await save({
-      ...current,
-      cards: current.cards.map((c) =>
-        c.id === candidate.id ? { ...c, imageUrl: url } : c,
-      ),
-    });
-  } catch {
-    // Art failed (billing, quota, network): the procedural card stands,
-    // and retries stay quiet for a while (see above).
-    lastArtFailureMs = Date.now();
-  } finally {
-    artInFlight = false;
-  }
+export function resolveCardArt(
+  card: RewardCard,
+  manifest: CardArtManifest = bundledManifest,
+): string | null {
+  if (card.imageUrl) return card.imageUrl;
+  return canonicalArtUrl(card.questId, manifest);
 }

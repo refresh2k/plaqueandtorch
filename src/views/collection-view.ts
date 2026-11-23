@@ -45,9 +45,9 @@ export function mountCollection(
   <div class="panel">
     <h2>Reward-card shelf</h2>
     ${progress.cards.length === 0
-      ? `<p class="progress-line">Finish a quest chain to earn a card — each one is
-        built from the exact markers you cleared, so no two players' cards match.</p>`
-      : `<div class="card-shelf">${progress.cards.map(cardHtml).join("")}</div>`}
+      ? `<p class="progress-line">Finish a quest chain to earn a card — each quest's
+        card carries that quest's shared art.</p>`
+      : `<div class="card-shelf">${progress.cards.map((c) => cardHtml(c)).join("")}</div>`}
   </div>
   <div class="btn-row">
     <button class="btn btn--danger" id="coll-reset">Reset all progress</button>

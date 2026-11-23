@@ -11,7 +11,8 @@
     "test": "vitest run",
     "parse-seeds": "node scripts/parse-seeds.mjs",
     "stories": "node scripts/generate-stories.mjs",
-    "pregen-narration": "node scripts/pregenerate-narration.mjs"
+    "pregen-narration": "node scripts/pregenerate-narration.mjs",
+    "pregen-card-art": "node scripts/pregenerate-card-art.mjs"
   },
   "devDependencies": {
     "@breezystack/lamejs": "^1.2.7",
