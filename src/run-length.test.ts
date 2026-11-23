@@ -37,6 +37,16 @@ const { narrateMock, stopNarrationMock, mockState } = vi.hoisted(() => ({
   mockState: { kind: "narration-file", gen: 0 },
 }));
 
+// The run start kicks off the attempt's quiz generation in the background
+// (Run X8) — stub it (never the network) so these length tests assert
+// narration sizing, not the quiz flight.
+const { generateQuizMock } = vi.hoisted(() => ({ generateQuizMock: vi.fn() }));
+
+vi.mock("./quiz.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./quiz.js")>()),
+  generateQuiz: generateQuizMock,
+}));
+
 // Controllable narration voice, but the REAL span sizing: the game view
 // must pass the marker id through so the file duration sizes the run.
 vi.mock("./narrator.js", async (importOriginal) => {
@@ -273,9 +283,19 @@ function mountLengthGame(): LengthHarness {
 }
 
 const lengthHarnesses: LengthHarness[] = [];
+const lengthStubQuiz = {
+  questions: [
+    { question: "Stub Q1?", options: ["a", "b", "c", "d"], correctIndex: 0 },
+    { question: "Stub Q2?", options: ["a", "b", "c", "d"], correctIndex: 1 },
+  ],
+  source: "on_device",
+  modelNote: "stubbed generation",
+} as unknown as GeneratedQuiz;
+generateQuizMock.mockResolvedValue(lengthStubQuiz);
 afterEach(() => {
   while (lengthHarnesses.length > 0) lengthHarnesses.pop()!.cleanup();
   vi.clearAllMocks();
+  generateQuizMock.mockResolvedValue(lengthStubQuiz);
 });
 
 const flush = async (): Promise<void> => {

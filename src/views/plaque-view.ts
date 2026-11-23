@@ -19,6 +19,14 @@ import { templateFor, type PlaqueTemplate } from "./plaques.js";
 export interface RunPrep {
   story: StoryScript;
   quiz: GeneratedQuiz;
+  /**
+   * Attempt 0's background quiz generation, in flight or ready — the run
+   * adopts it while playing, so a tap that beat prep still quizzes the
+   * AI result when it lands mid-run. Absent only when prep's generation
+   * failed outright; the run start then kicks off a fresh attempt-0
+   * flight of its own (Run X8).
+   */
+  quizPromise?: Promise<GeneratedQuiz>;
 }
 
 /**
@@ -135,10 +143,19 @@ export function mountPlaque(
   let started = false;
   let storySettled: StoryScript | null = null;
   let quizSettled: GeneratedQuiz | null = null;
-  const localPrep = (): RunPrep => ({
-    story: storySettled ?? buildStoryFallback(marker),
-    quiz: quizSettled ?? buildQuizLocally(marker, { attempt: 0 }),
-  });
+  let quizFailed = false;
+  const quizFlight = generateQuiz(marker, { attempt: 0 });
+  const localPrep = (): RunPrep => {
+    const prep: RunPrep = {
+      story: storySettled ?? buildStoryFallback(marker),
+      quiz: quizSettled ?? buildQuizLocally(marker, { attempt: 0 }),
+    };
+    // The attempt-0 quiz flight rides into the run (in flight or ready
+    // both adopt); only an outright failure leaves the slot empty, and
+    // the run start then kicks off a fresh attempt-0 flight of its own.
+    if (!quizFailed) prep.quizPromise = quizFlight;
+    return prep;
+  };
   const startRun = (prep: RunPrep): void => {
     if (started) return;
     started = true;
@@ -152,11 +169,13 @@ export function mountPlaque(
       },
       () => {},
     ),
-    generateQuiz(marker, { attempt: 0 }).then(
+    quizFlight.then(
       (quiz) => {
         quizSettled = quiz;
       },
-      () => {},
+      () => {
+        quizFailed = true;
+      },
     ),
   ]).then((): RunPrep => {
     const prep: RunPrep = localPrep();

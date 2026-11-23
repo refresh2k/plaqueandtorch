@@ -134,7 +134,8 @@ describe("plaque play tap (gesture-kept run start)", () => {
     // play() keeps the tap's user activation on strict Android Chrome.
     expect(primeMock).toHaveBeenCalledWith(h.markerId);
     expect(h.plays).toHaveLength(1);
-    expect(h.plays[0]).toEqual({ story, quiz });
+    // The settled attempt-0 flight rides into the run for adoption.
+    expect(h.plays[0]).toEqual({ story, quiz, quizPromise: expect.any(Promise) });
   });
 
   it("blesses the element and waits for prep when the tap beats it", async () => {
@@ -159,7 +160,7 @@ describe("plaque play tap (gesture-kept run start)", () => {
     resolveQuiz(quiz);
     await new Promise((r) => setTimeout(r, 10));
     expect(h.plays).toHaveLength(1);
-    expect(h.plays[0]).toEqual({ story, quiz });
+    expect(h.plays[0]).toEqual({ story, quiz, quizPromise: expect.any(Promise) });
   });
 
   it("starts with local fallbacks when prep stalls past the bounded wait", async () => {
@@ -195,5 +196,39 @@ describe("plaque play tap (gesture-kept run start)", () => {
     expect(h.plays[0]!.quiz.questions).toHaveLength(2);
     expect(h.plays[0]!.quiz.modelNote).toBe("local generator");
     expect(h.plays[0]!.story.text.length).toBeGreaterThan(0);
+  });
+
+  it("hands the still-flying quiz flight to the run when the tap beats prep", async () => {
+    writeStoryMock.mockResolvedValue(story);
+    let resolveQuiz!: (q: GeneratedQuiz) => void;
+    generateQuizMock.mockReturnValue(
+      new Promise<GeneratedQuiz>((r) => {
+        resolveQuiz = r;
+      }),
+    );
+    const h = await mount({ prepTimeoutMs: 20 });
+
+    h.play.fire("click");
+    expect(h.plays).toHaveLength(0);
+    resolveQuiz(quiz);
+    await new Promise((r) => setTimeout(r, 10));
+    // The run adopts prep's flight instead of starting a second one.
+    expect(h.plays).toHaveLength(1);
+    expect(h.plays[0]!.quiz).toEqual(quiz);
+    await expect(h.plays[0]!.quizPromise).resolves.toEqual(quiz);
+  });
+
+  it("leaves the quiz slot empty when prep's quiz generation fails", async () => {
+    writeStoryMock.mockResolvedValue(story);
+    generateQuizMock.mockRejectedValue(new Error("quiz down"));
+    const h = await mount();
+    await new Promise((r) => setTimeout(r, 10));
+
+    h.play.fire("click");
+    // Local standing quiz, no flight to adopt — the run start kicks off
+    // a fresh attempt-0 flight of its own (Run X8).
+    expect(h.plays).toHaveLength(1);
+    expect(h.plays[0]!.quiz.modelNote).toBe("local generator");
+    expect(h.plays[0]!.quizPromise).toBeUndefined();
   });
 });

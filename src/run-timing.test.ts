@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLAYER_X, type RunState } from "./engine.js";
 import { DEMO_MARKERS } from "./markers.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "./types.js";
-import { mountGame, type RunContext } from "./views/game-view.js";
+import {
+  buildRetryRun,
+  mountGame,
+  type GameViewOptions,
+  type RunContext,
+} from "./views/game-view.js";
+import { buildQuizLocally } from "./quiz.js";
 
 const { narrateMock, stopNarrationMock, mockState } = vi.hoisted(() => ({
   narrateMock: vi.fn(),
@@ -20,10 +26,12 @@ vi.mock("./narrator.js", () => ({
 }));
 
 // Retry regenerates the quiz in the background — these timing tests stub
-// generation (never the network) so they stay offline and instant.
+// generation (never the network) so they stay offline and instant. The
+// run-start kick-off and story-end consume (Run X8) run for real.
 const { generateQuizMock } = vi.hoisted(() => ({ generateQuizMock: vi.fn() }));
 
-vi.mock("./quiz.js", () => ({
+vi.mock("./quiz.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./quiz.js")>()),
   generateQuiz: generateQuizMock,
 }));
 
@@ -110,10 +118,19 @@ interface TimingHarness {
   narrLine: () => string;
   retryVisible: () => boolean;
   survivedCalls: () => number;
+  survivedQuiz: () => GeneratedQuiz | undefined;
   cleanup: () => void;
 }
 
-function mountGameWithTiming(opts: { kind?: string } = {}): TimingHarness {
+interface TimingMountOptions {
+  kind?: string;
+  /** Override the default attempt-0 run (quiz, quizPromise, attempt). */
+  run?: Partial<RunContext>;
+  /** Game-view options (e.g. the story-end quiz wait override). */
+  gameOpts?: GameViewOptions;
+}
+
+function mountGameWithTiming(opts: TimingMountOptions = {}): TimingHarness {
   mockState.kind = opts.kind ?? "web-speech";
   mockState.span = 20;
   mockState.gen = 0;
@@ -201,13 +218,14 @@ function mountGameWithTiming(opts: { kind?: string } = {}): TimingHarness {
     source: "on_device",
     modelNote: "local fallback",
   } as unknown as GeneratedQuiz;
-  const run: RunContext = { marker, story, quiz, attempt: 0 };
+  const run: RunContext = { marker, story, quiz, attempt: 0, ...opts.run };
   const onSurvived = vi.fn();
   const cleanupGame = mountGame(
     root as unknown as HTMLElement,
     run,
     onSurvived,
     () => {},
+    opts.gameOpts,
   );
 
   const hook = (): RunState =>
@@ -263,6 +281,10 @@ function mountGameWithTiming(opts: { kind?: string } = {}): TimingHarness {
     narrLine: () => narrLine.textContent,
     retryVisible: () => (retry.hidden as boolean) === false,
     survivedCalls: () => onSurvived.mock.calls.length,
+    survivedQuiz: () =>
+      onSurvived.mock.calls[onSurvived.mock.calls.length - 1]?.[0] as
+        | GeneratedQuiz
+        | undefined,
     cleanup: () => {
       cleanupGame();
       g.window = prevWindow;
@@ -290,7 +312,7 @@ afterEach(() => {
   generateQuizMock.mockResolvedValue(stubQuiz);
 });
 
-function mountedTiming(opts: { kind?: string } = {}): TimingHarness {
+function mountedTiming(opts: TimingMountOptions = {}): TimingHarness {
   const h = mountGameWithTiming(opts);
   timingHarnesses.push(h);
   return h;
@@ -418,5 +440,126 @@ describe("run timed to the narration", () => {
     expect(h.retryVisible()).toBe(true);
     expect(h.hint()).toContain("Short of stars");
     expect(h.runT()).toBeGreaterThanOrEqual(75);
+  });
+});
+
+describe("background attempt quiz (Run X8)", () => {
+  const readyQuiz = {
+    questions: [
+      { question: "Ready Q1?", options: ["a", "b", "c", "d"], correctIndex: 2 },
+      { question: "Ready Q2?", options: ["a", "b", "c", "d"], correctIndex: 3 },
+    ],
+    source: "on_device",
+    modelNote: "ready flight",
+  } as unknown as GeneratedQuiz;
+
+  it("starting a run kicks off that attempt's quiz generation in the background", async () => {
+    let resolveQuiz!: (q: GeneratedQuiz) => void;
+    generateQuizMock.mockReturnValueOnce(
+      new Promise<GeneratedQuiz>((r) => {
+        resolveQuiz = r;
+      }),
+    );
+    // No flight from prep (it failed outright): the run start kicks off
+    // attempt 0's generation at once, fire-and-forget.
+    const h = mountedTiming();
+    expect(generateQuizMock).toHaveBeenCalledTimes(1);
+    expect(generateQuizMock).toHaveBeenCalledWith(DEMO_MARKERS[0], {
+      attempt: 0,
+    });
+    // The run plays while the flight is still in flight — the start
+    // never waited on it.
+    h.runFrames(10);
+    expect(h.status()).toBe("running");
+    // The flight lands mid-run and the run adopts it — no story-end wait.
+    resolveQuiz(stubQuiz);
+    await flush();
+    h.rigStars(17, 20);
+    h.narrations[0]!.resolve("web-speech");
+    await flush();
+    expect(h.survivedCalls()).toBe(1);
+    expect(h.survivedQuiz()).toBe(stubQuiz);
+    expect(generateQuizMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("story end with the attempt's quiz already ready uses it, starting nothing new", async () => {
+    const h = mountedTiming({ run: { quizPromise: Promise.resolve(readyQuiz) } });
+    // Adopted, not re-kicked: prep (or the retry path) already flew it.
+    expect(generateQuizMock).not.toHaveBeenCalled();
+    h.runFrames(10);
+    await flush();
+    h.rigStars(17, 20);
+    h.narrations[0]!.resolve("web-speech");
+    await flush();
+    expect(h.survivedCalls()).toBe(1);
+    expect(h.survivedQuiz()).toBe(readyQuiz);
+    // The quiz screen only reads the slot — never a new generation.
+    expect(generateQuizMock).not.toHaveBeenCalled();
+  });
+
+  it("story end with generation still in flight falls back to the local quiz within the bound", async () => {
+    const h = mountedTiming({
+      run: { quizPromise: new Promise<GeneratedQuiz>(() => {}) },
+      gameOpts: { quizTimeoutMs: 20 },
+    });
+    h.runFrames(10);
+    h.rigStars(17, 20);
+    const start = Date.now();
+    h.narrations[0]!.resolve("web-speech");
+    await flush();
+    // Held briefly on the flight — then the bound trips, never a hang.
+    expect(h.hint()).toContain("Preparing fresh questions");
+    expect(h.survivedCalls()).toBe(0);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(h.survivedCalls()).toBe(1);
+    expect(Date.now() - start).toBeLessThan(2000);
+    const quiz = h.survivedQuiz()!;
+    expect(quiz.questions).toHaveLength(2);
+    expect(quiz.modelNote).toBe("local generator");
+    expect(generateQuizMock).not.toHaveBeenCalled();
+  });
+
+  it("retry start kicks off the next attempt's generation with the advanced seed", async () => {
+    const marker = DEMO_MARKERS[0] as Marker;
+    const base: RunContext = {
+      marker,
+      story: {
+        text: "A long time ago in the bayou the torch was lit.",
+        wordCount: 11,
+        source: "on_device",
+        modelNote: "test",
+      },
+      quiz: buildQuizLocally(marker, { attempt: 0 }),
+      attempt: 0,
+    };
+    let resolveFresh!: (q: GeneratedQuiz) => void;
+    const freshFlight = new Promise<GeneratedQuiz>((r) => {
+      resolveFresh = r;
+    });
+    const generate = vi.fn(() => freshFlight);
+    const retry = buildRetryRun(base, generate);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith(marker, { attempt: 1 });
+    expect(retry.attempt).toBe(1);
+
+    // The retry run adopts the advanced flight — no second kick-off.
+    const h = mountedTiming({
+      run: {
+        quiz: retry.quiz,
+        quizPromise: retry.quizPromise,
+        attempt: retry.attempt,
+      },
+    });
+    expect(generateQuizMock).not.toHaveBeenCalled();
+    h.runFrames(10);
+    resolveFresh(stubQuiz);
+    await flush();
+    h.rigStars(17, 20);
+    h.narrations[0]!.resolve("web-speech");
+    await flush();
+    // Fresh quiz for the new attempt — not the failed run's questions.
+    expect(h.survivedCalls()).toBe(1);
+    expect(h.survivedQuiz()).toBe(stubQuiz);
+    expect(h.survivedQuiz()).not.toBe(base.quiz);
   });
 });

@@ -22,7 +22,13 @@ import {
   type RunState,
 } from "../engine.js";
 import { hashString } from "../geo.js";
-import { generateQuiz, type GenerateQuizOptions } from "../quiz.js";
+import {
+  buildQuizLocally,
+  generateQuiz,
+  takeAttemptQuiz,
+  type GenerateQuizOptions,
+  type LocalQuizOptions,
+} from "../quiz.js";
 import {
   estimateNarrationS,
   narrate,
@@ -42,11 +48,18 @@ export interface RunContext {
   quiz: GeneratedQuiz;
   attempt: number;
   /**
-   * Fresh quiz generating in the background for THIS attempt (set by
-   * buildRetryRun after a failed quiz). Adopted while the run plays;
-   * `quiz` stands in until it lands.
+   * This attempt's background quiz generation: plaque prep's flight for
+   * attempt 0 (in flight or ready), buildRetryRun's fresh flight after a
+   * failed quiz. Adopted while the run plays; `quiz` stands in until it
+   * lands. Absent only when prep's generation failed outright — the run
+   * start then kicks off a fresh flight of its own (Run X8).
    */
   quizPromise?: Promise<GeneratedQuiz>;
+}
+
+export interface GameViewOptions {
+  /** Override the story-end quiz wait (tests). Defaults to 8 s. */
+  quizTimeoutMs?: number;
 }
 
 export type QuizGenerator = (
@@ -75,6 +88,7 @@ export function mountGame(
   run: RunContext,
   onSurvived: (quiz: GeneratedQuiz) => void,
   onQuit: () => void,
+  opts: GameViewOptions = {},
 ): () => void {
   const seed = hashString(`run:${run.marker.id}:${run.attempt}`);
   const passPct = Math.round(STAR_PASS_RATE * 100);
@@ -93,13 +107,20 @@ export function mountGame(
   // retry regenerates in the background while the run plays — a retried
   // run never quizzes the questions the player just saw. `attemptQuiz`
   // is what the quiz screen will show; `quizPending` is the fresher one
-  // still generating (adopted on arrival, even mid-run).
+  // still generating (adopted on arrival, even mid-run). A failed flight
+  // installs a FRESH local quiz for this attempt at once — never the
+  // previous attempt's questions.
   let attemptQuiz = run.quiz;
   let quizPending: Promise<GeneratedQuiz> | null = null;
+  let quizFallback: LocalQuizOptions = { attempt: run.attempt };
   let quizEpoch = 0;
-  const refreshQuiz = (pending: Promise<GeneratedQuiz>): void => {
+  const refreshQuiz = (
+    pending: Promise<GeneratedQuiz>,
+    fallback: LocalQuizOptions,
+  ): void => {
     const epoch = ++quizEpoch;
     quizPending = pending;
+    quizFallback = fallback;
     void pending.then(
       (fresh) => {
         if (!cleaned && epoch === quizEpoch) {
@@ -108,11 +129,23 @@ export function mountGame(
         }
       },
       () => {
-        if (epoch === quizEpoch) quizPending = null;
+        if (!cleaned && epoch === quizEpoch) {
+          attemptQuiz = buildQuizLocally(run.marker, fallback);
+          quizPending = null;
+        }
       },
     );
   };
-  if (run.quizPromise) refreshQuiz(run.quizPromise);
+  if (run.quizPromise) {
+    refreshQuiz(run.quizPromise, { attempt: run.attempt });
+  } else {
+    // No flight for this attempt (prep's generation failed outright):
+    // kick off a fresh one now, fire-and-forget — the run never waits
+    // on it. Adopted while playing; bounded at story end.
+    refreshQuiz(generateQuiz(run.marker, { attempt: run.attempt }), {
+      attempt: run.attempt,
+    });
+  }
 
   const engineKind = narratorKind(run.marker.id);
   const engineLabel =
@@ -244,12 +277,16 @@ export function mountGame(
     const passed = evaluateStoryEnd(state);
     updateHud();
     if (passed) {
-      // A retry's fresh quiz is usually adopted long before the finish;
-      // only a tap that beats generation holds the quiz screen briefly.
-      // Rejection still quizzes — the standing quiz, never a hang.
+      // The attempt's quiz is usually adopted long before the finish;
+      // only a tap that beats generation holds the quiz screen briefly —
+      // bounded, then the fresh local quiz. The quiz screen only reads
+      // this attempt's slot: it never starts a new generation of its own.
       if (quizPending) {
         hint.textContent = "Preparing fresh questions…";
-        void quizPending.then(
+        void takeAttemptQuiz(run.marker, attemptQuiz, quizPending, {
+          ...quizFallback,
+          quizTimeoutMs: opts.quizTimeoutMs,
+        }).then(
           (fresh) => {
             if (cleaned) return;
             cleanup();
@@ -352,11 +389,13 @@ export function mountGame(
     runBacks++;
     // A failed run retries with a freshly generating quiz (same attempt,
     // new salt), adopted while the new run plays.
+    const runbackSalt = `runback-${runBacks}`;
     refreshQuiz(
       generateQuiz(run.marker, {
         attempt: run.attempt,
-        salt: `runback-${runBacks}`,
+        salt: runbackSalt,
       }),
+      { attempt: run.attempt, salt: runbackSalt },
     );
     // Re-bless the narration element inside the retry gesture before
     // the new run's narration starts.

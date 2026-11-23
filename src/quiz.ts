@@ -400,3 +400,47 @@ export async function generateQuiz(
   }
   return buildQuizLocally(marker, opts);
 }
+
+// ---------------------------------------------------------------------------
+// Attempt slot consume (Run X8)
+// ---------------------------------------------------------------------------
+
+/**
+ * Longest the story-to-quiz handoff waits on this attempt's still-flying
+ * background quiz. Matches the X7 8 s bounds, so a working AI step
+ * (which settles inside its own bound) is never preempted — past this
+ * the run quizzes the fresh local quiz instead of holding the
+ * story-to-quiz transition.
+ */
+export const QUIZ_TAKE_TIMEOUT_MS = 8000;
+
+export interface TakeAttemptQuizOptions extends LocalQuizOptions {
+  /** Override the handoff wait (tests). Defaults to 8 s. */
+  quizTimeoutMs?: number;
+}
+
+/**
+ * Consume this attempt's background quiz at story end. No in-flight
+ * generation: the standing quiz (prep's settled result, or a regen
+ * adopted mid-run). Still flying: wait up to the bound, then the FRESH
+ * local quiz for this attempt — never the previous attempt's questions.
+ * Failed: the fresh local quiz at once. Never starts a new generation:
+ * the run start owns kick-off; this only reads the attempt's slot.
+ */
+export async function takeAttemptQuiz(
+  marker: Marker,
+  standing: GeneratedQuiz,
+  pending: Promise<GeneratedQuiz> | null,
+  opts: TakeAttemptQuizOptions = {},
+): Promise<GeneratedQuiz> {
+  if (!pending) return standing;
+  try {
+    return await withTimeout(
+      pending,
+      opts.quizTimeoutMs ?? QUIZ_TAKE_TIMEOUT_MS,
+      "Attempt quiz",
+    );
+  } catch {
+    return buildQuizLocally(marker, opts);
+  }
+}
