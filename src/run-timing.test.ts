@@ -16,6 +16,7 @@ vi.mock("./narrator.js", () => ({
   narrationGeneration: () => mockState.gen,
   estimateNarrationS: () => mockState.span,
   stopNarration: stopNarrationMock,
+  primeNarration: () => {},
 }));
 
 type Listener = (e: never) => void;

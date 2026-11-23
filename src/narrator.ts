@@ -312,18 +312,21 @@ function speakWeb(text: string, onend: () => void): void {
   } catch {
     // No speech engine — the chunk attempts below still resolve.
   }
-  // Resolve the session voice once per narration: every chunk below
-  // shares it. A stop landing mid-resolve still wins via the generation
-  // check — the stale queue speaks nothing and resolves promptly.
+  // Resolve the session voice once per narration — but never let chunk 1
+  // wait for it: on Android builds where `voiceschanged` never fires
+  // promptly, resolve-then-speak stalls the whole fallback in silence.
+  // Chunk 1 speaks at once with the engine default voice; the resolved
+  // session voice applies from chunk 2 onward — or to chunk 1 as well
+  // when resolution already landed before it starts. The fast paths in
+  // `resolveNarrationVoice` populate the cache synchronously, so the
+  // snapshot below already holds the voice whenever the list was ready.
   void resolveNarrationVoice().then((voice) => {
-    if (gen !== narrationGen) {
-      onend();
-      return;
-    }
-    speakQueue(voice);
+    sessionVoice = voice;
   });
+  let sessionVoice: SpeechSynthesisVoice | null | undefined = cachedVoice;
+  speakQueue();
   return;
-  function speakQueue(voice: SpeechSynthesisVoice | null): void {
+  function speakQueue(): void {
     let index = 0;
     let done = false;
     const finish = (): void => {
@@ -354,8 +357,10 @@ function speakWeb(text: string, onend: () => void): void {
       }
       try {
         const utter = new SpeechSynthesisUtterance(chunks[index]);
-        // A null voice leaves the utterance unset: the engine default
-        // speaks, exactly today's behavior when no voices are available.
+        // An unset session voice (still resolving, or none available)
+        // leaves the utterance unset: the engine default speaks, exactly
+        // today's behavior when no voices are available.
+        const voice = sessionVoice ?? null;
         if (voice) utter.voice = voice;
         utter.rate = NARRATION_RATE;
         utter.pitch = NARRATION_PITCH;
@@ -405,7 +410,8 @@ export async function narrate(
     // here would speak the dead run's script over the new run's voice.
     if (gen !== narrationGen) return kind;
     if (played) return kind;
-    // Missing, unloadable, or errored file: Web Speech covers the run.
+    // Missing, unloadable, errored, or never-starting file: Web Speech
+    // covers the run — a stalled element must never hold it silent.
     await speakWebTracked(text);
     return "web-speech";
   }
@@ -425,12 +431,82 @@ interface ActiveFile {
 let activeFile: ActiveFile | null = null;
 
 /**
- * Play a pre-generated narration file. Resolves true when the clip
- * played to its `ended` event (or hit the duration cap); false when the
- * file failed — missing, unloadable, mid-play error, rejected play —
- * so the caller falls back to Web Speech. A stale wait (a stop landed
- * mid-play) also resolves false, but the caller checks the generation
- * first and stays silent instead of falling back.
+ * The run's one narration element, owned here. Created on the player's
+ * tap (`primeNarration`) — or lazily by `playFile` when no tap primed
+ * it — and reused across runs, so the tap-blessed element is the one
+ * that sounds. Never more than one file voice at a time.
+ */
+let sharedAudio: HTMLAudioElement | null = null;
+
+function ensureSharedAudio(): HTMLAudioElement | null {
+  if (sharedAudio) return sharedAudio;
+  try {
+    sharedAudio = new Audio();
+    return sharedAudio;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gesture priming: call synchronously inside the player's tap on "Carry
+ * the torch — play the run" (and the retry tap). Points the shared
+ * narration element at the marker's file and `play()`s it while the
+ * tap's user activation is fresh, then pauses it back at 0 — the
+ * in-gesture `play()` call is what blesses the element on strict
+ * autoplay policies, and the run's `playFile` starts it audibly right
+ * after. A no-op when the marker has no file (the Web Speech path is
+ * used as today) or a file is already sounding.
+ */
+export function primeNarration(markerId: string | undefined): void {
+  if (activeFile) return;
+  const url = narrationFileUrl(markerId);
+  if (!url || !canPlayAudio()) return;
+  const audio = ensureSharedAudio();
+  if (!audio) return;
+  try {
+    audio.src = url;
+  } catch {
+    return;
+  }
+  try {
+    audio.currentTime = 0;
+  } catch {
+    // Not seekable yet — playFile re-seeks before sounding.
+  }
+  try {
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      // The immediate pause below can reject the prime's play; a
+      // policy-blocked prime just means the fallback covers the run.
+      playPromise.catch(() => {});
+    }
+  } catch {
+    // Policy-blocked: the Web Speech fallback covers the run as today.
+  }
+  // Pause at once, back at 0: pausing synchronously (rather than on
+  // settle) also keeps a late prime-settle from pausing real playback.
+  try {
+    audio.pause();
+  } catch {
+    // Never sounded — nothing to quiet.
+  }
+  try {
+    audio.currentTime = 0;
+  } catch {
+    // playFile re-seeks before sounding.
+  }
+}
+
+/**
+ * Play a pre-generated narration file through the shared narration
+ * element. Resolves true when the clip played to its `ended` event (or
+ * hit the duration cap, or froze mid-play after starting); false when
+ * the file failed — missing, unloadable, mid-play error, rejected
+ * play, or never actually starting — so the caller falls back to Web
+ * Speech. A stale wait (a stop landed mid-play) also resolves false,
+ * but the caller checks the generation first and stays silent instead
+ * of falling back.
  */
 function playFile(
   url: string,
@@ -451,19 +527,70 @@ function playFile(
     }
     orphan.finish(true);
   }
+  // The run sounds through the shared narration element — the same one
+  // the player's tap primed — restarted at the clip's head.
+  const audio = ensureSharedAudio();
+  if (!audio) return Promise.resolve(false);
+  try {
+    audio.src = url;
+  } catch {
+    return Promise.resolve(false);
+  }
+  try {
+    audio.currentTime = 0;
+  } catch {
+    // Not seekable before load — the clip still starts at its head.
+  }
   return new Promise<boolean>((resolve) => {
-    let audio: HTMLAudioElement;
-    try {
-      audio = new Audio(url);
-    } catch {
-      resolve(false);
-      return;
-    }
     let settled = false;
+    // Real-playback evidence: the `playing` event plus observed clock
+    // progress. Either proves the file actually sounds.
+    let playingFired = false;
+    let lastTime = 0;
+    let lastAdvanceAt = Date.now();
+    const readTime = (): number => {
+      try {
+        const t = audio.currentTime;
+        return typeof t === "number" ? t : 0;
+      } catch {
+        return 0;
+      }
+    };
+    const isPaused = (): boolean => {
+      try {
+        return audio.paused !== false;
+      } catch {
+        return true;
+      }
+    };
+    const noteProgress = (): void => {
+      lastTime = readTime();
+      lastAdvanceAt = Date.now();
+    };
+    const onPlaying = (): void => {
+      playingFired = true;
+      noteProgress();
+    };
+    const onTimeUpdate = (): void => {
+      if (readTime() > lastTime) noteProgress();
+    };
+    const unlisten = (): void => {
+      try {
+        if (typeof audio.removeEventListener === "function") {
+          audio.removeEventListener("playing", onPlaying);
+          audio.removeEventListener("timeupdate", onTimeUpdate);
+        }
+      } catch {
+        // Listeners never attached — nothing to drop.
+      }
+    };
     const finish = (played: boolean): void => {
       if (settled) return;
       settled = true;
       clearTimeout(capId);
+      clearTimeout(watchdogId);
+      clearInterval(stallId);
+      unlisten();
       audio.onended = null;
       audio.onerror = null;
       if (activeFile?.finish === finish) activeFile = null;
@@ -473,13 +600,64 @@ function playFile(
     // `ended`: cap the wait at the clip length plus a tail and end the
     // run without a fallback voice doubling the file.
     const capId = setTimeout(() => finish(true), narrationCapMs(markerId));
+    // Stall watchdog: a policy-blocked or suspended element loads but
+    // never starts — no `playing`, no clock, still paused. Riding the
+    // duration cap in that state is a silent run, so fail fast into the
+    // Web Speech fallback instead. A genuinely playing file — the event
+    // fired, or real clock progress with the element unpaused — never
+    // trips it.
+    const watchdogId = setTimeout(() => {
+      if (settled) return;
+      if (playingFired || (readTime() > 0 && !isPaused())) return;
+      try {
+        audio.pause();
+      } catch {
+        // Never sounded — finishing below still ends the wait.
+      }
+      finish(false);
+    }, 2000);
+    // Mid-play stall monitor: a file that started and then froze (no
+    // clock progress for ~4 s while not ended) ends the run instead of
+    // holding it silent to the cap. Settled as ended — the file already
+    // sounded, so no fallback voice doubles it.
+    const stallId = setInterval(() => {
+      if (settled) return;
+      if (!playingFired && lastTime <= 0) return;
+      let ended = false;
+      try {
+        ended = audio.ended === true;
+      } catch {
+        // Unreadable state — leave the cap as the backstop.
+      }
+      if (ended) return;
+      if (readTime() > lastTime) {
+        noteProgress();
+        return;
+      }
+      if (Date.now() - lastAdvanceAt >= 4000) {
+        try {
+          audio.pause();
+        } catch {
+          // Frozen already — finishing below still ends the wait.
+        }
+        finish(true);
+      }
+    }, 1000);
     activeFile = { audio, capId, finish };
     audio.onended = () => finish(true);
     audio.onerror = () => finish(false);
     try {
-      const started = audio.play();
-      if (started && typeof started.catch === "function") {
-        void started.then(
+      if (typeof audio.addEventListener === "function") {
+        audio.addEventListener("playing", onPlaying);
+        audio.addEventListener("timeupdate", onTimeUpdate);
+      }
+    } catch {
+      // Event-less element: the clock reads still guard the wait.
+    }
+    try {
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        void playPromise.then(
           () => {
             // A stop that landed between `play()` and its grant still
             // wins: re-pause the stale starter so it never sounds.
@@ -524,11 +702,21 @@ export function stopNarration(): void {
   if (activeFile) {
     const file = activeFile;
     activeFile = null;
-    try {
-      file.audio.pause();
-    } catch {
-      // Already stopped — finishing below still ends the wait.
-    }
     file.finish(false);
+  }
+  // Pause and reset the shared element itself — the file voice above
+  // sounds through it — so a primed-but-unplayed run and a stopped run
+  // alike never leak audio into the next run.
+  if (sharedAudio) {
+    try {
+      sharedAudio.pause();
+    } catch {
+      // Already stopped.
+    }
+    try {
+      sharedAudio.currentTime = 0;
+    } catch {
+      // Unseekable — playFile re-seeks before sounding.
+    }
   }
 }

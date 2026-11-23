@@ -3,10 +3,13 @@ import { DEMO_MARKERS } from "./markers.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "./types.js";
 import { mountGame, type RunContext } from "./views/game-view.js";
 
-const { narrateMock, stopNarrationMock } = vi.hoisted(() => ({
-  narrateMock: vi.fn(async () => "web-speech"),
-  stopNarrationMock: vi.fn(),
-}));
+const { narrateMock, stopNarrationMock, primeNarrationMock } = vi.hoisted(
+  () => ({
+    narrateMock: vi.fn(async () => "web-speech"),
+    stopNarrationMock: vi.fn(),
+    primeNarrationMock: vi.fn(),
+  }),
+);
 
 vi.mock("./narrator.js", () => ({
   narratorKind: () => "web-speech",
@@ -14,6 +17,7 @@ vi.mock("./narrator.js", () => ({
   narrationGeneration: () => 0,
   estimateNarrationS: () => 35,
   stopNarration: stopNarrationMock,
+  primeNarration: primeNarrationMock,
 }));
 
 type Listener = (e: never) => void;
@@ -256,6 +260,19 @@ describe("game run without music", () => {
     // Quitting runs cleanup, which stops the voice — leaving mid-run
     // never leaves a narration behind.
     expect(stopNarrationMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("primes the narration element inside the retry tap", () => {
+    const h = mountedSilence();
+    const marker = DEMO_MARKERS[0] as Marker;
+    expect(h.runFramesUntilSettled()).toBe("crashed");
+    // Mounting narrates without priming (no gesture at mount); the retry
+    // tap re-blesses the shared element for the new run's narration.
+    expect(primeNarrationMock).not.toHaveBeenCalled();
+    h.clickRetry();
+    expect(primeNarrationMock).toHaveBeenCalledTimes(1);
+    expect(primeNarrationMock).toHaveBeenCalledWith(marker.id);
+    expect(h.runFramesUntilSettled()).toBe("crashed");
   });
 
   it("the run itself still advances and crashes honestly", () => {

@@ -50,10 +50,17 @@ function deferred<T>(): {
 interface FakeAudio {
   src: string;
   events: string[];
+  paused: boolean;
+  currentTime: number;
+  ended: boolean;
   onended: (() => void) | null;
   onerror: (() => void) | null;
   end: () => void;
   fail: () => void;
+  /** Fire `playing`, as a genuinely starting element does. */
+  firePlaying: () => void;
+  /** Advance the clock by `dt` seconds, firing `timeupdate`. */
+  advance: (dt: number) => void;
 }
 
 interface FileAudioSpy {
@@ -62,15 +69,19 @@ interface FileAudioSpy {
   plays: Array<() => Promise<void>>;
 }
 
-/** Stub `Audio`: the test ends or fails each clip by hand. */
+/** Stub `Audio`: the test ends, fails, or starts each clip by hand. */
 function stubFileAudio(spy: FileAudioSpy): void {
   vi.stubGlobal(
     "Audio",
     class {
       src: string;
       events: string[] = [];
+      paused = true;
+      currentTime = 0;
+      ended = false;
       onended: (() => void) | null = null;
       onerror: (() => void) | null = null;
+      private listeners = new Map<string, Set<() => void>>();
       private behavior: () => Promise<void>;
       constructor(src?: string) {
         this.src = src ?? "";
@@ -78,18 +89,37 @@ function stubFileAudio(spy: FileAudioSpy): void {
           spy.plays[spy.elements.length] ?? (() => Promise.resolve());
         spy.elements.push(this as unknown as FakeAudio);
       }
+      addEventListener(type: string, fn: () => void): void {
+        const set = this.listeners.get(type) ?? new Set<() => void>();
+        set.add(fn);
+        this.listeners.set(type, set);
+      }
+      removeEventListener(type: string, fn: () => void): void {
+        this.listeners.get(type)?.delete(fn);
+      }
       play(): Promise<void> {
         this.events.push("play");
+        this.paused = false;
         return this.behavior();
       }
       pause(): void {
         this.events.push("pause");
+        this.paused = true;
       }
       end(): void {
+        this.ended = true;
         this.onended?.();
       }
       fail(): void {
         this.onerror?.();
+      }
+      firePlaying(): void {
+        this.paused = false;
+        for (const fn of [...(this.listeners.get("playing") ?? [])]) fn();
+      }
+      advance(dt: number): void {
+        this.currentTime += dt;
+        for (const fn of [...(this.listeners.get("timeupdate") ?? [])]) fn();
       }
     },
   );
@@ -330,7 +360,7 @@ describe("narration file playback", () => {
     expect(web.spoken).toEqual([]);
   });
 
-  it("a stalled clip ends the run at the duration cap, without fallback", async () => {
+  it("a started clip that never ends still ends the run at the duration cap, without fallback", async () => {
     vi.useFakeTimers();
     try {
       const files = newFileSpy();
@@ -342,9 +372,93 @@ describe("narration file playback", () => {
       const p = narrate("the script", "la-01");
       await vi.advanceTimersByTimeAsync(0);
       expect(files.elements).toHaveLength(1);
-      // No `ended`, no error — the wait must not hang past the cap, and
-      // the cap must not double the file with a fallback voice.
-      await vi.advanceTimersByTimeAsync(125000);
+      // The clip genuinely starts: `playing` fires and the clock runs.
+      files.elements[0]?.firePlaying();
+      // A healthy-but-endless clip keeps the clock advancing, so only
+      // the duration cap ends the wait — no watchdog, no stall trip —
+      // and the cap never doubles the file with a fallback voice.
+      for (let t = 0; t < 125000; t += 1000) {
+        files.elements[0]?.advance(1);
+        await vi.advanceTimersByTimeAsync(1000);
+      }
+      await expect(p).resolves.toBe("narration-file");
+      expect(web.spoken).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a never-starting element fails fast into Web Speech (stall watchdog)", async () => {
+    vi.useFakeTimers();
+    try {
+      const files = newFileSpy();
+      stubFileAudio(files);
+      const web = newWebSpy();
+      stubAutoSpeech(web);
+      const { narrate } = await import("./narrator.js");
+
+      const p = narrate("the script", "la-01");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(files.elements).toHaveLength(1);
+      // Granted play(), but the suspended phone element never starts:
+      // no `playing`, clock stuck at 0, still paused.
+      const el = files.elements[0];
+      if (!el) throw new Error("audio never loaded");
+      el.paused = true;
+      // The watchdog fails the file ~2 s in — long before the ~43 s
+      // duration cap — and the Web Speech fallback covers the run.
+      await vi.advanceTimersByTimeAsync(2100);
+      await expect(p).resolves.toBe("web-speech");
+      expect(web.spoken).toEqual(["the script"]);
+      expect(el.events).toEqual(["play", "pause"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a started-then-frozen clip ends the run instead of holding it silent", async () => {
+    vi.useFakeTimers();
+    try {
+      const files = newFileSpy();
+      stubFileAudio(files);
+      const web = newWebSpy();
+      stubManualSpeech(web);
+      const { narrate } = await import("./narrator.js");
+
+      const p = narrate("the script", "la-01");
+      await vi.advanceTimersByTimeAsync(0);
+      files.elements[0]?.firePlaying();
+      files.elements[0]?.advance(2);
+      // Freeze: no further clock progress. ~4 s later the stall monitor
+      // ends the wait as ended — the file already sounded, so no
+      // fallback voice doubles it, and the run never rides to the cap.
+      await vi.advanceTimersByTimeAsync(5000);
+      await expect(p).resolves.toBe("narration-file");
+      expect(web.spoken).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a genuinely playing file never trips the watchdog", async () => {
+    vi.useFakeTimers();
+    try {
+      const files = newFileSpy();
+      stubFileAudio(files);
+      const web = newWebSpy();
+      stubManualSpeech(web);
+      const { narrate } = await import("./narrator.js");
+
+      const p = narrate("the script", "la-01");
+      await vi.advanceTimersByTimeAsync(0);
+      // Real playback state without the event: clock running, unpaused.
+      const el = files.elements[0];
+      if (!el) throw new Error("audio never loaded");
+      el.currentTime = 1.5;
+      await vi.advanceTimersByTimeAsync(10000);
+      // Still the file's run: no fallback, no resolve — then `ended`.
+      expect(web.spoken).toEqual([]);
+      el.end();
       await expect(p).resolves.toBe("narration-file");
       expect(web.spoken).toEqual([]);
     } finally {
@@ -384,17 +498,19 @@ describe("narration stop (generation token)", () => {
     const p1 = narrate("dead run script", "la-01");
     await waitFor(() => files.elements.length === 1, "first audio");
     stopNarration();
-    const p2 = narrate("new run script", "la-01");
-    await waitFor(() => files.elements.length === 2, "restart audio");
-    // Crash timing: the dead run's `ended` fires AFTER the restart.
-    files.elements[0]?.end();
     await expectPrompt(p1, "stale narrate");
-    files.elements[1]?.end();
+    // One shared element across runs: the restart replays it instead of
+    // building a second element.
+    const p2 = narrate("new run script", "la-01");
+    const plays = (): number =>
+      files.elements[0]?.events.filter((e) => e === "play").length ?? 0;
+    await waitFor(() => plays() === 2, "restart play");
+    expect(files.elements).toHaveLength(1);
+    files.elements[0]?.end();
     await expect(expectPrompt(p2, "restart narrate")).resolves.toBe(
       "narration-file",
     );
-    expect(files.elements[0]?.events).toEqual(["play", "pause"]);
-    expect(files.elements[1]?.events).toEqual(["play"]);
+    expect(files.elements[0]?.events).toEqual(["play", "pause", "play"]);
   });
 
   it("stays silent when a stopped file errors (no fallback speech)", async () => {
@@ -451,11 +567,15 @@ describe("narration stop (generation token)", () => {
     const p1 = narrate("orphaned script", "la-01");
     await waitFor(() => files.elements.length === 1, "first audio");
     const p2 = narrate("new run script", "la-01");
-    await waitFor(() => files.elements.length === 2, "second audio");
-    expect(files.elements[0]?.events).toEqual(["play", "pause"]);
-    files.elements[0]?.end();
+    const plays = (): number =>
+      files.elements[0]?.events.filter((e) => e === "play").length ?? 0;
+    await waitFor(() => plays() === 2, "second play");
+    // One shared element: the orphan is paused, then the newer run
+    // replays the same element from the clip's head.
+    expect(files.elements).toHaveLength(1);
+    expect(files.elements[0]?.events).toEqual(["play", "pause", "play"]);
     await expectPrompt(p1, "orphaned narrate");
-    files.elements[1]?.end();
+    files.elements[0]?.end();
     await expect(expectPrompt(p2, "superseding narrate")).resolves.toBe(
       "narration-file",
     );
@@ -474,6 +594,91 @@ describe("narration stop (generation token)", () => {
     stopNarration();
     await expectPrompt(p, "stopped web narrate");
     expect(web.cancelled).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("narration gesture priming (shared element)", () => {
+  it("primes the marker's file in the tap: one play, paused back at 0", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const { primeNarration } = await import("./narrator.js");
+
+    primeNarration("la-01");
+    expect(files.elements).toHaveLength(1);
+    const el = files.elements[0];
+    if (!el) throw new Error("prime created no element");
+    expect(el.src.endsWith("/narration/la-01.mp3")).toBe(true);
+    expect(el.events).toEqual(["play", "pause"]);
+    expect(el.paused).toBe(true);
+    expect(el.currentTime).toBe(0);
+  });
+
+  it("reuses the one shared element across priming and runs", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const { narrate, primeNarration, stopNarration } =
+      await import("./narrator.js");
+    const plays = (): number =>
+      files.elements[0]?.events.filter((e) => e === "play").length ?? 0;
+
+    primeNarration("la-01");
+    const p1 = narrate("first run script", "la-01");
+    await waitFor(() => plays() === 2, "first run play");
+    files.elements[0]?.end();
+    await expect(expectPrompt(p1, "first primed narrate")).resolves.toBe(
+      "narration-file",
+    );
+    stopNarration();
+    primeNarration("la-01");
+    const p2 = narrate("second run script", "la-01");
+    await waitFor(() => plays() === 4, "second run play");
+    files.elements[0]?.end();
+    await expect(expectPrompt(p2, "second primed narrate")).resolves.toBe(
+      "narration-file",
+    );
+    // Prime, run, prime, run — still a single audio element.
+    expect(files.elements).toHaveLength(1);
+    expect(files.elements[0]?.events).toEqual([
+      "play",
+      "pause",
+      "play",
+      "pause",
+      "play",
+      "pause",
+      "play",
+    ]);
+  });
+
+  it("priming without a file is a no-op; the run uses Web Speech", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const web = newWebSpy();
+    stubAutoSpeech(web);
+    const { narrate, primeNarration } = await import("./narrator.js");
+
+    primeNarration("xx-99");
+    primeNarration(undefined);
+    expect(files.elements).toHaveLength(0);
+    await expect(narrate("the script", "xx-99")).resolves.toBe("web-speech");
+    expect(files.elements).toHaveLength(0);
+    expect(web.spoken).toEqual(["the script"]);
+  });
+
+  it("stopNarration pauses and resets the primed element", async () => {
+    const files = newFileSpy();
+    stubFileAudio(files);
+    const { primeNarration, stopNarration } = await import("./narrator.js");
+
+    primeNarration("la-01");
+    const el = files.elements[0];
+    if (!el) throw new Error("prime created no element");
+    // Simulate a prime whose play actually sounded a moment.
+    el.currentTime = 3;
+    el.paused = false;
+    stopNarration();
+    expect(el.paused).toBe(true);
+    expect(el.currentTime).toBe(0);
+    expect(el.events).toEqual(["play", "pause", "pause"]);
   });
 });
 
@@ -827,6 +1032,58 @@ describe("narration voice preference order", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("speaks chunk 1 at once on the default voice when voices resolve late", async () => {
+    const google = googleUs();
+    let list: SpeechSynthesisVoice[] = [];
+    const handlers: Array<() => void> = [];
+    const utterances: Array<{
+      text: string;
+      voice: unknown;
+      onend: (() => void) | null;
+      onerror: (() => void) | null;
+    }> = [];
+    vi.stubGlobal("speechSynthesis", {
+      cancel: vi.fn(),
+      speak: vi.fn((u) => utterances.push(u)),
+      getVoices: () => list,
+      addEventListener: vi.fn((_t: string, h: () => void) => {
+        handlers.push(h);
+      }),
+    });
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        text: string;
+        voice: unknown = undefined;
+        rate = 0;
+        pitch = 0;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        constructor(text: string) {
+          this.text = text;
+        }
+      },
+    );
+    const { narrate } = await import("./narrator.js");
+    const p = narrate(CHUNK_TRIO, "xx-99");
+    // Chunk 1 speaks immediately — before any voiceschanged — on the
+    // engine default voice.
+    await waitFor(() => utterances.length === 1, "first chunk");
+    expect(utterances[0]?.voice).toBeUndefined();
+    // Voices land while chunk 1 speaks; chunks 2+ use the resolved one.
+    list = [samsung(), google];
+    for (const h of handlers.splice(0)) h();
+    await new Promise((r) => setTimeout(r, 0));
+    utterances[0]?.onend?.();
+    await waitFor(() => utterances.length === 2, "second chunk");
+    expect(utterances[1]?.voice).toBe(google);
+    utterances[1]?.onend?.();
+    await waitFor(() => utterances.length === 3, "third chunk");
+    expect(utterances[2]?.voice).toBe(google);
+    utterances[2]?.onend?.();
+    await expectPrompt(p, "late-voice narrate");
   });
 
   it("applies the chosen voice, rate, and pitch to every chunk", async () => {

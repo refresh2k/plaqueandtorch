@@ -27,6 +27,7 @@ import {
   narrate,
   narrationGeneration,
   narratorKind,
+  primeNarration,
   stopNarration,
 } from "../narrator.js";
 import { ERA_LABELS } from "../era.js";
@@ -275,6 +276,9 @@ export function mountGame(
   retryBtn.addEventListener("click", () => {
     stopNarration();
     runBacks++;
+    // Re-bless the narration element inside the retry gesture before
+    // the new run's narration starts.
+    primeNarration(run.marker.id);
     startRun();
   });
   root.querySelector("#game-quit")!.addEventListener("click", () => {

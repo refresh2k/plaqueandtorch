@@ -7,6 +7,7 @@
  * Tapping the plaque pops it big full-screen (tarot-card style), fitted at
  * the larger size; it stays up until dismissed — reading takes time.
  */
+import { primeNarration } from "../narrator.js";
 import { generateQuiz } from "../quiz.js";
 import { writeStory } from "../story.js";
 import { stripMarkdown } from "../story.js";
@@ -172,6 +173,9 @@ export function mountPlaque(
 
   root.querySelector("#plaque-back")!.addEventListener("click", onBack);
   root.querySelector("#plaque-play")!.addEventListener("click", () => {
+    // Bless the run's narration element inside the tap: the game view
+    // mounts (and narrates) asynchronously after prep, outside gesture.
+    primeNarration(marker.id);
     void prepPromise.then(onPlay);
   });
 }
