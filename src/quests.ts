@@ -123,6 +123,18 @@ export function questProgress(
   return { done, total: quest.markerIds.length, nextId, complete: done === quest.markerIds.length };
 }
 
+/**
+ * Pickable quests: every quest with at least one unconquered marker.
+ * A quest whose markers are ALL conquered (questProgress complete — the
+ * same completion state that mints the reward card and fires card-art
+ * generation in the conquered view) leaves the pickable list. Partially
+ * completed quests stay. The collection shelf is untouched: it reads
+ * progress.cards / completedAt directly, never this filter.
+ */
+export function pickableQuests(quests: Quest[], conquered: string[]): Quest[] {
+  return quests.filter((q) => !questProgress(q, conquered).complete);
+}
+
 export function questDominantEra(
   quest: Quest,
   lookup: (id: string) => Marker | undefined,

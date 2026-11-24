@@ -46,7 +46,7 @@ import {
 } from "../map-focus.js";
 import { countyLabel, getMarker } from "../markers.js";
 import { activeMarkers, activeMarkerSet } from "../marker-sets.js";
-import { groupQuestsVisibleOnly, mergeQuests, questProgress } from "../quests.js";
+import { groupQuestsVisibleOnly, mergeQuests, pickableQuests, questProgress } from "../quests.js";
 import { HIGHWAYS, RIVERS } from "../data/us-detail.js";
 import { GREAT_LAKES, STATE_BORDERS, US_LAND } from "../data/us-geometry.js";
 import type { GameProgress, Marker, Quest } from "../types.js";
@@ -950,7 +950,17 @@ export function renderQuests(
       conquer markers to push the light outward and new chains will surface.</p>`;
     return;
   }
-  root.innerHTML = progress.quests
+  // Fully-conquered chains leave the pickable list. This sits at
+  // presentation: every render filters the CURRENT grouping (mount
+  // regroups, cloud regroups, post-conquer refreshes), so a completed
+  // chain never reappears no matter what a map open produces.
+  const pickable = pickableQuests(progress.quests, progress.conquered);
+  if (pickable.length === 0) {
+    root.innerHTML = `<p class="progress-line">Nothing left to chase here —
+      every chain in sight is complete. Explore the map to reveal more quests.</p>`;
+    return;
+  }
+  root.innerHTML = pickable
     .map((q) => {
       const qp = questProgress(q, progress.conquered);
       const selected = hooks.selectedId === q.id;
