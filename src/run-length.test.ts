@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRun, PLAYER_X, stepRun, type RunState } from "./engine.js";
-import { RUN_BACKSTOP_S } from "./game-config.js";
+import { NARRATION_END_TAIL_S, RUN_BACKSTOP_S } from "./game-config.js";
 import { getMarker } from "./markers.js";
 import { estimateNarrationS } from "./narrator.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "./types.js";
@@ -8,8 +8,8 @@ import { mountGame, type RunContext } from "./views/game-view.js";
 
 // Regression: James's ms-09 (Bluff Park, Natchez) run cut the 43.01 s
 // narration off mid-sentence at 35 s. The run must last as long as the
-// narration: a ~43 s file gets a ~45 s run that sails past 35 s and
-// ends when the narration promise resolves.
+// narration plus the end tail: a ~43 s file gets a ~45 s run that sails
+// past 35 s and reaches the quiz ~1 s after the narration resolves.
 
 describe("run lasts as long as the narration (ms-09 regression)", () => {
   it("sizes ms-09 from its 43.01 s file, not the word count", () => {
@@ -310,8 +310,8 @@ const flush = async (): Promise<void> => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-describe("ms-09 game-view run (file-sized span, narration finish)", () => {
-  it("runs past 35 s and ends when the narration resolves", async () => {
+describe("ms-09 game-view run (file-sized span, narration finish + tail)", () => {
+  it("runs past 35 s and ends ~1 s after the narration resolves", async () => {
     const h = mountLengthGame();
     lengthHarnesses.push(h);
     // The file sizes the span (43.01 + 2 tail), not the 12-word script.
@@ -324,11 +324,18 @@ describe("ms-09 game-view run (file-sized span, narration finish)", () => {
     expect(h.runT()).toBeGreaterThan(35);
     expect(h.status()).toBe("running");
     expect(h.survivedCalls()).toBe(0);
-    // The narration ending — not a cap — finishes the run into the quiz.
+    // The narration ending — not a cap — finishes the run into the quiz,
+    // after the tail: total length is audio duration plus the tail.
     h.rigStars(17, 20);
+    const tAtResolve = h.runT();
     h.narrations[0]!.resolve("narration-file");
+    await flush();
+    expect(h.survivedCalls()).toBe(0);
+    expect(h.status()).toBe("running");
+    h.runFrames(25);
     await flush();
     expect(h.survivedCalls()).toBe(1);
     expect(h.status()).toBe("running");
+    expect(h.runT() - tAtResolve).toBeCloseTo(NARRATION_END_TAIL_S, 1);
   });
 });

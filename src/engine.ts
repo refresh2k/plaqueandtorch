@@ -274,6 +274,20 @@ export function passesStarThreshold(collected: number, total: number): boolean {
   return collected / total >= STAR_PASS_RATE;
 }
 
+/** True when a star has reached the player: taken, or missed-but-presented. */
+function isPresentedStar(s: Star): boolean {
+  return s.x - PLAYER_X <= STAR_COLLECT_R;
+}
+
+/**
+ * Stars presented so far: at or behind the pickup line. Non-mutating —
+ * the end-of-narration tail snapshots this the instant the voice stops,
+ * so stars that scroll in during the extra second never join the total.
+ */
+export function countPresentedStars(state: RunState): number {
+  return state.stars.filter(isPresentedStar).length;
+}
+
 /**
  * Score the run at story end. Stars still ahead of the player never got
  * a chance — the story ended before the track did — so they drop out of
@@ -281,9 +295,7 @@ export function passesStarThreshold(collected: number, total: number): boolean {
  * the quiz. Mutates the star list, returns true on a pass.
  */
 export function evaluateStoryEnd(state: RunState): boolean {
-  state.stars = state.stars.filter(
-    (s) => s.x - PLAYER_X <= STAR_COLLECT_R,
-  );
+  state.stars = state.stars.filter(isPresentedStar);
   return passesStarThreshold(state.starsCollected, state.stars.length);
 }
 

@@ -45,6 +45,16 @@ export const RUN_BACKSTOP_S = 75;
 export const NARRATION_FILE_TAIL_S = 2;
 
 /**
+ * Grace play in seconds after the narration ends before the quiz appears:
+ * the story audio stops, the game plays on for this long, and only then
+ * does the run flip to the quiz. Unlike NARRATION_FILE_TAIL_S (which only
+ * sizes the track), this one delays the actual finish — and the score
+ * snapshots at narration end, so the extra second can never turn a pass
+ * into a fail.
+ */
+export const NARRATION_END_TAIL_S = 1;
+
+/**
  * Shortest sized run in seconds: even a one-line story gets a playable
  * track with a few obstacles. The narration still sets the finish line.
  */

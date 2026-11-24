@@ -5,16 +5,18 @@
  * quiz, crashing (or falling short) restarts the whole run.
  * Tap anywhere (or Space) to jump — the whole screen is the button.
  */
-import { STAR_PASS_RATE } from "../game-config.js";
+import { NARRATION_END_TAIL_S, STAR_PASS_RATE } from "../game-config.js";
 import {
   enterRunFocus,
   releaseRunFocusThenScroll,
   type RunFocus,
 } from "../run-focus.js";
 import {
+  countPresentedStars,
   createRun,
   evaluateStoryEnd,
   jump,
+  passesStarThreshold,
   preloadRunnerSprite,
   renderRun,
   stepRun,
@@ -135,6 +137,15 @@ export function mountGame(
   let last = 0;
   let silentRun = false;
   let cleaned = false;
+  // End-of-narration tail: when the voice stops, the score snapshots and
+  // the run plays on NARRATION_END_TAIL_S before the quiz — transition
+  // grace, never a second exam. A pass at narration end stays a pass:
+  // stars presented during the tail never join the total, and a crash
+  // during the tail plays through instead of failing the run.
+  let tailEndsAt: number | null = null;
+  let tailPassed = false;
+  let tailCollected = 0;
+  let tailTotal = 0;
   // Fresh quiz per attempt: the plaque prepped this run's quiz, and every
   // retry regenerates in the background while the run plays — a retried
   // run never quizzes the questions the player just saw. `attemptQuiz`
@@ -334,14 +345,23 @@ export function mountGame(
    * Score the run at story end (or the 75 s backstop, only when the
    * narration never finishes): the quiz on a pass, the run-it-back
    * path on a shortfall. A crash owns its own ending — this only
-   * scores running/survived runs.
+   * scores running/survived runs. A tailed finish scores from the
+   * narration-end snapshot; untailed finishes (backstop, silent span)
+   * score live, as before.
    */
   const finishRun = (): void => {
     if (cleaned) return;
     if (state.status !== "running" && state.status !== "survived") return;
     cancelAnimationFrame(raf);
-    const passed = evaluateStoryEnd(state);
+    const tailed = tailEndsAt !== null;
+    const passed = tailed ? tailPassed : evaluateStoryEnd(state);
+    const collected = tailed ? tailCollected : state.starsCollected;
+    const total = tailed ? tailTotal : state.stars.length;
     updateHud();
+    if (tailed) {
+      starsEl.textContent =
+        `★ ${collected}/${total} · ${passPct}% to pass`;
+    }
     if (passed) {
       // The attempt's quiz is usually adopted long before the finish;
       // only a tap that beats generation holds the quiz screen briefly —
@@ -374,9 +394,23 @@ export function mountGame(
     renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H, sprite);
     failRun(
       "Short of stars — run it back ↓",
-      `Collected ${state.starsCollected}/${state.stars.length} — ` +
+      `Collected ${collected}/${total} — ` +
         `need ${passPct}%. Run it back — the story replays in full.`,
     );
+  };
+
+  /**
+   * The narration ended: snapshot the score NOW and play on for the tail
+   * before the quiz. The snapshot is the whole guardrail — the extra
+   * second of play can neither grow the star total nor fail the run.
+   */
+  const beginEndTail = (): void => {
+    if (cleaned) return;
+    if (state.status !== "running" && state.status !== "survived") return;
+    tailTotal = countPresentedStars(state);
+    tailCollected = state.starsCollected;
+    tailPassed = passesStarThreshold(tailCollected, tailTotal);
+    tailEndsAt = state.t + NARRATION_END_TAIL_S;
   };
 
   const startRun = (): void => {
@@ -389,6 +423,10 @@ export function mountGame(
     engageFocus();
     // Fresh seed every retry: the whole run replays, never the same lap.
     state = createRun(seed + runBacks * 7919, storyS);
+    tailEndsAt = null;
+    tailPassed = false;
+    tailCollected = 0;
+    tailTotal = 0;
     retryBtn.hidden = true;
     hint.textContent = JUMP_HINT;
     narrLine.textContent = storyQuote;
@@ -399,8 +437,10 @@ export function mountGame(
       // The run's finish line — but only for the narration this run
       // started: a stale resolve (gen moved on) belongs to a dead run.
       // Silent runs resolve at once and time out on their span instead.
+      // Voiced runs don't finish here anymore: the voice stopping starts
+      // the tail, and the tail ending finishes the run (see frame).
       if (gen !== narrationGeneration() || cleaned || silentRun) return;
-      finishRun();
+      beginEndTail();
     });
     last = performance.now();
     cancelAnimationFrame(raf);
@@ -412,9 +452,19 @@ export function mountGame(
     const dt = (now - last) / 1000;
     last = now;
     stepRun(state, dt);
+    if (tailEndsAt !== null && state.status === "crashed") {
+      // Tail grace: the narration-end snapshot owns the result, so a
+      // crash in the extra second plays through instead of failing it.
+      state.status = "running";
+    }
     renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H, sprite);
     updateHud();
     if (state.status === "running") {
+      // The narration ended one tail ago: the quiz appears now.
+      if (tailEndsAt !== null && state.t >= tailEndsAt) {
+        finishRun();
+        return;
+      }
       // Silent runs have no narration promise to end on: the sized
       // span is the finish line.
       if (silentRun && state.t >= state.targetS) {

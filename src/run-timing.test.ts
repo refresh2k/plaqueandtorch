@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PLAYER_X, type RunState } from "./engine.js";
+import { GROUND_Y, PLAYER_X, type RunState } from "./engine.js";
+import { NARRATION_END_TAIL_S } from "./game-config.js";
 import { DEMO_MARKERS } from "./markers.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "./types.js";
 import {
@@ -109,6 +110,8 @@ interface TimingHarness {
   runT: () => number;
   obstacleX: (i: number) => number;
   rigStars: (taken: number, presented: number) => void;
+  hoverAheadStars: (n: number) => void;
+  dropObstacleOnPlayer: () => void;
   clearObstacles: () => void;
   clickRetry: () => void;
   clock: () => string;
@@ -279,6 +282,30 @@ function mountGameWithTiming(opts: TimingMountOptions = {}): TimingHarness {
       });
       st.starsCollected = taken;
     },
+    hoverAheadStars: (n: number) => {
+      // Park n uncollected stars just ahead of the pickup line, high on
+      // the jump arc where the sprinting player can't collect them: the
+      // tail scrolls them into the presented set as uncollected misses.
+      const st = hook();
+      let placed = 0;
+      for (const s of st.stars) {
+        if (placed >= n) break;
+        if (s.x <= PLAYER_X + 1000) continue;
+        s.x = PLAYER_X + 100 + placed * 15;
+        s.y = GROUND_Y - 232;
+        s.taken = false;
+        placed++;
+      }
+    },
+    dropObstacleOnPlayer: () => {
+      hook().obstacles.push({
+        x: PLAYER_X - 10,
+        w: 30,
+        h: 50,
+        kind: 0,
+        passed: false,
+      });
+    },
     clearObstacles: () => {
       hook().obstacles = [];
     },
@@ -336,35 +363,87 @@ const flush = async (): Promise<void> => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
+/** Resolve a run's narration, then play out the end tail into the quiz. */
+const endNarration = async (h: TimingHarness, i = 0): Promise<void> => {
+  h.narrations[i]!.resolve("web-speech");
+  await flush();
+  // 25 frames × 0.05 s clear the 1 s tail; spare frames no-op.
+  h.runFrames(25);
+  await flush();
+};
+
 describe("run timed to the narration", () => {
-  it("ends the run when the narration promise resolves — no silent tail", async () => {
+  it("plays ~1 s past the narration end, then reaches the quiz", async () => {
+    expect(NARRATION_END_TAIL_S).toBe(1);
     const h = mountedTiming();
     h.runFrames(20);
-    expect(h.status()).toBe("running");
-    const tAtResolve = h.runT();
+    h.clearObstacles();
     h.rigStars(17, 20);
+    const tAtResolve = h.runT();
     h.narrations[0]!.resolve("web-speech");
+    await flush();
+    // The quiz does NOT appear at narration end — the run plays on.
+    expect(h.survivedCalls()).toBe(0);
+    expect(h.status()).toBe("running");
+    expect(h.retryVisible()).toBe(false);
+    // Half a tail in: still playing, still no quiz.
+    h.runFrames(10);
+    expect(h.survivedCalls()).toBe(0);
+    expect(h.status()).toBe("running");
+    // Past the tail: the quiz appears, ~1 s after the voice stopped.
+    h.runFrames(15);
     await flush();
     expect(h.survivedCalls()).toBe(1);
     expect(h.retryVisible()).toBe(false);
-    // The run ended on the narration: zero run time passed since.
-    expect(h.runT()).toBe(tAtResolve);
+    expect(h.runT() - tAtResolve).toBeCloseTo(NARRATION_END_TAIL_S, 1);
+  });
+
+  it("stars presented during the tail can't turn a narration-end pass into a fail", async () => {
+    const h = mountedTiming();
+    h.runFrames(20);
+    h.clearObstacles();
+    h.rigStars(17, 20);
+    // 17/20 is exactly the 85% bar at narration end. Three more stars
+    // hover just ahead: the tail scrolls them into range uncollected,
+    // which would score 17/23 live — the snapshot holds the pass.
+    h.hoverAheadStars(3);
+    await endNarration(h);
+    expect(h.survivedCalls()).toBe(1);
+    expect(h.status()).toBe("running");
+    expect(h.retryVisible()).toBe(false);
+  });
+
+  it("a crash during the tail can't fail a run that passed at narration end", async () => {
+    const h = mountedTiming();
+    h.runFrames(20);
+    h.clearObstacles();
+    h.rigStars(17, 20);
+    h.narrations[0]!.resolve("web-speech");
+    await flush();
+    expect(h.status()).toBe("running");
+    expect(h.survivedCalls()).toBe(0);
+    h.dropObstacleOnPlayer();
+    h.runFrames(25);
+    await flush();
+    expect(h.survivedCalls()).toBe(1);
+    expect(h.status()).toBe("running");
+    expect(h.retryVisible()).toBe(false);
   });
 
   it("85% exactly reaches the quiz, below fails onto Run it back", async () => {
     const pass = mountedTiming();
     pass.runFrames(20);
+    pass.clearObstacles();
     pass.rigStars(17, 20);
-    pass.narrations[0]!.resolve("web-speech");
-    await flush();
+    await endNarration(pass);
     expect(pass.survivedCalls()).toBe(1);
     expect(pass.retryVisible()).toBe(false);
 
     const fail = mountedTiming();
     fail.runFrames(20);
+    fail.clearObstacles();
     fail.rigStars(16, 20);
-    fail.narrations[0]!.resolve("web-speech");
-    await flush();
+    await endNarration(fail);
     expect(fail.survivedCalls()).toBe(0);
     expect(fail.status()).toBe("failed");
     expect(fail.retryVisible()).toBe(true);
@@ -395,11 +474,11 @@ describe("run timed to the narration", () => {
     await flush();
     expect(h.status()).toBe("running");
     expect(h.survivedCalls()).toBe(0);
-    // The live run's own narration still ends it.
+    // The live run's own narration still ends it (after the tail).
     h.runFrames(10);
+    h.clearObstacles();
     h.rigStars(17, 20);
-    h.narrations[1]!.resolve("web-speech");
-    await flush();
+    await endNarration(h, 1);
     expect(h.survivedCalls()).toBe(1);
   });
 
@@ -488,9 +567,9 @@ describe("background attempt quiz (Run X8)", () => {
     // The flight lands mid-run and the run adopts it — no story-end wait.
     resolveQuiz(stubQuiz);
     await flush();
+    h.clearObstacles();
     h.rigStars(17, 20);
-    h.narrations[0]!.resolve("web-speech");
-    await flush();
+    await endNarration(h);
     expect(h.survivedCalls()).toBe(1);
     expect(h.survivedQuiz()).toBe(stubQuiz);
     expect(generateQuizMock).toHaveBeenCalledTimes(1);
@@ -502,9 +581,9 @@ describe("background attempt quiz (Run X8)", () => {
     expect(generateQuizMock).not.toHaveBeenCalled();
     h.runFrames(10);
     await flush();
+    h.clearObstacles();
     h.rigStars(17, 20);
-    h.narrations[0]!.resolve("web-speech");
-    await flush();
+    await endNarration(h);
     expect(h.survivedCalls()).toBe(1);
     expect(h.survivedQuiz()).toBe(readyQuiz);
     // The quiz screen only reads the slot — never a new generation.
@@ -517,10 +596,14 @@ describe("background attempt quiz (Run X8)", () => {
       gameOpts: { quizTimeoutMs: 20 },
     });
     h.runFrames(10);
+    h.clearObstacles();
     h.rigStars(17, 20);
-    const start = Date.now();
     h.narrations[0]!.resolve("web-speech");
     await flush();
+    // The tail plays first — the quiz wait starts when it ends.
+    expect(h.survivedCalls()).toBe(0);
+    const start = Date.now();
+    h.runFrames(25);
     // Held briefly on the flight — then the bound trips, never a hang.
     expect(h.hint()).toContain("Preparing fresh questions");
     expect(h.survivedCalls()).toBe(0);
@@ -574,9 +657,9 @@ describe("background attempt quiz (Run X8)", () => {
     h.runFrames(10);
     resolveFresh(stubQuiz);
     await flush();
+    h.clearObstacles();
     h.rigStars(17, 20);
-    h.narrations[0]!.resolve("web-speech");
-    await flush();
+    await endNarration(h);
     // Fresh quiz for the new attempt — not the failed run's questions.
     expect(h.survivedCalls()).toBe(1);
     expect(h.survivedQuiz()).toBe(stubQuiz);
@@ -616,8 +699,7 @@ describe("per-start quiz salt + late story adoption", () => {
     await flush();
     h.clearObstacles();
     h.rigStars(17, 20);
-    h.narrations[1]!.resolve("web-speech");
-    await flush();
+    await endNarration(h, 1);
     expect(h.survivedCalls()).toBe(1);
     expect(h.survivedQuiz()).toEqual(
       buildQuizLocally(marker, { attempt: 0, salt: "salt-b" }),
@@ -657,9 +739,9 @@ describe("per-start quiz salt + late story adoption", () => {
     });
     h.runFrames(10);
     await flush();
+    h.clearObstacles();
     h.rigStars(17, 20);
-    h.narrations[0]!.resolve("web-speech");
-    await flush();
+    await endNarration(h);
     // The adoption path end to end: the presented quiz is the fresh
     // flight's result for the retry's salt — not the failed quiz.
     expect(generateQuizMock).not.toHaveBeenCalled();
