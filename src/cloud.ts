@@ -17,7 +17,11 @@ import { getGenerativeModel } from "firebase/ai";
 import type { Marker, Quest, QuizQuestion } from "./types.js";
 import { linkCloudQuests, QUEST_LINK_MODEL } from "./cloud-quests.js";
 import { getQuotaAI, isQuotaConfigured } from "./quota-app.js";
-import { parseNanoQuiz } from "./quiz.js";
+import {
+  parseNanoQuiz,
+  quizVariationDirective,
+  type LocalQuizOptions,
+} from "./quiz.js";
 
 export class CloudNotReadyError extends Error {
   constructor(job: string) {
@@ -39,26 +43,35 @@ export async function linkQuestsInCloud(visible: Marker[]): Promise<Quest[]> {
   return linkCloudQuests(visible);
 }
 
-const CLOUD_QUIZ_PROMPT = (title: string, inscription: string): string =>
+export const CLOUD_QUIZ_PROMPT = (
+  title: string,
+  inscription: string,
+  opts: LocalQuizOptions = {},
+): string =>
   `Write exactly 2 multiple-choice quiz questions about this historical marker. ` +
   `Reply with ONLY a JSON array, no other text: ` +
   `[{"q":"...","options":["A","B","C","D"],"answer":0}] where answer is the correct option index 0-3.\n` +
-  `Title: ${title}\nInscription: ${inscription.slice(0, 2000)}`;
+  `Title: ${title}\nInscription: ${inscription.slice(0, 2000)}` +
+  quizVariationDirective(opts);
 
 /**
  * Cloud Flash fallback for the quiz when Nano is absent or unusable.
  * Wired into `generateQuiz` (Run Y) between Nano and the local
  * generator; throws on transport errors and unusable replies so the
- * caller falls through to the local generator.
+ * caller falls through to the local generator. The attempt + salt ride
+ * in the prompt (same directive as the Nano tier): without them the
+ * cloud returns its canonical questions for the inscription on every
+ * attempt, and no retry ever varies.
  */
 export async function generateQuizInCloud(
   marker: Marker,
+  opts: LocalQuizOptions = {},
 ): Promise<QuizQuestion[]> {
   ready("Cloud quiz fallback");
   const { ai } = getQuotaAI();
   const model = getGenerativeModel(ai, { model: QUEST_LINK_MODEL });
   const result = await model.generateContent(
-    CLOUD_QUIZ_PROMPT(marker.title, marker.inscription),
+    CLOUD_QUIZ_PROMPT(marker.title, marker.inscription, opts),
   );
   const parsed = parseNanoQuiz(result.response.text());
   if (!parsed) throw new Error("Cloud quiz reply was unusable.");

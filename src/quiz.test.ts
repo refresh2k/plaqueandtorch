@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateQuizInCloud } from "./cloud.js";
 import { ALL_MARKERS, PLACED_MARKERS } from "./markers.js";
 import { askNano } from "./nano.js";
-import type { QuizQuestion } from "./types.js";
+import type { Marker, QuizQuestion } from "./types.js";
 import {
   buildQuizLocally,
   generateQuiz,
   gradeQuiz,
+  mintQuizSalt,
   parseNanoQuiz,
+  quizVariationDirective,
+  type LocalQuizOptions,
 } from "./quiz.js";
 
 vi.mock("./nano.js", async (importOriginal) => ({
@@ -162,7 +165,10 @@ describe("quiz cascade (Nano → cloud → local)", () => {
     expect(quiz.questions).toEqual(CLOUD_QUESTIONS);
     expect(askNanoMock).toHaveBeenCalledTimes(1);
     expect(cloudMock).toHaveBeenCalledTimes(1);
-    expect(cloudMock).toHaveBeenCalledWith(ALL_MARKERS[10]);
+    expect(cloudMock).toHaveBeenCalledWith(ALL_MARKERS[10], {
+      attempt: undefined,
+      salt: undefined,
+    });
     // Nano ran before the cloud step.
     expect(askNanoMock.mock.invocationCallOrder[0]).toBeLessThan(
       cloudMock.mock.invocationCallOrder[0] as number,
@@ -271,5 +277,95 @@ describe("fresh quiz every attempt", () => {
     expect(first.source).toBe("on_device");
     expect(second.source).toBe("on_device");
     expect(second).not.toEqual(first);
+  });
+});
+
+describe("per-start salt variation (every tier)", () => {
+  it("two run starts with different salts produce different local quizzes", () => {
+    for (const m of PLACED_MARKERS) {
+      const first = buildQuizLocally(m, { attempt: 0, salt: "salt-a" });
+      const second = buildQuizLocally(m, { attempt: 0, salt: "salt-b" });
+      expect(second).not.toEqual(first);
+    }
+  });
+
+  it("mintQuizSalt mints a fresh nonce per run start", () => {
+    const salts = new Set<string>();
+    for (let i = 0; i < 100; i++) salts.add(mintQuizSalt());
+    expect(salts.size).toBe(100);
+  });
+
+  it("the variation directive carries the salt, and stays empty unseeded", () => {
+    const directive = quizVariationDirective({ attempt: 1, salt: "salt-b" });
+    expect(directive).toContain("salt-b");
+    expect(directive).toContain("DIFFERENT");
+    expect(quizVariationDirective({})).toBe("");
+  });
+
+  it("the Nano prompt carries the run start's salt", async () => {
+    askNanoMock.mockResolvedValue(NANO_A);
+    await generateQuiz(ALL_MARKERS[10]!, { attempt: 0, salt: "salt-a" });
+    const prompt = askNanoMock.mock.calls[0]![0] as string;
+    expect(prompt).toContain("salt-a");
+    expect(prompt).toContain("DIFFERENT");
+  });
+
+  it("the unseeded Nano prompt stays historical (no directive)", async () => {
+    askNanoMock.mockResolvedValue(NANO_A);
+    await generateQuiz(ALL_MARKERS[10]!);
+    const prompt = askNanoMock.mock.calls[0]![0] as string;
+    expect(prompt).not.toContain("variation");
+  });
+
+  it("generateQuiz forwards the attempt and salt to the cloud step", async () => {
+    cloudMock.mockResolvedValue(CLOUD_QUESTIONS);
+    await generateQuiz(ALL_MARKERS[10]!, { attempt: 1, salt: "salt-b" });
+    expect(cloudMock).toHaveBeenCalledWith(ALL_MARKERS[10], {
+      attempt: 1,
+      salt: "salt-b",
+    });
+  });
+
+  it("player's repro: with an echoing cloud, the retry asks differently and differs", async () => {
+    // Fake cloud step that echoes what it was asked: the returned
+    // questions embed the attempt + salt the cascade passed down.
+    cloudMock.mockImplementation(
+      async (
+        _marker: Marker,
+        opts?: LocalQuizOptions,
+      ): Promise<QuizQuestion[]> => {
+        const tag = `${opts?.attempt}:${opts?.salt}`;
+        return [
+          {
+            question: `Cloud echo ${tag} one: which fact stands out?`,
+            options: ["echo-a1", "echo-b1", "echo-c1", "echo-d1"],
+            correctIndex: 0,
+          },
+          {
+            question: `Cloud echo ${tag} two: which fact stands out?`,
+            options: ["echo-a2", "echo-b2", "echo-c2", "echo-d2"],
+            correctIndex: 1,
+          },
+        ];
+      },
+    );
+    const marker = ALL_MARKERS[10]!;
+    const first = await generateQuiz(marker, { attempt: 0, salt: "salt-a" });
+    // Failed-quiz retry: advanced attempt, freshly minted salt.
+    const retry = await generateQuiz(marker, { attempt: 1, salt: "salt-b" });
+    // The cloud step was asked DIFFERENTLY per attempt — the salt and
+    // variation reach the prompt, not just the local seed.
+    expect(cloudMock).toHaveBeenNthCalledWith(1, marker, {
+      attempt: 0,
+      salt: "salt-a",
+    });
+    expect(cloudMock).toHaveBeenNthCalledWith(2, marker, {
+      attempt: 1,
+      salt: "salt-b",
+    });
+    expect(first.source).toBe("in_cloud");
+    expect(retry.source).toBe("in_cloud");
+    expect(retry.questions[0]!.question).toContain("1:salt-b");
+    expect(retry).not.toEqual(first);
   });
 });

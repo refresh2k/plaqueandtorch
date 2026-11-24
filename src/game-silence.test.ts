@@ -139,6 +139,7 @@ function mountGameWithAudioSpy(): SilenceHarness {
     "#game-hint": hint,
     "#game-sub": sub,
     "#narr-line": narrLine,
+    "#game-story": { innerHTML: "" },
     "#game-retry": retry,
     "#game-quit": quit,
   };
@@ -170,7 +171,13 @@ function mountGameWithAudioSpy(): SilenceHarness {
     source: "on_device",
     modelNote: "local fallback",
   } as unknown as GeneratedQuiz;
-  const run: RunContext = { marker, story, quiz, attempt: 0 };
+  const run: RunContext = {
+    marker,
+    story,
+    quiz,
+    attempt: 0,
+    quizSalt: "test-salt-a",
+  };
   const cleanupGame = mountGame(
     root as unknown as HTMLElement,
     run,

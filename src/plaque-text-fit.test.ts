@@ -17,7 +17,8 @@ import { PLAQUE_TEMPLATES, templateFor } from "./views/plaques.js";
 // stub it (never the network) so these fit tests stay offline and fast.
 const { generateQuizMock } = vi.hoisted(() => ({ generateQuizMock: vi.fn() }));
 
-vi.mock("./quiz.js", () => ({
+vi.mock("./quiz.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./quiz.js")>()),
   generateQuiz: generateQuizMock,
 }));
 

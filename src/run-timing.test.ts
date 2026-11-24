@@ -8,7 +8,7 @@ import {
   type GameViewOptions,
   type RunContext,
 } from "./views/game-view.js";
-import { buildQuizLocally } from "./quiz.js";
+import { buildQuizLocally, type GenerateQuizOptions } from "./quiz.js";
 
 const { narrateMock, stopNarrationMock, mockState } = vi.hoisted(() => ({
   narrateMock: vi.fn(),
@@ -116,6 +116,8 @@ interface TimingHarness {
   hint: () => string;
   sub: () => string;
   narrLine: () => string;
+  storyBadge: () => string;
+  targetS: () => number;
   retryVisible: () => boolean;
   survivedCalls: () => number;
   survivedQuiz: () => GeneratedQuiz | undefined;
@@ -180,6 +182,7 @@ function mountGameWithTiming(opts: TimingMountOptions = {}): TimingHarness {
   const hint = { textContent: "" };
   const sub = { textContent: "" };
   const narrLine = { textContent: "" };
+  const storyBadge = { innerHTML: "" };
   const retry = stubEl({ hidden: true, scrollIntoView: () => {} });
   const quit = stubEl({});
   const bySelector: Record<string, unknown> = {
@@ -195,6 +198,7 @@ function mountGameWithTiming(opts: TimingMountOptions = {}): TimingHarness {
     "#game-hint": hint,
     "#game-sub": sub,
     "#narr-line": narrLine,
+    "#game-story": storyBadge,
     "#game-retry": retry,
     "#game-quit": quit,
   };
@@ -218,7 +222,14 @@ function mountGameWithTiming(opts: TimingMountOptions = {}): TimingHarness {
     source: "on_device",
     modelNote: "local fallback",
   } as unknown as GeneratedQuiz;
-  const run: RunContext = { marker, story, quiz, attempt: 0, ...opts.run };
+  const run: RunContext = {
+    marker,
+    story,
+    quiz,
+    attempt: 0,
+    quizSalt: "test-salt-a",
+    ...opts.run,
+  };
   const onSurvived = vi.fn();
   const cleanupGame = mountGame(
     root as unknown as HTMLElement,
@@ -279,6 +290,8 @@ function mountGameWithTiming(opts: TimingMountOptions = {}): TimingHarness {
     hint: () => hint.textContent,
     sub: () => sub.textContent,
     narrLine: () => narrLine.textContent,
+    storyBadge: () => storyBadge.innerHTML,
+    targetS: () => hook().targetS,
     retryVisible: () => (retry.hidden as boolean) === false,
     survivedCalls: () => onSurvived.mock.calls.length,
     survivedQuiz: () =>
@@ -466,6 +479,7 @@ describe("background attempt quiz (Run X8)", () => {
     expect(generateQuizMock).toHaveBeenCalledTimes(1);
     expect(generateQuizMock).toHaveBeenCalledWith(DEMO_MARKERS[0], {
       attempt: 0,
+      salt: "test-salt-a",
     });
     // The run plays while the flight is still in flight — the start
     // never waited on it.
@@ -529,18 +543,23 @@ describe("background attempt quiz (Run X8)", () => {
         source: "on_device",
         modelNote: "test",
       },
-      quiz: buildQuizLocally(marker, { attempt: 0 }),
+      quiz: buildQuizLocally(marker, { attempt: 0, salt: "salt-a" }),
       attempt: 0,
+      quizSalt: "salt-a",
     };
     let resolveFresh!: (q: GeneratedQuiz) => void;
     const freshFlight = new Promise<GeneratedQuiz>((r) => {
       resolveFresh = r;
     });
     const generate = vi.fn(() => freshFlight);
-    const retry = buildRetryRun(base, generate);
+    const retry = buildRetryRun(base, generate, "salt-b");
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate).toHaveBeenCalledWith(marker, { attempt: 1 });
+    expect(generate).toHaveBeenCalledWith(marker, {
+      attempt: 1,
+      salt: "salt-b",
+    });
     expect(retry.attempt).toBe(1);
+    expect(retry.quizSalt).toBe("salt-b");
 
     // The retry run adopts the advanced flight — no second kick-off.
     const h = mountedTiming({
@@ -548,6 +567,7 @@ describe("background attempt quiz (Run X8)", () => {
         quiz: retry.quiz,
         quizPromise: retry.quizPromise,
         attempt: retry.attempt,
+        quizSalt: retry.quizSalt,
       },
     });
     expect(generateQuizMock).not.toHaveBeenCalled();
@@ -561,5 +581,146 @@ describe("background attempt quiz (Run X8)", () => {
     expect(h.survivedCalls()).toBe(1);
     expect(h.survivedQuiz()).toBe(stubQuiz);
     expect(h.survivedQuiz()).not.toBe(base.quiz);
+  });
+});
+
+describe("per-start quiz salt + late story adoption", () => {
+  /** Real local generation per call, so salts produce distinct quizzes. */
+  function mockLocalGeneration(): void {
+    generateQuizMock.mockImplementation(
+      async (m: Marker, o: GenerateQuizOptions) => buildQuizLocally(m, o),
+    );
+  }
+
+  it("crash restart serves a different quiz than the crashed run", async () => {
+    mockLocalGeneration();
+    const marker = DEMO_MARKERS[0] as Marker;
+    const crashedQuiz = buildQuizLocally(marker, { attempt: 0, salt: "salt-a" });
+    const h = mountedTiming({
+      run: {
+        quiz: crashedQuiz,
+        quizPromise: Promise.resolve(crashedQuiz),
+        quizSalt: "salt-a",
+        attempt: 0,
+      },
+      gameOpts: { quizTimeoutMs: 20, mintSalt: () => "salt-b" },
+    });
+    expect(h.runUntilSettled()).toBe("crashed");
+    h.clickRetry();
+    // The restart kicks a new flight salted for this start — same
+    // attempt, fresh salt — and adopts it while playing.
+    expect(generateQuizMock).toHaveBeenCalledWith(marker, {
+      attempt: 0,
+      salt: "salt-b",
+    });
+    await flush();
+    h.clearObstacles();
+    h.rigStars(17, 20);
+    h.narrations[1]!.resolve("web-speech");
+    await flush();
+    expect(h.survivedCalls()).toBe(1);
+    expect(h.survivedQuiz()).toEqual(
+      buildQuizLocally(marker, { attempt: 0, salt: "salt-b" }),
+    );
+    expect(h.survivedQuiz()).not.toEqual(crashedQuiz);
+  });
+
+  it("failed-quiz retry presents the fresh flight, never the failed quiz", async () => {
+    const marker = DEMO_MARKERS[0] as Marker;
+    const failedQuiz = buildQuizLocally(marker, { attempt: 0, salt: "salt-a" });
+    const base: RunContext = {
+      marker,
+      story: {
+        text: "A long time ago in the bayou the torch was lit.",
+        wordCount: 11,
+        source: "on_device",
+        modelNote: "test",
+      },
+      quiz: failedQuiz,
+      attempt: 0,
+      quizSalt: "salt-a",
+    };
+    // The quiz-fail exit: buildRetryRun mints the retry's start.
+    const retry = buildRetryRun(
+      base,
+      async (m, o) => buildQuizLocally(m, o),
+      "salt-b",
+    );
+    const h = mountedTiming({
+      run: {
+        quiz: retry.quiz,
+        quizPromise: retry.quizPromise,
+        attempt: retry.attempt,
+        quizSalt: retry.quizSalt,
+      },
+      gameOpts: { quizTimeoutMs: 20 },
+    });
+    h.runFrames(10);
+    await flush();
+    h.rigStars(17, 20);
+    h.narrations[0]!.resolve("web-speech");
+    await flush();
+    // The adoption path end to end: the presented quiz is the fresh
+    // flight's result for the retry's salt — not the failed quiz.
+    expect(generateQuizMock).not.toHaveBeenCalled();
+    expect(h.survivedCalls()).toBe(1);
+    expect(h.survivedQuiz()).toEqual(
+      buildQuizLocally(marker, { attempt: 1, salt: "salt-b" }),
+    );
+    expect(h.survivedQuiz()).not.toBe(failedQuiz);
+    expect(h.survivedQuiz()).not.toEqual(failedQuiz);
+  });
+
+  it("late story adoption swaps the display, never the sizing", async () => {
+    let resolveStory!: (s: StoryScript) => void;
+    const storyFlight = new Promise<StoryScript>((r) => {
+      resolveStory = r;
+    });
+    const h = mountedTiming({ run: { storyPromise: storyFlight } });
+    const sizedSpan = h.targetS();
+    expect(h.narrLine()).toContain("bayou");
+    h.runFrames(5);
+    resolveStory({
+      text: "A brand new Nano story about the marker, freshly written mid-run.",
+      wordCount: 12,
+      source: "on_device",
+      modelNote: "Gemini Nano",
+    });
+    await flush();
+    h.runFrames(5);
+    // The real story lands in the display and the badge…
+    expect(h.narrLine()).toContain("freshly written mid-run");
+    expect(h.storyBadge()).toContain("Gemini Nano");
+    // …while sizing stays locked to the start story's span.
+    expect(h.targetS()).toBe(sizedSpan);
+  });
+
+  it("a late story never clobbers the run-it-back message", async () => {
+    let resolveStory!: (s: StoryScript) => void;
+    const storyFlight = new Promise<StoryScript>((r) => {
+      resolveStory = r;
+    });
+    const h = mountedTiming({ run: { storyPromise: storyFlight } });
+    expect(h.runUntilSettled()).toBe("crashed");
+    expect(h.narrLine()).toContain("torch dropped");
+    resolveStory({
+      text: "A brand new Nano story about the marker, freshly written mid-run.",
+      wordCount: 12,
+      source: "on_device",
+      modelNote: "Gemini Nano",
+    });
+    await flush();
+    expect(h.narrLine()).toContain("torch dropped");
+  });
+
+  it("a failed late story leaves the start story standing", async () => {
+    const h = mountedTiming({
+      run: { storyPromise: Promise.reject(new Error("story down")) },
+    });
+    const startQuote = h.narrLine();
+    h.runFrames(5);
+    await flush();
+    expect(h.narrLine()).toBe(startQuote);
+    expect(h.status()).toBe("running");
   });
 });

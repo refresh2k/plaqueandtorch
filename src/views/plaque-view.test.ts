@@ -74,7 +74,7 @@ const quiz: GeneratedQuiz = {
   modelNote: "test",
 };
 
-async function mount(opts?: { prepTimeoutMs?: number }): Promise<{
+async function mount(opts?: { quizSalt?: string }): Promise<{
   play: FakeNode;
   plays: RunPrep[];
   markerId: string;
@@ -121,11 +121,11 @@ async function mount(opts?: { prepTimeoutMs?: number }): Promise<{
   return { play, plays, markerId: marker.id };
 }
 
-describe("plaque play tap (gesture-kept run start)", () => {
+describe("plaque play tap (synchronous run start)", () => {
   it("starts the run synchronously in the tap when prep already finished", async () => {
     writeStoryMock.mockResolvedValue(story);
     generateQuizMock.mockResolvedValue(quiz);
-    const h = await mount();
+    const h = await mount({ quizSalt: "salt-a" });
     // Prep lands while the player reads the plaque.
     await new Promise((r) => setTimeout(r, 10));
 
@@ -134,11 +134,18 @@ describe("plaque play tap (gesture-kept run start)", () => {
     // play() keeps the tap's user activation on strict Android Chrome.
     expect(primeMock).toHaveBeenCalledWith(h.markerId);
     expect(h.plays).toHaveLength(1);
-    // The settled attempt-0 flight rides into the run for adoption.
-    expect(h.plays[0]).toEqual({ story, quiz, quizPromise: expect.any(Promise) });
+    // The settled attempt-0 flight rides into the run for adoption; the
+    // settled story is already `story`, so no story flight rides along.
+    expect(h.plays[0]).toEqual({
+      story,
+      quiz,
+      quizSalt: "salt-a",
+      quizPromise: expect.any(Promise),
+    });
+    expect(h.plays[0]!.storyPromise).toBeUndefined();
   });
 
-  it("blesses the element and waits for prep when the tap beats it", async () => {
+  it("starts at once with fallbacks when the tap beats prep, adopting flights late", async () => {
     let resolveStory!: (s: StoryScript) => void;
     let resolveQuiz!: (q: GeneratedQuiz) => void;
     writeStoryMock.mockReturnValue(
@@ -151,30 +158,40 @@ describe("plaque play tap (gesture-kept run start)", () => {
         resolveQuiz = r;
       }),
     );
-    const h = await mount();
+    const h = await mount({ quizSalt: "salt-a" });
 
+    // The tap never awaits the flights: the run starts on this stack
+    // with the local fallback story and the salted local quiz.
     h.play.fire("click");
     expect(primeMock).toHaveBeenCalledWith(h.markerId);
-    expect(h.plays).toHaveLength(0);
+    expect(h.plays).toHaveLength(1);
+    expect(h.plays[0]!.story.text.length).toBeGreaterThan(0);
+    expect(h.plays[0]!.quiz.questions).toHaveLength(2);
+    expect(h.plays[0]!.quiz.modelNote).toBe("local generator");
+    expect(h.plays[0]!.quizSalt).toBe("salt-a");
+    // Both still-flying steps ride into the run for late adoption.
+    expect(h.plays[0]!.quizPromise).toBeInstanceOf(Promise);
+    expect(h.plays[0]!.storyPromise).toBeInstanceOf(Promise);
+    // Their landing starts nothing new — exactly one start per tap.
     resolveStory(story);
     resolveQuiz(quiz);
     await new Promise((r) => setTimeout(r, 10));
     expect(h.plays).toHaveLength(1);
-    expect(h.plays[0]).toEqual({ story, quiz, quizPromise: expect.any(Promise) });
+    await expect(h.plays[0]!.quizPromise).resolves.toEqual(quiz);
+    await expect(h.plays[0]!.storyPromise).resolves.toEqual(story);
   });
 
-  it("starts with local fallbacks when prep stalls past the bounded wait", async () => {
+  it("starts the run without awaiting never-resolving story/quiz flights", async () => {
     writeStoryMock.mockReturnValue(new Promise(() => {}));
     generateQuizMock.mockReturnValue(new Promise(() => {}));
-    const h = await mount({ prepTimeoutMs: 20 });
+    const h = await mount({ quizSalt: "salt-a" });
 
+    // Hung flights hold the tap for zero ms: the start is synchronous,
+    // far inside the ~300 ms budget, and exactly once.
     const start = Date.now();
     h.play.fire("click");
+    expect(Date.now() - start).toBeLessThan(300);
     expect(primeMock).toHaveBeenCalledWith(h.markerId);
-    expect(h.plays).toHaveLength(0);
-    await new Promise((r) => setTimeout(r, 60));
-    // Bounded, and exactly once — the tap is never a dead end.
-    expect(Date.now() - start).toBeLessThan(2000);
     expect(h.plays).toHaveLength(1);
     expect(h.plays[0]!.quiz.questions).toHaveLength(2);
     expect(h.plays[0]!.quiz.modelNote).toBe("local generator");
@@ -186,16 +203,44 @@ describe("plaque play tap (gesture-kept run start)", () => {
   it("still starts the run when prep rejects", async () => {
     writeStoryMock.mockRejectedValue(new Error("story down"));
     generateQuizMock.mockRejectedValue(new Error("quiz down"));
-    const h = await mount();
+    const h = await mount({ quizSalt: "salt-a" });
+    await new Promise((r) => setTimeout(r, 10));
 
     h.play.fire("click");
     expect(primeMock).toHaveBeenCalledWith(h.markerId);
-    await new Promise((r) => setTimeout(r, 10));
     // A rejection falls back instead of swallowing the tap.
     expect(h.plays).toHaveLength(1);
     expect(h.plays[0]!.quiz.questions).toHaveLength(2);
     expect(h.plays[0]!.quiz.modelNote).toBe("local generator");
     expect(h.plays[0]!.story.text.length).toBeGreaterThan(0);
+    // Failed flights leave their slots empty — the run start kicks off
+    // a fresh attempt-0 quiz flight of its own (Run X8).
+    expect(h.plays[0]!.quizPromise).toBeUndefined();
+    expect(h.plays[0]!.storyPromise).toBeUndefined();
+  });
+
+  it("mints a fresh salt per entry and salts the attempt-0 flight", async () => {
+    writeStoryMock.mockResolvedValue(story);
+    generateQuizMock.mockResolvedValue(quiz);
+    const first = await mount();
+    const second = await mount();
+
+    expect(generateQuizMock).toHaveBeenCalledTimes(2);
+    const saltA = generateQuizMock.mock.calls[0]![1] as { salt: string };
+    const saltB = generateQuizMock.mock.calls[1]![1] as { salt: string };
+    // Every plaque entry — initial play or fresh re-entry — mints a new
+    // salt for its attempt-0 flight; no two entries share one.
+    expect(generateQuizMock.mock.calls[0]![1]).toEqual({
+      attempt: 0,
+      salt: saltA.salt,
+    });
+    expect(saltA.salt).toBeTruthy();
+    expect(saltB.salt).toBeTruthy();
+    expect(saltB.salt).not.toBe(saltA.salt);
+    first.play.fire("click");
+    second.play.fire("click");
+    expect(first.plays[0]!.quizSalt).toBe(saltA.salt);
+    expect(second.plays[0]!.quizSalt).toBe(saltB.salt);
   });
 
   it("hands the still-flying quiz flight to the run when the tap beats prep", async () => {
@@ -206,22 +251,22 @@ describe("plaque play tap (gesture-kept run start)", () => {
         resolveQuiz = r;
       }),
     );
-    const h = await mount({ prepTimeoutMs: 20 });
+    const h = await mount({ quizSalt: "salt-a" });
 
     h.play.fire("click");
-    expect(h.plays).toHaveLength(0);
+    // Started at once on the fallback quiz; the flight adopts on arrival.
+    expect(h.plays).toHaveLength(1);
+    expect(h.plays[0]!.quiz.modelNote).toBe("local generator");
     resolveQuiz(quiz);
     await new Promise((r) => setTimeout(r, 10));
-    // The run adopts prep's flight instead of starting a second one.
     expect(h.plays).toHaveLength(1);
-    expect(h.plays[0]!.quiz).toEqual(quiz);
     await expect(h.plays[0]!.quizPromise).resolves.toEqual(quiz);
   });
 
   it("leaves the quiz slot empty when prep's quiz generation fails", async () => {
     writeStoryMock.mockResolvedValue(story);
     generateQuizMock.mockRejectedValue(new Error("quiz down"));
-    const h = await mount();
+    const h = await mount({ quizSalt: "salt-a" });
     await new Promise((r) => setTimeout(r, 10));
 
     h.play.fire("click");

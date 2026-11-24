@@ -25,6 +25,7 @@ import { hashString } from "../geo.js";
 import {
   buildQuizLocally,
   generateQuiz,
+  mintQuizSalt,
   takeAttemptQuiz,
   type GenerateQuizOptions,
   type LocalQuizOptions,
@@ -48,6 +49,13 @@ export interface RunContext {
   quiz: GeneratedQuiz;
   attempt: number;
   /**
+   * This run start's quiz salt: minted on plaque entry for attempt 0,
+   * freshly minted by buildRetryRun after a failed quiz. The attempt's
+   * flight and every local stand-in/fallback share it, so no start ever
+   * serves another start's quiz.
+   */
+  quizSalt: string;
+  /**
    * This attempt's background quiz generation: plaque prep's flight for
    * attempt 0 (in flight or ready), buildRetryRun's fresh flight after a
    * failed quiz. Adopted while the run plays; `quiz` stands in until it
@@ -55,11 +63,20 @@ export interface RunContext {
    * start then kicks off a fresh flight of its own (Run X8).
    */
   quizPromise?: Promise<GeneratedQuiz>;
+  /**
+   * The run's background story generation, still in flight when the tap
+   * beat prep. Adopted on arrival: the display and future narrations
+   * take the real story, while sizing stays locked to the start story.
+   * Absent when the story already settled before the tap.
+   */
+  storyPromise?: Promise<StoryScript>;
 }
 
 export interface GameViewOptions {
   /** Override the story-end quiz wait (tests). Defaults to 8 s. */
   quizTimeoutMs?: number;
+  /** Override the run-back salt mint (tests). Defaults to mintQuizSalt. */
+  mintSalt?: () => string;
 }
 
 export type QuizGenerator = (
@@ -68,19 +85,29 @@ export type QuizGenerator = (
 ) => Promise<GeneratedQuiz>;
 
 /**
- * Retry context after a failed quiz: the attempt counter advances and a
- * FRESH quiz generates — the retry never reuses the failed run's quiz,
- * so memorizing the first try's answers cannot pass the second. The
- * promise kicks off now; callers mount synchronously (narration keeps
- * the tap's user activation) and the run adopts it while playing.
- * `generate` is injectable for tests.
+ * Retry context after a failed quiz: the attempt counter advances, a
+ * FRESH salt is minted, and a FRESH quiz generates — the retry never
+ * reuses the failed run's quiz, so memorizing the first try's answers
+ * cannot pass the second. The standing `quiz` is the fresh salted local
+ * stand-in (never the failed attempt's quiz object) and the promise
+ * kicks off now, salted for this start; callers mount synchronously
+ * (narration keeps the tap's user activation) and the run adopts the
+ * flight while playing. `generate` and `quizSalt` are injectable for
+ * tests.
  */
 export function buildRetryRun(
   run: RunContext,
   generate: QuizGenerator = generateQuiz,
+  quizSalt: string = mintQuizSalt(),
 ): RunContext {
   const attempt = run.attempt + 1;
-  return { ...run, attempt, quizPromise: generate(run.marker, { attempt }) };
+  return {
+    ...run,
+    attempt,
+    quizSalt,
+    quiz: buildQuizLocally(run.marker, { attempt, salt: quizSalt }),
+    quizPromise: generate(run.marker, { attempt, salt: quizSalt }),
+  };
 }
 
 export function mountGame(
@@ -112,7 +139,10 @@ export function mountGame(
   // previous attempt's questions.
   let attemptQuiz = run.quiz;
   let quizPending: Promise<GeneratedQuiz> | null = null;
-  let quizFallback: LocalQuizOptions = { attempt: run.attempt };
+  let quizFallback: LocalQuizOptions = {
+    attempt: run.attempt,
+    salt: run.quizSalt,
+  };
   let quizEpoch = 0;
   const refreshQuiz = (
     pending: Promise<GeneratedQuiz>,
@@ -137,14 +167,16 @@ export function mountGame(
     );
   };
   if (run.quizPromise) {
-    refreshQuiz(run.quizPromise, { attempt: run.attempt });
+    refreshQuiz(run.quizPromise, { attempt: run.attempt, salt: run.quizSalt });
   } else {
     // No flight for this attempt (prep's generation failed outright):
     // kick off a fresh one now, fire-and-forget — the run never waits
-    // on it. Adopted while playing; bounded at story end.
-    refreshQuiz(generateQuiz(run.marker, { attempt: run.attempt }), {
-      attempt: run.attempt,
-    });
+    // on it. Adopted while playing; bounded at story end. Salted with
+    // this start's salt, matching the prep stand-in it replaces.
+    refreshQuiz(
+      generateQuiz(run.marker, { attempt: run.attempt, salt: run.quizSalt }),
+      { attempt: run.attempt, salt: run.quizSalt },
+    );
   }
 
   const engineKind = narratorKind(run.marker.id);
@@ -158,7 +190,7 @@ export function mountGame(
   root.innerHTML = `<div class="panel game-panel" id="game-panel" tabindex="-1">
     <h2>${escapeHtml(run.marker.title)}</h2>
     <p class="progress-line" id="game-sub"></p>
-    <p class="progress-line">Narration: ${badgeHtml(run.story.source, run.story.modelNote)} ·
+    <p class="progress-line">Narration: <span id="game-story">${badgeHtml(run.story.source, run.story.modelNote)}</span> ·
       engine: ${engineLabel}</p>
     <div class="game-hud">
       <span id="game-clock">0.0s</span>
@@ -181,6 +213,7 @@ export function mountGame(
   const hint = root.querySelector("#game-hint") as HTMLElement;
   const sub = root.querySelector("#game-sub") as HTMLElement;
   const narrLine = root.querySelector("#narr-line") as HTMLElement;
+  const storyBadge = root.querySelector("#game-story") as HTMLElement;
   const retryBtn = root.querySelector("#game-retry") as HTMLButtonElement;
 
   const JUMP_HINT = "Tap anywhere / Space to jump";
@@ -192,8 +225,36 @@ export function mountGame(
   };
   updateSub();
 
-  const storyQuote = `“${run.story.text.slice(0, 160)}${run.story.text.length > 160 ? "…" : ""}”`;
+  const quoteFor = (text: string): string =>
+    `“${text.slice(0, 160)}${text.length > 160 ? "…" : ""}”`;
+  let storyQuote = quoteFor(run.story.text);
   narrLine.textContent = storyQuote;
+
+  // Late story adoption: the tap starts the run with the fallback story
+  // and the real flight lands here. SIZING LOCKS AT START — the track,
+  // obstacles, and stars were laid out from the start story's span, and
+  // re-sizing mid-run would teleport them — so the adoption only swaps
+  // what is safe mid-run: the run's story for future narrations (a
+  // retry re-narrates the real story), the displayed quote, and the
+  // source badge. The in-flight voice is never swapped, and a fail
+  // message (retry showing) is never clobbered. For narration-file
+  // markers the voice is the file either way, so nothing audible
+  // changes; sizing there comes from the manifest duration, not the
+  // text, so fallback and real size identically.
+  if (run.storyPromise) {
+    void run.storyPromise.then(
+      (fresh) => {
+        if (cleaned) return;
+        run.story = fresh;
+        storyQuote = quoteFor(fresh.text);
+        storyBadge.innerHTML = badgeHtml(fresh.source, fresh.modelNote);
+        if (retryBtn.hidden) narrLine.textContent = storyQuote;
+      },
+      () => {
+        // The start story stands — the run already plays with it.
+      },
+    );
+  }
 
   // Playtest instrumentation (dev server only; absent from prod builds).
   if (import.meta.env.DEV) {
@@ -388,8 +449,10 @@ export function mountGame(
     stopNarration();
     runBacks++;
     // A failed run retries with a freshly generating quiz (same attempt,
-    // new salt), adopted while the new run plays.
-    const runbackSalt = `runback-${runBacks}`;
+    // newly minted salt), adopted while the new run plays. The salt is
+    // a fresh nonce per restart — never a deterministic per-retry tag —
+    // so two separate plays of the marker never serve the same quiz.
+    const runbackSalt = (opts.mintSalt ?? mintQuizSalt)();
     refreshQuiz(
       generateQuiz(run.marker, {
         attempt: run.attempt,

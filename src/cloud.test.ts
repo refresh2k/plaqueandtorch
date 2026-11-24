@@ -84,6 +84,41 @@ describe("cloud call sites", () => {
     expect(questions[0]?.correctIndex).toBe(0);
   });
 
+  it("salts the cloud prompt so every attempt asks differently", async () => {
+    const cloud = await import("./cloud.js");
+    const reply = {
+      response: {
+        text: () =>
+          `[{"q":"In what year did the troops cross?","options":["1863","1864","1865","1866"],"answer":0},` +
+          `{"q":"What water did they cross at dawn?","options":["bayou","river","bridge","road"],"answer":0}]`,
+      },
+    };
+    generateContent.mockResolvedValueOnce(reply).mockResolvedValueOnce(reply);
+    await cloud.generateQuizInCloud(marker(), { attempt: 0, salt: "salt-a" });
+    await cloud.generateQuizInCloud(marker(), { attempt: 1, salt: "salt-b" });
+    // The salt is part of what the model is asked — the cloud cannot
+    // return its canonical answer to an identical prompt twice.
+    const promptA = generateContent.mock.calls[0]![0] as string;
+    const promptB = generateContent.mock.calls[1]![0] as string;
+    expect(promptA).toContain("salt-a");
+    expect(promptB).toContain("salt-b");
+    expect(promptB).not.toBe(promptA);
+  });
+
+  it("keeps the historical cloud prompt when unseeded", async () => {
+    const cloud = await import("./cloud.js");
+    generateContent.mockResolvedValueOnce({
+      response: {
+        text: () =>
+          `[{"q":"In what year did the troops cross?","options":["1863","1864","1865","1866"],"answer":0},` +
+          `{"q":"What water did they cross at dawn?","options":["bayou","river","bridge","road"],"answer":0}]`,
+      },
+    });
+    await cloud.generateQuizInCloud(marker());
+    const prompt = generateContent.mock.calls[0]![0] as string;
+    expect(prompt).not.toContain("variation");
+  });
+
   it("rejects unusable cloud quiz replies", async () => {
     const cloud = await import("./cloud.js");
     generateContent.mockResolvedValueOnce({

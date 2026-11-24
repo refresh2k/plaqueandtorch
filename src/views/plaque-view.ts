@@ -8,7 +8,7 @@
  * the larger size; it stays up until dismissed — reading takes time.
  */
 import { primeNarration } from "../narrator.js";
-import { buildQuizLocally, generateQuiz } from "../quiz.js";
+import { buildQuizLocally, generateQuiz, mintQuizSalt } from "../quiz.js";
 import { buildStoryFallback, writeStory } from "../story.js";
 import { stripMarkdown } from "../story.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "../types.js";
@@ -20,6 +20,13 @@ export interface RunPrep {
   story: StoryScript;
   quiz: GeneratedQuiz;
   /**
+   * This run start's quiz salt, minted fresh on every plaque entry —
+   * initial play and fresh re-entry alike. The attempt-0 flight and its
+   * local stand-in share it; a retry mints a new one, so no two starts
+   * ever serve the same quiz.
+   */
+  quizSalt: string;
+  /**
    * Attempt 0's background quiz generation, in flight or ready — the run
    * adopts it while playing, so a tap that beat prep still quizzes the
    * AI result when it lands mid-run. Absent only when prep's generation
@@ -27,19 +34,18 @@ export interface RunPrep {
    * flight of its own (Run X8).
    */
   quizPromise?: Promise<GeneratedQuiz>;
+  /**
+   * Attempt 0's background story generation, still in flight — the run
+   * adopts it when it lands (display + voice for future narrations;
+   * sizing stays locked to the start story). Absent when the story
+   * already settled (it is `story` then) or the flight failed outright.
+   */
+  storyPromise?: Promise<StoryScript>;
 }
 
-/**
- * Longest a tap waits on still-pending prep before the run starts with
- * local fallbacks — the tap is never a dead end, however long the live
- * steps stall. Matches the per-step AI bounds, so a working cloud step
- * (which settles inside its own 8 s) is never preempted.
- */
-export const PREP_CLICK_TIMEOUT_MS = 8000;
-
 export interface PlaqueViewOptions {
-  /** Override the tap fallback wait (tests). Defaults to 8 s. */
-  prepTimeoutMs?: number;
+  /** Override the minted run-start quiz salt (tests). */
+  quizSalt?: string;
 }
 
 function plaqueFrameHtml(
@@ -135,53 +141,57 @@ export function mountPlaque(
   const template = templateFor(marker);
 
   // Generation window: prep starts the moment the plaque renders, so it
-  // is usually done before the tap — and the tap can then start the run
-  // synchronously, inside its own user activation (see below). Each step
-  // settles independently: a rejected step leaves its slot empty and the
-  // local fallback fills it, so prep itself never rejects.
-  let prepReady: RunPrep | null = null;
+  // is usually done before the tap. The tap itself never waits on it:
+  // the run starts synchronously with settled-or-fallback prep and
+  // adopts the still-flying steps as they land — a slow cloud quiz
+  // round-trip must never hold the tap. Each step settles independently:
+  // a rejected step leaves its slot empty and the local fallback fills
+  // it. The quiz salt is minted once per entry: the attempt-0 flight
+  // and its stand-in share this start's salt, and every fresh re-entry
+  // mints a new one.
   let started = false;
+  const quizSalt = opts.quizSalt ?? mintQuizSalt();
   let storySettled: StoryScript | null = null;
   let quizSettled: GeneratedQuiz | null = null;
+  let storyFailed = false;
   let quizFailed = false;
-  const quizFlight = generateQuiz(marker, { attempt: 0 });
+  const storyFlight = writeStory(marker);
+  const quizFlight = generateQuiz(marker, { attempt: 0, salt: quizSalt });
+  void storyFlight.then(
+    (story) => {
+      storySettled = story;
+    },
+    () => {
+      storyFailed = true;
+    },
+  );
+  void quizFlight.then(
+    (quiz) => {
+      quizSettled = quiz;
+    },
+    () => {
+      quizFailed = true;
+    },
+  );
   const localPrep = (): RunPrep => {
     const prep: RunPrep = {
       story: storySettled ?? buildStoryFallback(marker),
-      quiz: quizSettled ?? buildQuizLocally(marker, { attempt: 0 }),
+      quiz: quizSettled ?? buildQuizLocally(marker, { attempt: 0, salt: quizSalt }),
+      quizSalt,
     };
-    // The attempt-0 quiz flight rides into the run (in flight or ready
-    // both adopt); only an outright failure leaves the slot empty, and
-    // the run start then kicks off a fresh attempt-0 flight of its own.
+    // Still-flying steps ride into the run for late adoption; a settled
+    // story is already `story`, and only an outright failure leaves a
+    // slot empty (the run start then kicks off a fresh attempt-0 quiz
+    // flight of its own).
+    if (!storyFailed && !storySettled) prep.storyPromise = storyFlight;
     if (!quizFailed) prep.quizPromise = quizFlight;
     return prep;
   };
   const startRun = (prep: RunPrep): void => {
     if (started) return;
     started = true;
-    prepReady = prep;
     onPlay(prep);
   };
-  const prepPromise = Promise.all([
-    writeStory(marker).then(
-      (story) => {
-        storySettled = story;
-      },
-      () => {},
-    ),
-    quizFlight.then(
-      (quiz) => {
-        quizSettled = quiz;
-      },
-      () => {
-        quizFailed = true;
-      },
-    ),
-  ]).then((): RunPrep => {
-    const prep: RunPrep = localPrep();
-    prepReady = prep;
-    return prep;
-  });
 
   const paras = stripMarkdown(marker.inscription)
     .split(/\n+/)
@@ -239,30 +249,14 @@ export function mountPlaque(
   root.querySelector("#plaque-back")!.addEventListener("click", onBack);
   root.querySelector("#plaque-play")!.addEventListener("click", () => {
     // Bless the run's narration element inside the tap, then start the
-    // run on the same stack when prep already finished while the player
-    // read: the audible play() keeps the tap's user activation, which a
-    // play() after an async gap loses on strict Android Chrome. Only a
-    // tap that beats prep starts async: as soon as prep settles, or —
-    // the tap is never a dead end — on local fallbacks once the bounded
-    // wait elapses. The guard keeps the two racers to one start.
+    // run on the same stack — always, whether or not prep finished
+    // while the player read. The tap never awaits the story or quiz
+    // flights: the run starts at once with settled-or-fallback prep and
+    // adopts the still-flying steps as they land. The audible play()
+    // keeps the tap's user activation (which a play() after an async
+    // gap loses on strict Android Chrome), and the guard keeps a
+    // double-tap to one start.
     primeNarration(marker.id);
-    if (prepReady) {
-      onPlay(prepReady);
-    } else {
-      const timer = setTimeout(
-        () => startRun(localPrep()),
-        opts.prepTimeoutMs ?? PREP_CLICK_TIMEOUT_MS,
-      );
-      void prepPromise.then(
-        (prep) => {
-          clearTimeout(timer);
-          startRun(prep);
-        },
-        () => {
-          clearTimeout(timer);
-          startRun(localPrep());
-        },
-      );
-    }
+    startRun(localPrep());
   });
 }

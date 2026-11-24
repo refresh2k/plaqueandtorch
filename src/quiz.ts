@@ -258,6 +258,37 @@ export interface GenerateQuizOptions extends LocalQuizOptions {
   nanoTimeoutMs?: number;
 }
 
+/**
+ * Mint a per-run-start quiz salt: a fresh nonce for every initial play,
+ * crash restart, fall-short restart, failed-quiz retry, and fresh
+ * re-entry, so no two starts ever ask any quiz tier the same question.
+ * Randomness is fine — tests pass explicit salts and stay reproducible.
+ */
+export function mintQuizSalt(): string {
+  return (
+    Date.now().toString(36) +
+    "-" +
+    Math.floor(Math.random() * 36 ** 8).toString(36)
+  );
+}
+
+/**
+ * Variation directive for the AI quiz tiers, derived from the run start's
+ * attempt + salt. Empty when no attempt info is present (unseeded calls
+ * keep their historical prompts byte-identical); otherwise the salt is
+ * PART of what the model is asked, so a regenerated quiz actually comes
+ * back different instead of the tier's canonical answer. Shared by the
+ * Nano and cloud prompts — both tiers must vary, not just the local one.
+ */
+export function quizVariationDirective(opts: LocalQuizOptions): string {
+  if (opts.attempt === undefined && opts.salt === undefined) return "";
+  return (
+    ` This is quiz variation "${opts.attempt ?? 0}:${opts.salt ?? ""}": ` +
+    `ask about DIFFERENT facts and angles than any other variation — ` +
+    `vary WHICH facts you choose, not just the wording.`
+  );
+}
+
 function seedFor(marker: Marker, opts: LocalQuizOptions): string {
   // No attempt info: the historical seed, so unseeded calls stay exactly
   // as deterministic as before. Any attempt info varies the seed, so
@@ -317,11 +348,16 @@ export function buildQuizLocally(
 // Nano path
 // ---------------------------------------------------------------------------
 
-const QUIZ_PROMPT = (title: string, inscription: string): string =>
+export const QUIZ_PROMPT = (
+  title: string,
+  inscription: string,
+  opts: LocalQuizOptions = {},
+): string =>
   `Write exactly 2 multiple-choice quiz questions about this historical marker. ` +
   `Reply with ONLY a JSON array, no other text: ` +
   `[{"q":"...","options":["A","B","C","D"],"answer":0}] where answer is the correct option index 0-3.\n` +
-  `Title: ${title}\nInscription: ${inscription.slice(0, 2000)}`;
+  `Title: ${title}\nInscription: ${inscription.slice(0, 2000)}` +
+  quizVariationDirective(opts);
 
 /** Parse + validate model JSON into questions; null when unusable. */
 export function parseNanoQuiz(raw: string): [QuizQuestion, QuizQuestion] | null {
@@ -366,7 +402,9 @@ export async function generateQuiz(
 ): Promise<GeneratedQuiz> {
   try {
     const raw = await withTimeout(
-      askNano(QUIZ_PROMPT(marker.title, stripMarkdown(marker.inscription))),
+      askNano(
+        QUIZ_PROMPT(marker.title, stripMarkdown(marker.inscription), opts),
+      ),
       opts.nanoTimeoutMs ?? NANO_QUIZ_TIMEOUT_MS,
       "Nano quiz",
     );
@@ -381,9 +419,16 @@ export async function generateQuiz(
     // Dynamic import: cloud.ts parses replies with parseNanoQuiz from
     // this module, so a static import would cycle quiz ↔ cloud. The
     // import rides inside the timeout so the whole cloud step is
-    // bounded, not just the network call.
+    // bounded, not just the network call. The attempt + salt ride into
+    // the cloud prompt too — a salt that only seeded the local tier
+    // would leave the cloud's canonical answer identical every attempt.
     const questions = await withTimeout(
-      import("./cloud.js").then((m) => m.generateQuizInCloud(marker)),
+      import("./cloud.js").then((m) =>
+        m.generateQuizInCloud(marker, {
+          attempt: opts.attempt,
+          salt: opts.salt,
+        }),
+      ),
       opts.cloudTimeoutMs ?? CLOUD_QUIZ_TIMEOUT_MS,
       "Cloud quiz",
     );
