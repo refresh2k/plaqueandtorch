@@ -15,6 +15,7 @@ import {
   createRun,
   evaluateStoryEnd,
   jump,
+  preloadRunnerSprite,
   renderRun,
   stepRun,
   WORLD_H,
@@ -118,6 +119,10 @@ export function mountGame(
   opts: GameViewOptions = {},
 ): () => void {
   const seed = hashString(`run:${run.marker.id}:${run.attempt}`);
+  // Start loading the torch-runner sprite now, well before the run starts.
+  // The run never waits on it: frames fall back to the primitive figure
+  // until the image is ready (or if it fails).
+  const sprite = preloadRunnerSprite();
   const passPct = Math.round(STAR_PASS_RATE * 100);
   // The track is sized to the story up front — the file's real
   // duration plus a tail when the marker has one, the word-based
@@ -366,7 +371,7 @@ export function mountGame(
       return;
     }
     state.status = "failed";
-    renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H);
+    renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H, sprite);
     failRun(
       "Short of stars — run it back ↓",
       `Collected ${state.starsCollected}/${state.stars.length} — ` +
@@ -407,7 +412,7 @@ export function mountGame(
     const dt = (now - last) / 1000;
     last = now;
     stepRun(state, dt);
-    renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H);
+    renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H, sprite);
     updateHud();
     if (state.status === "running") {
       // Silent runs have no narration promise to end on: the sized

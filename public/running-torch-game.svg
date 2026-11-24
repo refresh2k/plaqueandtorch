@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <linearGradient id="goldBody" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C88A20"/>
+      <stop offset="35%" stop-color="#FAD45B"/>
+      <stop offset="75%" stop-color="#E5A93B"/>
+      <stop offset="100%" stop-color="#A66D14"/>
+    </linearGradient>
+
+    <linearGradient id="silverWrap" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A8B2BD"/>
+      <stop offset="35%" stop-color="#F2F6FA"/>
+      <stop offset="75%" stop-color="#CFD6DE"/>
+      <stop offset="100%" stop-color="#8B95A1"/>
+    </linearGradient>
+
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B87A14"/>
+      <stop offset="40%" stop-color="#FFE074"/>
+      <stop offset="100%" stop-color="#9E630D"/>
+    </linearGradient>
+
+    <linearGradient id="flameOuter" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E63900"/>
+      <stop offset="50%" stop-color="#FF6B00"/>
+      <stop offset="100%" stop-color="#FF9E00"/>
+    </linearGradient>
+
+    <linearGradient id="flameMid" x1="0%" y1="100%" x2="80%" y2="0%">
+      <stop offset="0%" stop-color="#FF7B00"/>
+      <stop offset="60%" stop-color="#FFB703"/>
+      <stop offset="100%" stop-color="#FFE14D"/>
+    </linearGradient>
+
+    <linearGradient id="flameInner" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#FFD100"/>
+      <stop offset="100%" stop-color="#FFF799"/>
+    </linearGradient>
+
+    <linearGradient id="limbGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FAD45B"/>
+      <stop offset="100%" stop-color="#C88A20"/>
+    </linearGradient>
+  </defs>
+
+
+  <!-- Speed / Motion Lines -->
+  <g stroke="#FF9E00" stroke-width="5" stroke-linecap="round" opacity="0.85">
+    <line x1="395" y1="225" x2="455" y2="225"/>
+    <line x1="410" y1="248" x2="480" y2="248"/>
+    <line x1="388" y1="272" x2="435" y2="272"/>
+  </g>
+
+  <!-- Back Leg -->
+  <g id="back-leg">
+    <path d="M 308 426 C 336 466, 365 468, 385 445" fill="none" stroke="#1D2430" stroke-width="20" stroke-linecap="round"/>
+    <path d="M 308 426 C 336 466, 365 468, 385 445" fill="none" stroke="url(#limbGrad)" stroke-width="11" stroke-linecap="round"/>
+
+    <!-- Back Shoe (Blue Sneaker) -->
+    <g transform="translate(388, 442) rotate(42)">
+      <path d="M -18 14 Q 15 18 44 12 L 42 20 Q 12 26 -18 21 Z" fill="#FFFFFF" stroke="#1D2430" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M -16 14 L -12 -10 Q 5 -12 16 -4 Q 32 -4 43 12 Q 15 17 -16 14 Z" fill="#2B7DE9" stroke="#1D2430" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M 28 1 Q 38 3 43 12 Q 33 14 25 14 Q 24 6 28 1 Z" fill="#FFFFFF" stroke="#1D2430" stroke-width="4" stroke-linejoin="round"/>
+      <line x1="8" y1="-2" x2="15" y2="-6" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="15" y1="2" x2="22" y2="-2" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <!-- Front Leg -->
+  <g id="front-leg">
+    <path d="M 278 432 C 245 452, 232 475, 224 502" fill="none" stroke="#1D2430" stroke-width="20" stroke-linecap="round"/>
+    <path d="M 278 432 C 245 452, 232 475, 224 502" fill="none" stroke="url(#limbGrad)" stroke-width="11" stroke-linecap="round"/>
+
+    <!-- Front Shoe (Red Sneaker) -->
+    <g transform="translate(212, 505) rotate(12)">
+      <path d="M -42 12 Q -10 18 24 14 L 24 21 Q -10 25 -42 19 Z" fill="#FFFFFF" stroke="#1D2430" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M -41 12 Q -32 -4 -14 -4 Q -2 -12 18 -9 L 22 14 Q -10 17 -41 12 Z" fill="#E63946" stroke="#1D2430" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M -41 12 Q -36 3 -25 1 Q -21 6 -22 14 Q -32 14 -41 12 Z" fill="#FFFFFF" stroke="#1D2430" stroke-width="4" stroke-linejoin="round"/>
+      <line x1="-14" y1="-5" x2="-7" y2="-1" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="-7" y1="-8" x2="0" y2="-4" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <!-- Back Arm -->
+  <g id="back-arm">
+    <path d="M 255 322 C 215 348, 192 332, 188 298" fill="none" stroke="#1D2430" stroke-width="20" stroke-linecap="round"/>
+    <path d="M 255 322 C 215 348, 192 332, 188 298" fill="none" stroke="url(#limbGrad)" stroke-width="11" stroke-linecap="round"/>
+
+    <!-- Cartoon Glove (Left) -->
+    <g transform="translate(184, 282) rotate(-18)">
+      <rect x="-12" y="14" width="24" height="10" rx="5" fill="#FFFFFF" stroke="#1D2430" stroke-width="4.5"/>
+      <path d="M -18 14 C -24 2, -20 -18, -4 -20 C 12 -22, 22 -10, 18 14 Z" fill="#FFFFFF" stroke="#1D2430" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M -8 -18 L -8 -4 M 3 -19 L 3 -4" stroke="#1D2430" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M 6 -2 C 16 -4, 20 6, 10 10 C 4 12, -2 8, -2 3 Z" fill="#FFFFFF" stroke="#1D2430" stroke-width="4" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Flame -->
+  <g id="flame" transform="translate(300, 178) rotate(8)">
+    <path d="M -52 10
+             C -68 -28, -46 -72, -10 -86
+             C 4 -92, 10 -106, 12 -118
+             C 24 -102, 24 -86, 20 -78
+             C 46 -94, 84 -92, 114 -128
+             C 116 -96, 98 -68, 82 -56
+             C 96 -58, 112 -64, 120 -74
+             C 116 -42, 92 -22, 72 -14
+             C 84 -12, 96 -6, 100 4
+             C 82 12, 66 20, 56 32 Z"
+          fill="url(#flameOuter)" stroke="#1D2430" stroke-width="5" stroke-linejoin="round"/>
+
+    <path d="M -38 12
+             C -48 -18, -32 -52, -2 -64
+             C 8 -68, 12 -78, 14 -88
+             C 22 -74, 20 -62, 16 -56
+             C 38 -68, 66 -66, 88 -92
+             C 88 -68, 72 -48, 58 -38
+             C 70 -38, 80 -42, 86 -48
+             C 80 -24, 62 -10, 44 18 Z"
+          fill="url(#flameMid)"/>
+
+    <path d="M -22 14
+             C -26 -6, -16 -30, 4 -38
+             C 10 -40, 14 -48, 16 -54
+             C 20 -44, 18 -34, 14 -28
+             C 28 -36, 46 -34, 60 -50
+             C 56 -30, 42 -14, 28 16 Z"
+          fill="url(#flameInner)"/>
+
+    <!-- Floating Embers / Sparks -->
+    <path d="M 42 -112 Q 56 -122 68 -114 Q 56 -106 42 -112 Z" fill="#FF9E00"/>
+    <path d="M 122 -104 Q 138 -114 150 -106 Q 136 -96 122 -104 Z" fill="#FF6B00"/>
+    <path d="M 116 -34 Q 130 -42 140 -36 Q 128 -28 116 -34 Z" fill="#FF6B00"/>
+    <circle cx="132" cy="-72" r="4.5" fill="#FFB703"/>
+    <circle cx="152" cy="-76" r="3.5" fill="#FF9E00"/>
+    <circle cx="108" cy="-12" r="4" fill="#FFB703"/>
+  </g>
+
+  <!-- Torch Body -->
+  <g id="torch-body" transform="translate(300, 315) rotate(8)">
+    <path d="M -22 128 C -22 146, 22 146, 22 128 Z" fill="url(#goldBody)" stroke="#1D2430" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M -52 -115 L 52 -115 L 24 128 L -24 128 Z" fill="url(#goldBody)" stroke="#1D2430" stroke-width="5" stroke-linejoin="round"/>
+
+    <clipPath id="shaftClip">
+      <path d="M -52 -115 L 52 -115 L 24 128 L -24 128 Z"/>
+    </clipPath>
+
+    <g clip-path="url(#shaftClip)">
+      <path d="M -55 15 Q 0 18 55 -48 L 55 8 Q 0 65 -55 68 Z" fill="url(#silverWrap)" stroke="#1D2430" stroke-width="4"/>
+      <path d="M -45 85 Q 0 82 45 28 L 45 72 Q 0 118 -45 118 Z" fill="url(#silverWrap)" stroke="#1D2430" stroke-width="4"/>
+      <path d="M -40 -115 L -26 -115 L -12 128 L -20 128 Z" fill="#FFFFFF" opacity="0.28"/>
+    </g>
+
+    <path d="M -52 -115 L 52 -115 L 24 128 L -24 128 Z" fill="none" stroke="#1D2430" stroke-width="5" stroke-linejoin="round"/>
+
+    <rect x="-58" y="-128" width="116" height="16" rx="8" fill="url(#rimGrad)" stroke="#1D2430" stroke-width="5"/>
+    <rect x="-62" y="-140" width="124" height="16" rx="8" fill="url(#rimGrad)" stroke="#1D2430" stroke-width="5"/>
+
+    <!-- Star emblem (game version) -->
+    <g transform="translate(0, 30)">
+      <path d="M 0 -24 L 7 -9 L 23 -8 L 11 3 L 15 19 L 0 10 L -15 19 L -11 3 L -23 -8 L -7 -9 Z" fill="#FFD75E" stroke="#1D2430" stroke-width="4" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Cartoon Face -->
+    <g id="face" transform="translate(0, -68)">
+      <path d="M -32 -30 Q -20 -38 -10 -30" fill="none" stroke="#1D2430" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M 10 -30 Q 20 -38 32 -30" fill="none" stroke="#1D2430" stroke-width="4.5" stroke-linecap="round"/>
+
+      <ellipse cx="-20" cy="-12" rx="11" ry="15" fill="#FFFFFF" stroke="#1D2430" stroke-width="4"/>
+      <ellipse cx="-17" cy="-11" rx="5.5" ry="8" fill="#1D2430"/>
+      <circle cx="-19" cy="-14" r="2.5" fill="#FFFFFF"/>
+
+      <ellipse cx="18" cy="-12" rx="11" ry="15" fill="#FFFFFF" stroke="#1D2430" stroke-width="4"/>
+      <ellipse cx="15" cy="-11" rx="5.5" ry="8" fill="#1D2430"/>
+      <circle cx="13" cy="-14" r="2.5" fill="#FFFFFF"/>
+
+      <path d="M -22 10 Q 0 15 22 10 C 20 34, -20 34, -22 10 Z" fill="#6B141A" stroke="#1D2430" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M -18 11 Q 0 15 18 11 L 15 17 Q 0 20 -15 17 Z" fill="#FFFFFF"/>
+      <path d="M -11 26 Q 0 20 11 26 Q 0 32 -11 26 Z" fill="#FF5A6E"/>
+    </g>
+  </g>
+
+  <!-- Front Arm -->
+  <g id="front-arm">
+    <path d="M 332 315 C 378 298, 392 325, 388 355" fill="none" stroke="#1D2430" stroke-width="20" stroke-linecap="round"/>
+    <path d="M 332 315 C 378 298, 392 325, 388 355" fill="none" stroke="url(#limbGrad)" stroke-width="11" stroke-linecap="round"/>
+
+    <!-- Cartoon Glove (Right) -->
+    <g transform="translate(388, 370) rotate(12)">
+      <rect x="-12" y="-22" width="24" height="10" rx="5" fill="#FFFFFF" stroke="#1D2430" stroke-width="4.5"/>
+      <path d="M -18 -12 C -24 2, -20 22, -4 24 C 12 26, 22 14, 18 -12 Z" fill="#FFFFFF" stroke="#1D2430" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="M -6 22 L -6 8 M 5 22 L 5 8" stroke="#1D2430" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M -18 -4 C -24 4, -18 14, -10 10 C -4 8, -4 0, -10 -4 Z" fill="#FFFFFF" stroke="#1D2430" stroke-width="4" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

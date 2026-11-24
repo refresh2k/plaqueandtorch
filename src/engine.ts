@@ -13,7 +13,7 @@
  */
 import { RUN_BACKSTOP_S, STAR_PASS_RATE } from "./game-config.js";
 import { mulberry32 } from "./geo.js";
-import { ERA_SKINS } from "./themes.js";
+import { ERA_SKINS, type EraSkin } from "./themes.js";
 import type { EraTheme } from "./types.js";
 
 export const WORLD_W = 480;
@@ -288,6 +288,48 @@ export function evaluateStoryEnd(state: RunState): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Runner sprite (user-supplied torch character)
+// ---------------------------------------------------------------------------
+
+/** Bundled app asset: the game-version torch runner, served from /public. */
+export const RUNNER_SPRITE_URL = "/running-torch-game.svg";
+/** Sprite frame geometry: square 600 frame, shoes on the y=520 line. */
+export const RUNNER_SPRITE_FRAME = 600;
+export const RUNNER_SPRITE_FOOT_Y = 520;
+/** Draw size in world px: reads against 46–70px obstacles, dwarfs none. */
+export const RUNNER_SPRITE_W = 84;
+export const RUNNER_SPRITE_H = 84;
+
+let runnerSprite: HTMLImageElement | null = null;
+
+/**
+ * Start loading the runner sprite. Called when the game view initializes,
+ * well before a run starts; the run never waits on it — renderRun falls
+ * back to the primitive figure until the image is ready (or if it fails).
+ */
+export function preloadRunnerSprite(): HTMLImageElement | null {
+  if (typeof Image === "undefined") return null;
+  if (!runnerSprite) {
+    const img = new Image();
+    img.src = RUNNER_SPRITE_URL;
+    runnerSprite = img;
+  }
+  return runnerSprite;
+}
+
+/** True once the sprite has decoded pixels to draw (false while loading or on failure). */
+export function runnerSpriteReady(
+  img: HTMLImageElement | null | undefined,
+): img is HTMLImageElement {
+  return !!img && img.complete === true && img.naturalWidth > 0;
+}
+
+/** Test hook: inject or clear the sprite the renderer draws. */
+export function setRunnerSpriteForTest(img: HTMLImageElement | null): void {
+  runnerSprite = img;
+}
+
+// ---------------------------------------------------------------------------
 // Renderer
 // ---------------------------------------------------------------------------
 
@@ -297,6 +339,7 @@ export function renderRun(
   era: EraTheme,
   w: number,
   h: number,
+  sprite: HTMLImageElement | null = runnerSprite,
 ): void {
   const skin = ERA_SKINS[era];
   const sx = w / WORLD_W;
@@ -396,8 +439,79 @@ export function renderRun(
   ctx.ellipse(PLAYER_X, GROUND_Y + 12, 17 * shScale + 4, 5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Player: a sprinting torch-bearer. Legs cycle with distance on the
-  // ground, tuck in the air; the flame flickers like the old torch.
+  // Player: the torch-character sprite once loaded, else the original
+  // primitive torch-bearer as the fallback. The hitbox (PLAYER_HW x
+  // PLAYER_H) never changes — only the pixels do.
+  if (runnerSpriteReady(sprite)) {
+    drawRunnerSprite(ctx, state, sprite);
+  } else {
+    renderPrimitiveRunner(ctx, state, skin);
+  }
+
+  // Progress bar + star tally.
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillRect(0, 0, WORLD_W, 10);
+  ctx.fillStyle = skin.accent;
+  ctx.fillRect(0, 0, WORLD_W * runProgress(state), 10);
+  ctx.fillStyle = "#ffd75e";
+  ctx.font = "20px Georgia, serif";
+  ctx.textAlign = "left";
+  ctx.fillText(
+    `★ ${state.starsCollected}/${state.stars.length} · ` +
+      `${Math.round(STAR_PASS_RATE * 100)}% to pass`,
+    10,
+    34,
+  );
+
+  if (state.status === "crashed") {
+    ctx.fillStyle = "rgba(120,10,10,0.35)";
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw the torch-character sprite: feet on the player's feet line, center
+ * on PLAYER_X, flipped to face right toward the incoming obstacles. The
+ * pose is static, so motion is procedural from the run state — a bob and
+ * slight rock keyed to distance while grounded (same key as the old leg
+ * swing), a slight forward tilt and no bob in the air. The sprite stays
+ * gold in every era; the landing shadow is drawn by the caller path.
+ */
+export function drawRunnerSprite(
+  ctx: CanvasRenderingContext2D,
+  state: RunState,
+  sprite: HTMLImageElement,
+): void {
+  const feet = state.playerY + PLAYER_H / 2;
+  const stride = state.distance * 0.09;
+  const bobY = state.grounded ? Math.sin(stride * 2) * 2.5 : 0;
+  const rock = state.grounded ? Math.sin(stride) * 0.07 : 0.14;
+  const footFrac = RUNNER_SPRITE_FOOT_Y / RUNNER_SPRITE_FRAME;
+  ctx.save();
+  ctx.translate(PLAYER_X, feet + bobY);
+  ctx.rotate(rock);
+  ctx.scale(-1, 1);
+  ctx.drawImage(
+    sprite,
+    -RUNNER_SPRITE_W / 2,
+    -RUNNER_SPRITE_H * footFrac,
+    RUNNER_SPRITE_W,
+    RUNNER_SPRITE_H,
+  );
+  ctx.restore();
+}
+
+/**
+ * The original primitive torch-bearer (glow, rect legs, flame path). Kept
+ * intact as the fallback while the sprite loads or when it fails.
+ */
+export function renderPrimitiveRunner(
+  ctx: CanvasRenderingContext2D,
+  state: RunState,
+  skin: EraSkin,
+): void {
+  const feet = state.playerY + PLAYER_H / 2;
   const flicker = 1 + Math.sin(state.t * 18) * 0.08;
   const grad = ctx.createRadialGradient(
     PLAYER_X, state.playerY, 2,
@@ -430,25 +544,4 @@ export function renderRun(
   ctx.quadraticCurveTo(PLAYER_X, state.playerY + 10, PLAYER_X - 4, state.playerY + 4);
   ctx.quadraticCurveTo(PLAYER_X - 13, state.playerY - 6, PLAYER_X, state.playerY - 18);
   ctx.fill();
-
-  // Progress bar + star tally.
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
-  ctx.fillRect(0, 0, WORLD_W, 10);
-  ctx.fillStyle = skin.accent;
-  ctx.fillRect(0, 0, WORLD_W * runProgress(state), 10);
-  ctx.fillStyle = "#ffd75e";
-  ctx.font = "20px Georgia, serif";
-  ctx.textAlign = "left";
-  ctx.fillText(
-    `★ ${state.starsCollected}/${state.stars.length} · ` +
-      `${Math.round(STAR_PASS_RATE * 100)}% to pass`,
-    10,
-    34,
-  );
-
-  if (state.status === "crashed") {
-    ctx.fillStyle = "rgba(120,10,10,0.35)";
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-  }
-  ctx.restore();
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   COYOTE_TIME_S,
   createRun,
@@ -20,8 +20,15 @@ import {
   PLAYER_H,
   PLAYER_HW,
   PLAYER_X,
+  preloadRunnerSprite,
+  renderRun,
   runDistance,
   runProgress,
+  RUNNER_SPRITE_FOOT_Y,
+  RUNNER_SPRITE_FRAME,
+  RUNNER_SPRITE_H,
+  RUNNER_SPRITE_W,
+  runnerSpriteReady,
   SPEED_END_PX_S,
   SPEED_START_PX_S,
   speedAt,
@@ -314,5 +321,129 @@ describe("star threshold + sized runs", () => {
     for (let t = 0; t < RUN_BACKSTOP_S + 1; t += 1 / 60) stepRun(s, 1 / 60);
     expect(s.t).toBeGreaterThanOrEqual(RUN_BACKSTOP_S);
     expect(s.status).toBe("survived");
+  });
+});
+
+describe("runner sprite rendering", () => {
+  function mockCtx() {
+    const gradient = { addColorStop: vi.fn() };
+    return {
+      save: vi.fn(),
+      restore: vi.fn(),
+      scale: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      beginPath: vi.fn(),
+      arc: vi.fn(),
+      ellipse: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      fill: vi.fn(),
+      createLinearGradient: vi.fn(() => gradient),
+      createRadialGradient: vi.fn(() => gradient),
+      fillStyle: "",
+      font: "",
+      textAlign: "",
+      globalAlpha: 1,
+    };
+  }
+  type MockCtx = ReturnType<typeof mockCtx>;
+  const asCtx = (ctx: MockCtx): CanvasRenderingContext2D =>
+    ctx as unknown as CanvasRenderingContext2D;
+
+  const loadedSprite = { complete: true, naturalWidth: 600 } as HTMLImageElement;
+  const loadingSprite = { complete: false, naturalWidth: 0 } as HTMLImageElement;
+  const failedSprite = { complete: true, naturalWidth: 0 } as HTMLImageElement;
+
+  it("readiness is true only for a decoded image", () => {
+    expect(runnerSpriteReady(loadedSprite)).toBe(true);
+    expect(runnerSpriteReady(loadingSprite)).toBe(false);
+    expect(runnerSpriteReady(failedSprite)).toBe(false);
+    expect(runnerSpriteReady(null)).toBe(false);
+    expect(runnerSpriteReady(undefined)).toBe(false);
+    // No DOM Image here: preload is a no-op that never throws or waits.
+    expect(preloadRunnerSprite()).toBeNull();
+  });
+
+  it("draws the loaded sprite flipped to face right, feet on the feet line", () => {
+    const ctx = mockCtx();
+    const s = createRun(7);
+    renderRun(asCtx(ctx), s, "modern", WORLD_W, WORLD_H, loadedSprite);
+
+    expect(ctx.drawImage).toHaveBeenCalledTimes(1);
+    const [img, dx, dy, dw, dh] = ctx.drawImage.mock.calls[0]!;
+    expect(img).toBe(loadedSprite);
+    expect(dw).toBe(RUNNER_SPRITE_W);
+    expect(dh).toBe(RUNNER_SPRITE_H);
+    expect(dx).toBeCloseTo(-RUNNER_SPRITE_W / 2, 9);
+    // Foot line (y=520 of the 600 frame) lands on the anchor; the frame
+    // above the shoes extends up by the foot fraction of the draw height.
+    expect(dy).toBeCloseTo(
+      -RUNNER_SPRITE_H * (RUNNER_SPRITE_FOOT_Y / RUNNER_SPRITE_FRAME),
+      9,
+    );
+    // Horizontal flip: the character strides left in-frame, faces right.
+    expect(ctx.scale).toHaveBeenCalledWith(-1, 1);
+    // Centered on the player column.
+    expect(ctx.translate).toHaveBeenCalledTimes(1);
+    expect(ctx.translate.mock.calls[0]![0]).toBe(PLAYER_X);
+  });
+
+  it("falls back to the primitive figure while loading, on failure, or when missing", () => {
+    for (const sprite of [null, loadingSprite, failedSprite]) {
+      const ctx = mockCtx();
+      const s = createRun(7);
+      renderRun(asCtx(ctx), s, "modern", WORLD_W, WORLD_H, sprite);
+      expect(ctx.drawImage).not.toHaveBeenCalled();
+      // The fallback still draws the old glow + torch figure, not nothing.
+      expect(ctx.createRadialGradient).toHaveBeenCalled();
+      expect(ctx.fillRect).toHaveBeenCalled();
+      expect(ctx.quadraticCurveTo).toHaveBeenCalled();
+    }
+  });
+
+  it("bobs and rocks on the ground, tilts forward with no bob in the air", () => {
+    const s = createRun(7);
+    s.distance = 10;
+    const gctx = mockCtx();
+    renderRun(asCtx(gctx), s, "modern", WORLD_W, WORLD_H, loadedSprite);
+    const stride = 10 * 0.09;
+    expect(gctx.rotate).toHaveBeenCalledWith(Math.sin(stride) * 0.07);
+    expect(gctx.translate).toHaveBeenCalledWith(
+      PLAYER_X,
+      s.playerY + PLAYER_H / 2 + Math.sin(stride * 2) * 2.5,
+    );
+
+    const a = createRun(7);
+    a.grounded = false;
+    a.playerY = groundRestY() - 100;
+    a.distance = 10;
+    const actx = mockCtx();
+    renderRun(asCtx(actx), a, "modern", WORLD_W, WORLD_H, loadedSprite);
+    expect(actx.drawImage).toHaveBeenCalledTimes(1);
+    expect(actx.rotate).toHaveBeenCalledWith(0.14);
+    expect(actx.translate).toHaveBeenCalledWith(
+      PLAYER_X,
+      a.playerY + PLAYER_H / 2,
+    );
+  });
+
+  it("keeps the landing shadow under the sprite", () => {
+    const ctx = mockCtx();
+    const s = createRun(7);
+    renderRun(asCtx(ctx), s, "modern", WORLD_W, WORLD_H, loadedSprite);
+    expect(ctx.ellipse).toHaveBeenCalled();
+  });
+
+  it("leaves gameplay geometry untouched", () => {
+    expect(PLAYER_HW).toBe(11);
+    expect(PLAYER_H).toBe(36);
+    // 84 world px: reads against 46–70px obstacles without dwarfing them.
+    expect(RUNNER_SPRITE_W).toBe(84);
+    expect(RUNNER_SPRITE_H).toBe(84);
   });
 });
