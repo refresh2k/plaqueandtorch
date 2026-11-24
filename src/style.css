@@ -609,3 +609,126 @@ button.quest:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px
   font-size: 14px;
 }
 .topnav button[aria-current="page"] { color: var(--gold-light); border-color: var(--gold); }
+
+/* Desktop (>=1024px): the same components, composed for a wide screen.
+   Everything below this line only applies at 1024px and wider — the mobile
+   layout, styling, and behavior underneath are untouched. */
+@media (min-width: 1024px) {
+  /* One coherent column system: a 1160px reading column everywhere, with
+     the map workspace going wider (1400px) below. */
+  #view {
+    max-width: 1160px;
+    padding: 24px 32px 80px;
+  }
+
+  /* Map workspace: framed stage on the left, quest rail on the right.
+     .map-screen goes display:contents so the head, the framed map, the
+     quest panel, and the move-start row all place directly on this grid. */
+  #view.view-map {
+    max-width: 1400px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 12px 24px;
+    align-items: start;
+    padding-bottom: 80px;
+  }
+  #view.view-map > .save-warning { grid-column: 1 / -1; }
+  .map-screen { display: contents; }
+  .map-head { grid-column: 1 / -1; }
+  .map-bleed {
+    grid-column: 1;
+    margin: 0;
+    border: 1px solid var(--panel-edge);
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  }
+  .map-stage {
+    height: clamp(520px, calc(100vh - 300px), 800px);
+    border-top: 0;
+    border-bottom: 0;
+  }
+  /* Quest rail: sticky beside the map so the player sees the map, the
+     selected marker, and quest progress at once. */
+  #view.view-map > .panel {
+    grid-column: 2;
+    margin: 0;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
+  #view.view-map > .btn-row {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  /* Marker detail: a side panel docked in the stage, not a bottom sheet.
+     The primary action sits on its own line at card width (~340px) instead
+     of stretching across the window, with prev/next as a pager row. */
+  .drawer {
+    left: auto;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: min(370px, 44%);
+  }
+  .drawer-card {
+    margin: 0;
+    height: auto;
+    max-height: 100%;
+    overflow-y: auto;
+    box-shadow: -8px 0 28px rgba(0, 0, 0, 0.55);
+  }
+  .drawer-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .drawer-cta {
+    flex: 1 1 100%;
+    order: -1;
+    margin-bottom: 10px;
+  }
+  /* Zoom moves to the bottom-left so the docked panel never covers it. */
+  .map-zoom {
+    top: auto;
+    right: auto;
+    bottom: 12px;
+    left: 12px;
+    flex-direction: row;
+  }
+
+  /* Plaque screen: the artifact on the left, the run actions stacked in a
+     rail beside it — every control still present, none stretched. */
+  #view:has(> .plaque-card) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 0 24px;
+    align-items: start;
+  }
+  #view:has(> .plaque-card) > .panel { grid-column: 1 / -1; }
+  #view:has(> .plaque-card) > .btn-row {
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 0;
+    position: sticky;
+    top: 16px;
+  }
+  #view:has(> .plaque-card) > .btn-row .btn { text-align: center; }
+
+  /* Task screens keep a readable measure instead of stretching. */
+  #view:has(> .game-panel) > .game-panel {
+    max-width: 840px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  #view:has(.quiz-q) > .panel {
+    max-width: 840px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* Collection already grids; it just earns a third conquest column. */
+  .conquered-list { columns: 3; }
+}
