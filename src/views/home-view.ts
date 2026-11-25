@@ -23,16 +23,42 @@ export function mountHometown(
   save: (p: GameProgress) => Promise<void>,
   onDone: () => void,
 ): void {
-  root.innerHTML = `<div class="panel">
-    <h2>Pick your starting point</h2>
-    <p>Type your starting point. The map lights up around it — no GPS, no location
-    permission, nothing leaves this device.</p>
-    <label class="field" for="start-input">Starting point</label>
-    <input type="text" id="start-input" placeholder="e.g. 70507 or Lafayette, LA"
-      autocomplete="off" value="${progress.hometown ? escapeHtml(progress.hometown.label) : ""}" />
-    <div id="start-results"></div>
-    <div class="btn-row"><button class="btn" id="start-find">Light the map</button></div>
-  </div>`;
+  root.innerHTML = `<section class="start-hero">
+    <div class="panel start-panel">
+      <div class="start-emblem" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="24" cy="24" r="23" stroke="rgba(232,185,79,0.28)" stroke-width="1.2"/>
+          <path d="M24 9c3.8 5.2 9 9.1 9 15.2a9 9 0 1 1-18 0C15 18.1 20.2 14.2 24 9Z" fill="url(#pt-start-flame)"/>
+          <path d="M24 16.5c2 2.8 4.2 5 4.2 8a4.2 4.2 0 1 1-8.4 0c0-3 2.2-5.2 4.2-8Z" fill="#FFF7D6"/>
+          <rect x="21.5" y="33.5" width="5" height="6.5" rx="2" fill="#D8AF47"/>
+          <defs>
+            <linearGradient id="pt-start-flame" x1="24" y1="9" x2="24" y2="33.2" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#FFE599"/>
+              <stop offset="0.55" stop-color="#F59E0B"/>
+              <stop offset="1" stop-color="#D97706"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <h2>Pick your starting point</h2>
+      <p class="start-lead">Type your starting point. The map lights up around it — no GPS, no location
+      permission, nothing leaves this device.</p>
+      <div class="start-form">
+        <label class="field" for="start-input">Starting point</label>
+        <div class="start-input-row">
+          <input type="text" id="start-input" placeholder="e.g. 70507 or Lafayette, LA"
+            autocomplete="off" value="${progress.hometown ? escapeHtml(progress.hometown.label) : ""}" />
+          <button class="btn" id="start-find">Light the map</button>
+        </div>
+      </div>
+      <div id="start-results"></div>
+      <div class="start-pills" aria-hidden="true">
+        <span>Offline US gazetteer</span>
+        <span>Private on-device</span>
+        <span>Roadside historical markers</span>
+      </div>
+    </div>
+  </section>`;
   const input = root.querySelector("#start-input") as HTMLInputElement;
   const results = root.querySelector("#start-results") as HTMLElement;
 

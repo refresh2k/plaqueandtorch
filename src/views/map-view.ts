@@ -334,7 +334,7 @@ function mountMapInner(
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#05070c";
+    ctx.fillStyle = "#060911";
     ctx.fillRect(0, 0, w, h);
 
     const toScreen = (lat: number, lng: number): { x: number; y: number } => {
@@ -358,18 +358,18 @@ function mountMapInner(
     // Land (real boundary data: mainland + coastal islands, one path).
     ctx.beginPath();
     traceRings(US_LAND);
-    ctx.fillStyle = "#1b2436";
+    ctx.fillStyle = "#172033";
     ctx.fill();
-    ctx.strokeStyle = "#46587e";
+    ctx.strokeStyle = "#4d6491";
     ctx.lineWidth = 2;
     ctx.stroke();
 
     // Great Lakes punch back to water.
     ctx.beginPath();
     traceRings(GREAT_LAKES);
-    ctx.fillStyle = "#05070c";
+    ctx.fillStyle = "#060911";
     ctx.fill();
-    ctx.strokeStyle = "#46587e";
+    ctx.strokeStyle = "#4d6491";
     ctx.lineWidth = 1;
     ctx.stroke();
 

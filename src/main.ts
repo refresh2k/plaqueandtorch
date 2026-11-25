@@ -34,8 +34,28 @@ type Screen =
 async function boot(): Promise<void> {
   const app = document.querySelector("#app") as HTMLElement;
   app.innerHTML = `<header class="masthead">
-      <h1>Plaque <span class="torch">&amp;</span> Torch</h1>
-      <p>Light up America, one marker at a time.</p>
+      <div class="masthead-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M14 2.5C16.8 6.4 20.5 9.2 20.5 13.8a6.5 6.5 0 1 1-13 0C7.5 9.2 11.2 6.4 14 2.5Z" fill="url(#pt-flame)"/>
+              <path d="M14 8.2c1.4 2 3 3.6 3 5.7a3 3 0 1 1-6 0c0-2.1 1.6-3.7 3-5.7Z" fill="#FFF7D6"/>
+              <rect x="12.1" y="20.4" width="3.8" height="5.4" rx="1.4" fill="#D8AF47"/>
+              <defs>
+                <linearGradient id="pt-flame" x1="14" y1="2.5" x2="14" y2="20.3" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FFE599"/>
+                  <stop offset="0.55" stop-color="#F59E0B"/>
+                  <stop offset="1" stop-color="#D97706"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </span>
+          <div class="brand-copy">
+            <h1>Plaque <span class="torch">&amp;</span> Torch</h1>
+            <p>Light up America, one marker at a time.</p>
+          </div>
+        </div>
+      </div>
     </header><main id="view"></main>`;
   const view = app.querySelector("#view") as HTMLElement;
 

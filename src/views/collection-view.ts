@@ -19,9 +19,14 @@ export function mountCollection(
   );
   const questsDone = progress.quests.filter((q) => q.completedAt).length;
 
-  root.innerHTML = `${topnavHtml("collection")}
+  root.innerHTML = `<div class="collection-head">
+    <div>
+      <h2>Collection</h2>
+      <p class="progress-line">${escapeHtml(activeMarkerSet().name)}: ${progress.conquered.length}/${activeMarkers().length} markers.</p>
+    </div>
+    ${topnavHtml("collection")}
+  </div>
   <div class="panel">
-    <h2>Collection</h2>
     <div class="stat-grid">
       <div class="stat"><b>${progress.conquered.length}</b><span>markers</span></div>
       <div class="stat"><b>${progress.litCounties.length}</b><span>counties lit</span></div>
@@ -40,7 +45,6 @@ export function mountCollection(
         ? "No counties lit yet."
         : progress.litCounties.map((k) => escapeHtml(countyLabel(k))).join(" · ")
     }</p>
-    <p class="progress-line">${escapeHtml(activeMarkerSet().name)}: ${progress.conquered.length}/${activeMarkers().length} markers.</p>
   </div>
   <div class="panel">
     <h2>Reward-card shelf</h2>
@@ -49,7 +53,7 @@ export function mountCollection(
         card carries that quest's shared art.</p>`
       : `<div class="card-shelf">${progress.cards.map((c) => cardHtml(c)).join("")}</div>`}
   </div>
-  <div class="btn-row">
+  <div class="btn-row collection-footer">
     <button class="btn btn--danger" id="coll-reset">Reset all progress</button>
   </div>`;
 
