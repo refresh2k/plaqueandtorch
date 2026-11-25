@@ -277,3 +277,106 @@ describe("plaque play tap (synchronous run start)", () => {
     expect(h.plays[0]!.quizPromise).toBeUndefined();
   });
 });
+
+describe("plaque desktop composition (>=1024px)", () => {
+  async function mountResponsive(wide: boolean): Promise<{
+    html: () => string;
+    classes: string[];
+    play: FakeNode;
+    plays: RunPrep[];
+    markerId: string;
+  }> {
+    vi.stubGlobal("window", {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      matchMedia: () => ({ matches: wide }),
+    });
+    const { mountPlaque } = await import("./plaque-view.js");
+    const marker = DEMO_MARKERS[0];
+    if (!marker) throw new Error("DEMO_MARKERS empty");
+    writeStoryMock.mockResolvedValue(story);
+    generateQuizMock.mockResolvedValue(quiz);
+    const text = fakeNode();
+    const img = fakeNode({ complete: true, naturalWidth: 10 });
+    const frame = fakeNode({ querySelector: (_sel: string) => img });
+    const play = fakeNode();
+    const back = fakeNode();
+    const plays: RunPrep[] = [];
+    const classes: string[] = [];
+    let html = "";
+    const root = {
+      set innerHTML(v: string) {
+        html = v;
+      },
+      get innerHTML(): string {
+        return html;
+      },
+      classList: {
+        add: (c: string) => {
+          classes.push(c);
+        },
+        remove: () => {},
+      },
+      querySelector: (sel: string): FakeNode => {
+        switch (sel) {
+          case ".plaque-text":
+            return text;
+          case ".plaque-frame":
+            return frame;
+          case "#plaque-back":
+            return back;
+          case "#plaque-play":
+            return play;
+          default:
+            throw new Error(`unexpected selector ${sel}`);
+        }
+      },
+    };
+    mountPlaque(
+      root as unknown as HTMLElement,
+      marker,
+      (prep) => {
+        plays.push(prep);
+      },
+      () => {},
+      { quizSalt: "salt-a" },
+    );
+    return {
+      html: () => html,
+      classes,
+      play,
+      plays,
+      markerId: marker.id,
+    };
+  }
+
+  it("renders the artifact in the stage and reading + actions in the rail", async () => {
+    const h = await mountResponsive(true);
+    expect(h.classes).toContain("view-dt");
+    expect(h.html()).toContain('class="dt-shell dt-plaque"');
+    const stageAt = h.html().indexOf('class="dt-stage"');
+    const railAt = h.html().indexOf('class="dt-rail"');
+    expect(stageAt).toBeGreaterThan(-1);
+    expect(railAt).toBeGreaterThan(stageAt);
+    // The artifact image sits in the stage…
+    const frameAt = h.html().indexOf("plaque-frame");
+    expect(frameAt).toBeGreaterThan(stageAt);
+    expect(frameAt).toBeLessThan(railAt);
+    // …while the rail carries the reading text and both actions.
+    expect(h.html().indexOf("plaque-reading")).toBeGreaterThan(railAt);
+    expect(h.html().indexOf('id="plaque-play"')).toBeGreaterThan(railAt);
+    expect(h.html().indexOf('id="plaque-back"')).toBeGreaterThan(railAt);
+    // The run still starts synchronously from the rail action.
+    h.play.fire("click");
+    expect(primeMock).toHaveBeenCalledWith(h.markerId);
+    expect(h.plays).toHaveLength(1);
+  });
+
+  it("stays a single column below 1024px", async () => {
+    const h = await mountResponsive(false);
+    expect(h.classes).not.toContain("view-dt");
+    expect(h.html()).toContain("plaque-card");
+    expect(h.html()).toContain('id="plaque-play"');
+    expect(h.html()).not.toContain("dt-shell");
+  });
+});

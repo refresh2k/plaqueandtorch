@@ -610,125 +610,229 @@ button.quest:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px
 }
 .topnav button[aria-current="page"] { color: var(--gold-light); border-color: var(--gold); }
 
-/* Desktop (>=1024px): the same components, composed for a wide screen.
-   Everything below this line only applies at 1024px and wider — the mobile
-   layout, styling, and behavior underneath are untouched. */
+/* Desktop (>=1024px): one fixed two-zone composition (stage + rail) for
+   the whole game loop. Content swaps inside the zones by phase; the stage
+   keeps one consistent frame across phases. Everything below this line only
+   applies at 1024px and wider — the mobile layout, styling, and behavior
+   underneath are untouched. */
 @media (min-width: 1024px) {
-  /* One coherent column system: a 1160px reading column everywhere, with
-     the map workspace going wider (1400px) below. */
+  /* Desktop type scale: read from farther away than a phone. */
+  body { font-size: 17px; }
+  .masthead h1 { font-size: 36px; }
+  .masthead p { font-size: 16px; }
+  .panel h2 { font-size: 26px; }
+  .panel h3 { font-size: 20px; }
+  .progress-line { font-size: 16px; }
+  .btn { font-size: 18px; }
+  .topnav button { font-size: 15px; }
+  .quest h4 { font-size: 17px; }
+  .quest p, .quest ol { font-size: 15px; }
+  .quest-selected-label { font-size: 12px; }
+  .badge { font-size: 13px; }
+  .model-note { font-size: 14px; }
+  .map-headrow h2 { font-size: 22px; }
+  .map-legend-pill { font-size: 13px; }
+  .map-zoom button { font-size: 15px; }
+  .drawer-status { font-size: 13px; }
+  .drawer-card h3 { font-size: 20px; }
+  .drawer-summary { font-size: 15px; }
+  .game-hud { font-size: 15px; }
+  .quiz-q p { font-size: 20px; }
+  .quiz-opts button { font-size: 17px; }
+  .plaque-hint { font-size: 14px; }
+  .plaque-meta { font-size: 15px; }
+  .summary-flag { font-size: 13px; }
+  .stat b { font-size: 28px; }
+  .stat span { font-size: 13px; }
+  .card-theme { font-size: 14px; }
+  .card-markers { font-size: 15px; }
+  .card-beat { font-size: 14px; }
+  .card-date { font-size: 13px; }
+  .conquered-list { font-size: 15px; }
+  .conquer-flash h2 { font-size: 34px; }
+  .chip { font-size: 16px; }
+
+  /* Reading column for the non-shell screens (home, collection). */
   #view {
     max-width: 1160px;
     padding: 24px 32px 80px;
   }
 
-  /* Map workspace: framed stage on the left, quest rail on the right.
-     .map-screen goes display:contents so the head, the framed map, the
-     quest panel, and the move-start row all place directly on this grid. */
-  #view.view-map {
-    max-width: 1400px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 12px 24px;
-    align-items: start;
-    padding-bottom: 80px;
+  /* The shell: stage left (~62% of the content width), rail right, both
+     full height of the content area. Every game-loop phase renders this
+     same frame, so the stage never moves between phases. */
+  #view.view-dt {
+    max-width: 1440px;
+    padding: 20px 32px 28px;
   }
-  #view.view-map > .save-warning { grid-column: 1 / -1; }
-  .map-screen { display: contents; }
-  .map-head { grid-column: 1 / -1; }
-  .map-bleed {
-    grid-column: 1;
-    margin: 0;
+  .dt-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1.62fr) minmax(360px, 1fr);
+    gap: 24px;
+    align-items: stretch;
+    width: 100%;
+    height: calc(100vh - 175px);
+    min-height: 560px;
+  }
+  .dt-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid var(--panel-edge);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #05070c;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  }
+  .dt-rail {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--panel);
     border: 1px solid var(--panel-edge);
     border-radius: 10px;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    padding: 20px 22px;
   }
-  .map-stage {
-    height: clamp(520px, calc(100vh - 300px), 800px);
+  /* Rail anatomy: fixed head, stretching scroll region, pinned actions. */
+  .rail-head h2 {
+    font-family: var(--serif);
+    margin: 0 0 6px;
+    font-size: 24px;
+    color: var(--gold-light);
+  }
+  .rail-head .progress-line { margin: 2px 0 4px; }
+  .rail-fill {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 12px 0;
+    scrollbar-width: thin;
+  }
+  .rail-fill[hidden] { display: none; }
+  .dt-rail > .btn-row { margin-top: 0; padding-top: 12px; }
+  .dt-rail .src-link { color: var(--gold-light); }
+  .rail-panel h2 {
+    font-family: var(--serif);
+    margin: 0 0 8px;
+    font-size: 22px;
+    color: var(--gold-light);
+  }
+
+  /* Map phase: the fog map fills the stage; head + quests + actions fill
+     the rail. The marker detail docks into the rail (no floating card). */
+  .dt-map .dt-stage .map-bleed {
+    margin: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .dt-map .map-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
     border-top: 0;
     border-bottom: 0;
   }
-  /* Quest rail: sticky beside the map so the player sees the map, the
-     selected marker, and quest progress at once. */
-  #view.view-map > .panel {
-    grid-column: 2;
-    margin: 0;
-    position: sticky;
-    top: 16px;
-    max-height: calc(100vh - 32px);
-    overflow-y: auto;
-  }
-  #view.view-map > .btn-row {
-    grid-column: 1 / -1;
-    margin-top: 0;
-  }
+  .dt-map .map-head { padding: 0 0 4px; }
+  .drawer-card--docked { margin: 12px 0 0; }
+  .drawer-summary { color: var(--ink); margin: 8px 0 10px; }
+  .rail-back { width: 100%; }
 
-  /* Marker detail: a side panel docked in the stage, not a bottom sheet.
-     The primary action sits on its own line at card width (~340px) instead
-     of stretching across the window, with prev/next as a pager row. */
-  .drawer {
-    left: auto;
-    top: 12px;
-    right: 12px;
-    bottom: 12px;
-    width: min(370px, 44%);
+  /* Run phase: the runner renders inside the stage frame; the rail shows
+     the story text and live run status while it plays. */
+  .dt-game .game-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
   }
-  .drawer-card {
-    margin: 0;
-    height: auto;
+  .dt-game #game-canvas {
+    max-width: 100%;
     max-height: 100%;
-    overflow-y: auto;
-    box-shadow: -8px 0 28px rgba(0, 0, 0, 0.55);
+    width: auto;
+    height: auto;
   }
-  .drawer-row {
-    flex-wrap: wrap;
-    justify-content: space-between;
+  .run-status { margin: 0 0 12px; }
+  .run-story {
+    background: #0a0d15;
+    border: 1px solid var(--panel-edge);
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-size: 16px;
+    line-height: 1.6;
   }
-  .drawer-cta {
-    flex: 1 1 100%;
-    order: -1;
-    margin-bottom: 10px;
+  .run-story p { margin: 0; }
+
+  /* Quiz phase: answering happens in the rail; the stage holds the run's
+     end state. */
+  .run-recap {
+    margin: auto;
+    text-align: center;
+    padding: 32px;
+    max-width: 560px;
   }
-  /* Zoom moves to the bottom-left so the docked panel never covers it. */
-  .map-zoom {
-    top: auto;
-    right: auto;
-    bottom: 12px;
-    left: 12px;
-    flex-direction: row;
+  .run-recap h2 {
+    font-family: var(--serif);
+    font-size: 28px;
+    color: var(--gold-light);
+    margin: 6px 0 12px;
+  }
+  .recap-stars {
+    font-family: var(--serif);
+    font-size: 22px;
+    color: var(--gold-light);
+    margin: 8px 0;
   }
 
-  /* Plaque screen: the artifact on the left, the run actions stacked in a
-     rail beside it — every control still present, none stretched. */
-  #view:has(> .plaque-card) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 0 24px;
+  /* Plaque phase: the artifact image in the stage, head + readable
+     inscription + actions filling the rail. */
+  .dt-plaque .dt-stage { justify-content: center; }
+  .plaque-card--stage {
+    margin: 16px auto;
+    width: min(calc(100% - 32px), 640px);
+    max-height: calc(100% - 32px);
+    overflow-y: auto;
+  }
+  .plaque-reading h3 {
+    font-family: var(--serif);
+    font-size: 20px;
+    color: var(--gold-light);
+    margin: 0 0 8px;
+  }
+  .plaque-reading p { font-size: 16px; margin: 0 0 10px; }
+
+  /* Result phase: the conquest hero holds the stage; rail carries the
+     result detail and next actions. */
+  .conquer-hero {
+    margin: auto;
+    text-align: center;
+    padding: 32px;
+    max-width: 560px;
+  }
+  .conquer-hero .big { font-size: 64px; }
+  .conquer-hero h2 {
+    font-family: var(--serif);
+    font-size: 30px;
+    color: var(--gold-light);
+    margin: 8px 0;
+  }
+  .conquer-hero p { color: var(--ink-dim); font-size: 16px; }
+  .dt-conquered .rail-fill p { font-size: 16px; }
+
+  /* Collection uses the width: stat tiles in one row, conquests and the
+     reward shelf as filled multi-column grids sized to their content. */
+  .stat-grid { grid-template-columns: repeat(6, 1fr); }
+  .conquered-list { columns: 3; }
+  .card-shelf {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     align-items: start;
   }
-  #view:has(> .plaque-card) > .panel { grid-column: 1 / -1; }
-  #view:has(> .plaque-card) > .btn-row {
-    grid-column: 2;
-    grid-row: 2;
-    flex-direction: column;
-    align-items: stretch;
-    margin-top: 0;
-    position: sticky;
-    top: 16px;
-  }
-  #view:has(> .plaque-card) > .btn-row .btn { text-align: center; }
-
-  /* Task screens keep a readable measure instead of stretching. */
-  #view:has(> .game-panel) > .game-panel {
-    max-width: 840px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-  #view:has(.quiz-q) > .panel {
-    max-width: 840px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  /* Collection already grids; it just earns a third conquest column. */
-  .conquered-list { columns: 3; }
+  .reward-card h4 { font-size: 18px; }
 }

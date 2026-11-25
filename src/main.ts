@@ -17,7 +17,7 @@ import { showSaveWarning } from "./views/common.js";
 import { mountHometown } from "./views/home-view.ts";
 import { mountMap } from "./views/map-view.ts";
 import { mountPlaque, type RunPrep } from "./views/plaque-view.ts";
-import { buildRetryRun, mountGame, type RunContext } from "./views/game-view.ts";
+import { buildRetryRun, mountGame, type RunContext, type RunRecap } from "./views/game-view.ts";
 import { mountQuiz } from "./views/quiz-view.ts";
 import { applyConquer, mountConquered, type ConquerResult } from "./views/conquered-view.ts";
 import { mountCollection } from "./views/collection-view.ts";
@@ -28,7 +28,7 @@ type Screen =
   | { name: "collection" }
   | { name: "plaque"; marker: Marker }
   | { name: "game"; run: RunContext }
-  | { name: "quiz"; run: RunContext }
+  | { name: "quiz"; run: RunContext; recap?: RunRecap }
   | { name: "conquered"; marker: Marker; result: ConquerResult };
 
 async function boot(): Promise<void> {
@@ -77,6 +77,11 @@ async function boot(): Promise<void> {
   const show = (screen: Screen): void => {
     cleanup?.();
     cleanup = null;
+    // Desktop shell marker is per-screen: drop the stale one so screens
+    // without a desktop composition (home, collection) never inherit it.
+    // (Optional-chained: real elements always carry classList; the boot
+    // test's stub view does not.)
+    view.classList?.remove("view-dt");
     window.scrollTo(0, 0);
 
     if (screen.name === "home") {
@@ -126,7 +131,7 @@ async function boot(): Promise<void> {
       cleanup = mountGame(
         view,
         screen.run,
-        (quiz) => show({ name: "quiz", run: { ...screen.run, quiz } }),
+        (quiz, recap) => show({ name: "quiz", run: { ...screen.run, quiz }, recap }),
         () => show({ name: "map" }),
       );
     } else if (screen.name === "quiz") {
@@ -161,6 +166,7 @@ async function boot(): Promise<void> {
             attempts: progress.attempts + 1,
           });
         },
+        { recap: screen.recap },
       );
     } else if (screen.name === "conquered") {
       mountConquered(view, screen.marker, screen.result, (r) => show({ name: r }));

@@ -188,6 +188,19 @@ describe("enterRunFocus", () => {
     expect(doc.listeners.get("fullscreenchange")?.size ?? 0).toBe(0);
   });
 
+  it("skips fullscreen for fallback when the option disallows it", async () => {
+    const box = fakeBox("grant");
+    const doc = fakeDoc();
+    const focus = await enterRunFocus(asBox(box), asDoc(doc), {
+      allowFullscreen: false,
+    });
+    expect(focus.mode).toBe("fallback");
+    expect(box.calls).not.toContain("requestFullscreen");
+    fallbackHeld(box, doc);
+    focus.release();
+    fallbackReleased(box, doc);
+  });
+
   it("falls back to scroll-and-focus when fullscreen is denied", async () => {
     const box = fakeBox("deny");
     const doc = fakeDoc();

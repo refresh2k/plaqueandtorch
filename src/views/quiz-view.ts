@@ -7,6 +7,43 @@ import { primeNarration } from "../narrator.js";
 import type { GeneratedQuiz, Marker } from "../types.js";
 import { badgeHtml } from "../badges.js";
 import { escapeHtml } from "./common.js";
+import { desktopShellHtml, isDesktopViewport } from "./desktop.js";
+import type { RunRecap } from "./game-view.js";
+
+export interface QuizViewOptions {
+  /** End-of-run snapshot for the desktop quiz stage (display only). */
+  recap?: RunRecap;
+}
+
+function quizQuestionsHtml(quiz: GeneratedQuiz): string {
+  return quiz.questions
+    .map(
+      (q, qi) => `<div class="quiz-q" data-q="${qi}">
+        <p><b>Q${qi + 1}.</b> ${escapeHtml(q.question)}</p>
+        <ul class="quiz-opts">${q.options
+          .map((o, oi) => `<li><button data-q="${qi}" data-o="${oi}">${escapeHtml(o)}</button></li>`)
+          .join("")}</ul>
+      </div>`,
+    )
+    .join("");
+}
+
+/**
+ * Desktop (≥1024px) quiz stage: it holds the run's end state — the final
+ * score snapshot — while answering happens in the rail.
+ */
+export function quizStageHtml(marker: Marker, recap?: RunRecap): string {
+  const score = recap
+    ? `<p class="recap-stars">★ ${recap.collected}/${recap.total} · ${recap.passPct}% to pass</p>
+    <p class="progress-line">Attempt ${recap.attempt + 1} · ${recap.timeS.toFixed(1)}s on the track</p>`
+    : "";
+  return `<div class="run-recap">
+    <p class="progress-line">Run complete</p>
+    <h2>${escapeHtml(marker.title)}</h2>
+    ${score}
+    <p class="progress-line">Answer both questions in the rail to conquer.</p>
+  </div>`;
+}
 
 export function mountQuiz(
   root: HTMLElement,
@@ -14,6 +51,7 @@ export function mountQuiz(
   quiz: GeneratedQuiz,
   onPass: () => void,
   onFail: () => void,
+  opts: QuizViewOptions = {},
 ): void {
   const picked: (number | null)[] = quiz.questions.map(() => null);
   let submitted = false;
@@ -25,23 +63,34 @@ export function mountQuiz(
     };
   }
 
+  // Desktop (≥1024px): answering happens in the rail while the stage
+  // holds the run's end state. Mobile markup below is untouched.
+  if (isDesktopViewport()) {
+    root.classList.add("view-dt");
+    root.innerHTML = desktopShellHtml(
+      quizStageHtml(marker, opts.recap),
+      `<div class="rail-head">
+        <h2>Did you listen?</h2>
+        <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer ·
+          ${badgeHtml(quiz.source, quiz.modelNote)}</p>
+      </div>
+      <div class="rail-fill">
+        ${quizQuestionsHtml(quiz)}
+        <p class="error" id="quiz-error" role="alert"></p>
+      </div>
+      <div class="btn-row rail-actions"><button class="btn" id="quiz-submit">Answer</button></div>`,
+      "dt-quiz",
+    );
+  } else {
   root.innerHTML = `<div class="panel">
     <h2>Did you listen?</h2>
     <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer ·
       ${badgeHtml(quiz.source, quiz.modelNote)}</p>
-    ${quiz.questions
-      .map(
-        (q, qi) => `<div class="quiz-q" data-q="${qi}">
-        <p><b>Q${qi + 1}.</b> ${escapeHtml(q.question)}</p>
-        <ul class="quiz-opts">${q.options
-          .map((o, oi) => `<li><button data-q="${qi}" data-o="${oi}">${escapeHtml(o)}</button></li>`)
-          .join("")}</ul>
-      </div>`,
-      )
-      .join("")}
+    ${quizQuestionsHtml(quiz)}
     <p class="error" id="quiz-error" role="alert"></p>
     <div class="btn-row"><button class="btn" id="quiz-submit">Answer</button></div>
   </div>`;
+  }
 
   const error = root.querySelector("#quiz-error") as HTMLElement;
 

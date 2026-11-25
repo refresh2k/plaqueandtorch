@@ -26,14 +26,31 @@ export interface RunFocus {
   release(): void;
 }
 
+export interface EnterRunFocusOptions {
+  /**
+   * False skips the Fullscreen API and takes the scroll-and-focus path
+   * even where fullscreen would grant. The desktop run composition sets
+   * this: the runner must stay inside the stage frame at the map's size
+   * and position, which fullscreen would leave. Defaults to true.
+   */
+  allowFullscreen?: boolean;
+}
+
 /**
  * Take over the screen for a run attempt. Resolves fullscreen when the
- * browser grants it, fallback otherwise (missing API, disabled, denied).
- * Never rejects: a denied request is a normal fallback, not an error.
+ * browser grants it, fallback otherwise (missing API, disabled, denied,
+ * or disallowed by options). Never rejects: a denied request is a normal
+ * fallback, not an error.
  */
-export async function enterRunFocus(box: HTMLElement, doc: Document): Promise<RunFocus> {
+export async function enterRunFocus(
+  box: HTMLElement,
+  doc: Document,
+  opts: EnterRunFocusOptions = {},
+): Promise<RunFocus> {
   const canFullscreen =
-    doc.fullscreenEnabled !== false && typeof box.requestFullscreen === "function";
+    opts.allowFullscreen !== false &&
+    doc.fullscreenEnabled !== false &&
+    typeof box.requestFullscreen === "function";
   if (canFullscreen) {
     try {
       await box.requestFullscreen();

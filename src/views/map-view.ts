@@ -39,6 +39,7 @@ import {
   orderNeighbors,
   STATUS_LABEL,
 } from "../map-drawer.js";
+import type { MarkerStatus } from "../map-drawer.js";
 import {
   reassertStageFocus,
   scrollDrawerIntoView,
@@ -47,10 +48,12 @@ import {
 import { countyLabel, getMarker } from "../markers.js";
 import { activeMarkers, activeMarkerSet } from "../marker-sets.js";
 import { groupQuestsVisibleOnly, mergeQuests, pickableQuests, questProgress } from "../quests.js";
+import { stripMarkdown } from "../story.js";
 import { HIGHWAYS, RIVERS } from "../data/us-detail.js";
 import { GREAT_LAKES, STATE_BORDERS, US_LAND } from "../data/us-geometry.js";
 import type { GameProgress, Marker, Quest } from "../types.js";
 import { escapeHtml, formatProgress, topnavHtml, wireTopnav } from "./common.js";
+import { desktopShellHtml, isDesktopViewport } from "./desktop.js";
 
 export interface MapCallbacks {
   go: (r: "map" | "collection") => void;
@@ -163,6 +166,56 @@ function mountMapInner(
   // document is tall enough to scroll the head fully out of the way, so the
   // mount focus can actually reach the stage top instead of clamping short.
   root.classList.add("view-map");
+  // Desktop (≥1024px): the same stage + rail shell every game-loop phase
+  // renders — the map fills the stage, the head/quests/actions fill the
+  // rail full-height, and the marker detail docks into the rail instead of
+  // floating over the map. Mobile markup below is untouched.
+  const desktop = isDesktopViewport();
+  if (desktop) {
+    root.classList.add("view-dt");
+    root.innerHTML = desktopShellHtml(
+      `<div class="map-bleed">
+        <div class="map-stage" id="map-stage">
+          <canvas id="map-canvas" role="img"
+            aria-label="Fog-of-war map. Drag to pan, pinch or use the buttons to zoom, tap a marker for details."></canvas>
+          <details class="map-legend-pill">
+            <summary>Legend</summary>
+            <div class="map-legend-body">
+              <span><span class="dot dot--open"></span>open marker</span>
+              <span><span class="dot dot--rumor"></span>rumored</span>
+              <span><span class="dot dot--done"></span>conquered</span>
+              <span><span class="dot dot--start"></span>starting point</span>
+            </div>
+          </details>
+          <div class="map-zoom" role="group" aria-label="Map zoom">
+            <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+            <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+            <button id="zoom-us" aria-label="Zoom to US" title="Zoom to US">US</button>
+            <button id="zoom-torch" aria-label="Center on Torch" title="Center on Torch">Torch</button>
+          </div>
+        </div>
+      </div>`,
+      `<div class="map-head">
+        <div class="map-headrow">
+          <h2>The dark, receding</h2>
+          ${topnavHtml("map")}
+        </div>
+        <p class="progress-line">Starting point: ${escapeHtml(progress.hometown?.label ?? "—")} ·
+          ${formatProgress(progress, setMarkers.length)} · ${uncovered}% of the ${escapeHtml(activeMarkerSet().name)} map uncovered</p>
+      </div>
+      <div class="rail-fill" id="rail-quests">
+        <div class="rail-panel">
+          <h2>Quest chains</h2>
+          <div id="quests"></div>
+        </div>
+      </div>
+      <div class="rail-fill" id="rail-detail" hidden></div>
+      <div class="btn-row rail-actions">
+        <button class="btn btn--ghost" id="change-start">Move starting point</button>
+      </div>`,
+      "dt-map",
+    );
+  } else {
   root.innerHTML = `<div class="map-screen">
     <div class="map-head">
       <div class="map-headrow">
@@ -202,13 +255,24 @@ function mountMapInner(
   <div class="btn-row">
     <button class="btn btn--ghost" id="change-start">Move starting point</button>
   </div>`;
+  }
 
   wireTopnav(root, cb.go);
   root.querySelector("#change-start")!.addEventListener("click", cb.changeHome);
 
   const stage = root.querySelector("#map-stage") as HTMLElement;
   const canvas = root.querySelector("#map-canvas") as HTMLCanvasElement;
-  const drawer = root.querySelector("#drawer") as HTMLElement;
+  // Mobile marker detail floats over the stage (#drawer); desktop docks it
+  // into the rail (#rail-detail), swapping out the quest list.
+  const drawer = desktop
+    ? null
+    : (root.querySelector("#drawer") as HTMLElement);
+  const railDetail = desktop
+    ? (root.querySelector("#rail-detail") as HTMLElement)
+    : null;
+  const railQuests = desktop
+    ? (root.querySelector("#rail-quests") as HTMLElement)
+    : null;
   const layout = layoutDots(visible);
   const byId = new Map(layout.map((d) => [d.marker.id, d.marker]));
 
@@ -525,11 +589,19 @@ function mountMapInner(
     }
   };
 
-  // ---- Bottom-sheet drawer ----
+  // ---- Bottom-sheet drawer (mobile) / docked rail detail (desktop) ----
   const closeDrawer = (): void => {
     selectedId = null;
-    drawer.hidden = true;
-    drawer.innerHTML = "";
+    if (desktop) {
+      if (railDetail) {
+        railDetail.hidden = true;
+        railDetail.innerHTML = "";
+      }
+      if (railQuests) railQuests.hidden = false;
+    } else if (drawer) {
+      drawer.hidden = true;
+      drawer.innerHTML = "";
+    }
     draw();
   };
 
@@ -557,7 +629,23 @@ function mountMapInner(
     const county =
       m.county && !m.location.includes(m.county) ? ` · ${escapeHtml(m.county)}` : "";
     const done = status === "conquered";
-    drawer.innerHTML = `<div class="drawer-card" role="dialog" aria-label="${escapeHtml(m.title)}">
+    const host = desktop ? railDetail : drawer;
+    if (!host) return;
+    if (desktop) {
+      const flat = stripMarkdown(m.inscription).replace(/\s+/g, " ").trim();
+      const summary =
+        flat.length > 220 ? `${flat.slice(0, 219).trimEnd()}…` : flat;
+      host.innerHTML = dockedDetailHtml({
+        marker: m,
+        status,
+        subLine: `${escapeHtml(m.location)}${county} · ${ERA_LABELS[m.era]}${m.year ? ` · c. ${m.year}` : ""}${distKm !== null ? ` · ${formatDistanceKm(distKm)} from your starting point` : ""}`,
+        done,
+        summary,
+      });
+      host.hidden = false;
+      if (railQuests) railQuests.hidden = true;
+    } else {
+      host.innerHTML = `<div class="drawer-card" role="dialog" aria-label="${escapeHtml(m.title)}">
       <button class="drawer-x" id="drawer-x" aria-label="Close">×</button>
       <span class="drawer-status drawer-status--${status}">${STATUS_LABEL[status]}</span>
       <h3>${escapeHtml(m.title)}</h3>
@@ -571,20 +659,25 @@ function mountMapInner(
         <button class="drawer-nav" id="drawer-next" aria-label="Next marker">›</button>
       </div>
     </div>`;
-    drawer.hidden = false;
-    drawer.querySelector("#drawer-x")!.addEventListener("click", closeDrawer);
-    drawer
+      host.hidden = false;
+    }
+    host.querySelector("#drawer-x")!.addEventListener("click", closeDrawer);
+    host
       .querySelector("#drawer-prev")!
       .addEventListener("click", () => openDrawer(prev.id));
-    drawer
+    host
       .querySelector("#drawer-next")!
       .addEventListener("click", () => openDrawer(next.id));
-    drawer.querySelector("#drawer-play")?.addEventListener("click", () => cb.play(m));
+    host.querySelector("#drawer-play")?.addEventListener("click", () => cb.play(m));
+    // Desktop only: the docked detail carries its own way back to the
+    // quest chain (absent on mobile, where the no-op keeps behavior).
+    host.querySelector("#rail-back")?.addEventListener("click", closeDrawer);
     ensureVisible(m);
     draw();
+    if (desktop) return;
     // The drawer stays anchored to the stage bottom — the PAGE scrolls just
     // enough to reveal the whole card. A no-op when it already fits.
-    const card = drawer.querySelector(".drawer-card") as HTMLElement | null;
+    const card = host.querySelector(".drawer-card") as HTMLElement | null;
     if (card) scrollDrawerIntoView(card);
   };
 
@@ -911,6 +1004,7 @@ function mountMapInner(
   return () => {
     cloudCancelled = true;
     root.classList.remove("view-map");
+    root.classList.remove("view-dt");
     stopMotion();
     inertia = null;
     ro.disconnect();
@@ -920,6 +1014,42 @@ function mountMapInner(
     canvas.removeEventListener("pointercancel", onPointerUp);
     canvas.removeEventListener("wheel", onWheel);
   };
+}
+
+export interface DockedDetailInput {
+  marker: Marker;
+  status: MarkerStatus;
+  /** Escaped location/era/distance line (same content as the drawer). */
+  subLine: string;
+  /** True when the marker is conquered (no Light Torch action). */
+  done: boolean;
+  /** Raw inscription excerpt; escaped inside. */
+  summary: string;
+}
+
+/**
+ * Desktop (≥1024px) marker detail: the drawer's content re-composed as the
+ * rail's content — back-to-quests, status, title, sub-line, plaque
+ * summary, and the Light Torch / prev-next row. Same control ids as the
+ * mobile drawer, so the same wiring serves both.
+ */
+export function dockedDetailHtml(d: DockedDetailInput): string {
+  const m = d.marker;
+  return `<button class="btn btn--ghost rail-back" id="rail-back">← Quest chains</button>
+  <div class="drawer-card drawer-card--docked" role="dialog" aria-label="${escapeHtml(m.title)}">
+    <button class="drawer-x" id="drawer-x" aria-label="Close">×</button>
+    <span class="drawer-status drawer-status--${d.status}">${STATUS_LABEL[d.status]}</span>
+    <h3>${escapeHtml(m.title)}</h3>
+    <p class="progress-line">${d.subLine}</p>
+    <p class="drawer-summary">${escapeHtml(d.summary)}</p>
+    <div class="drawer-row">
+      <button class="drawer-nav" id="drawer-prev" aria-label="Previous marker">‹</button>
+      ${d.done
+        ? `<span class="progress-line">Conquered — the torch stays lit.</span>`
+        : `<button class="btn drawer-cta" id="drawer-play">Light Torch · Read the Plaque</button>`}
+      <button class="drawer-nav" id="drawer-next" aria-label="Next marker">›</button>
+    </div>
+  </div>`;
 }
 
 export interface QuestListHooks {

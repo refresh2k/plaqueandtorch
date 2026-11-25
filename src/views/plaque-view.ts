@@ -13,6 +13,7 @@ import { buildStoryFallback, writeStory } from "../story.js";
 import { stripMarkdown } from "../story.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "../types.js";
 import { escapeHtml } from "./common.js";
+import { desktopShellHtml, isDesktopViewport } from "./desktop.js";
 import { fitPlaqueText } from "./plaque-fit.js";
 import { templateFor, type PlaqueTemplate } from "./plaques.js";
 
@@ -46,6 +47,61 @@ export interface RunPrep {
 export interface PlaqueViewOptions {
   /** Override the minted run-start quiz salt (tests). */
   quizSalt?: string;
+}
+
+export interface PlaqueDesktopInput {
+  marker: Marker;
+  template: PlaqueTemplate;
+  /** Escaped marker title. */
+  title: string;
+  /** Escaped inscription paragraphs as `<p>` blocks. */
+  paraHtml: string[];
+}
+
+/**
+ * Desktop (≥1024px) plaque composition: the artifact image fills the stage
+ * while the rail carries the head, the inscription as readable text, and
+ * the run actions full-height. Same control ids as mobile.
+ */
+export function plaqueDesktopHtml(p: PlaqueDesktopInput): string {
+  const m = p.marker;
+  const t = p.template;
+  const b = t.box;
+  return desktopShellHtml(
+    `<div class="plaque-card plaque-card--stage">
+      <div class="plaque-frame plaque-frame--tap" role="button" tabindex="0"
+        title="Tap to enlarge" aria-label="Enlarge the marker to read it big">
+        <img src="${t.src}" alt="Blank historical marker" />
+        <div class="plaque-text ${t.portrait ? "plaque-text--portrait" : "plaque-text--landscape"}"
+          style="left:${b.left}%;top:${b.top}%;width:${b.width}%;height:${b.height}%">
+          <h3>${p.title}</h3>
+          ${p.paraHtml.join("")}
+        </div>
+      </div>
+      <div class="plaque-meta">
+        <span>${escapeHtml(m.county)} · ${escapeHtml(m.state)}</span>
+        <span>Template: ${escapeHtml(t.id)}</span>
+      </div>
+      <p class="plaque-hint">Tap the plaque to read it big.</p>
+    </div>`,
+    `<div class="rail-head">
+      <h2>Stop ${escapeHtml(m.id.toUpperCase())} — read the marker</h2>
+      <p class="progress-line">${escapeHtml(m.location)} ·
+        <a class="src-link" href="${escapeHtml(m.source)}" target="_blank" rel="noopener">source ↗</a>
+        ${m.fullText ? "" : `<span class="summary-flag">Summary — full text not found</span>`}</p>
+    </div>
+    <div class="rail-fill">
+      <div class="plaque-reading">
+        <h3>${p.title}</h3>
+        ${p.paraHtml.join("")}
+      </div>
+    </div>
+    <div class="btn-row rail-actions">
+      <button class="btn" id="plaque-play">Carry the torch — play the run</button>
+      <button class="btn btn--ghost" id="plaque-back">Back to map</button>
+    </div>`,
+    "dt-plaque",
+  );
 }
 
 function plaqueFrameHtml(
@@ -201,6 +257,13 @@ export function mountPlaque(
   const title = escapeHtml(marker.title);
   const paraHtml = paras.map((p) => `<p>${escapeHtml(p)}</p>`);
 
+  // Desktop (≥1024px): the artifact image in the stage, head + readable
+  // inscription + actions filling the rail. Mobile markup below is untouched.
+  const desktop = isDesktopViewport();
+  if (desktop) {
+    root.classList.add("view-dt");
+    root.innerHTML = plaqueDesktopHtml({ marker, template, title, paraHtml });
+  } else {
   root.innerHTML = `<div class="panel">
     <h2>Stop ${escapeHtml(marker.id.toUpperCase())} — read the marker</h2>
     <p class="progress-line">${escapeHtml(marker.location)} ·
@@ -227,6 +290,7 @@ export function mountPlaque(
     <button class="btn" id="plaque-play">Carry the torch — play the run</button>
     <button class="btn btn--ghost" id="plaque-back">Back to map</button>
   </div>`;
+  }
 
   const text = root.querySelector(".plaque-text") as HTMLElement | null;
   const frame = root.querySelector(".plaque-frame") as HTMLElement | null;

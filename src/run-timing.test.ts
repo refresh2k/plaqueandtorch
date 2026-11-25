@@ -8,6 +8,7 @@ import {
   mountGame,
   type GameViewOptions,
   type RunContext,
+  type RunRecap,
 } from "./views/game-view.js";
 import { buildQuizLocally, type GenerateQuizOptions } from "./quiz.js";
 
@@ -124,6 +125,7 @@ interface TimingHarness {
   retryVisible: () => boolean;
   survivedCalls: () => number;
   survivedQuiz: () => GeneratedQuiz | undefined;
+  survivedRecap: () => RunRecap | undefined;
   cleanup: () => void;
 }
 
@@ -324,6 +326,10 @@ function mountGameWithTiming(opts: TimingMountOptions = {}): TimingHarness {
     survivedQuiz: () =>
       onSurvived.mock.calls[onSurvived.mock.calls.length - 1]?.[0] as
         | GeneratedQuiz
+        | undefined,
+    survivedRecap: () =>
+      onSurvived.mock.calls[onSurvived.mock.calls.length - 1]?.[1] as
+        | RunRecap
         | undefined,
     cleanup: () => {
       cleanupGame();
@@ -804,5 +810,25 @@ describe("per-start quiz salt + late story adoption", () => {
     await flush();
     expect(h.narrLine()).toBe(startQuote);
     expect(h.status()).toBe("running");
+  });
+});
+
+describe("end-of-run recap (desktop quiz stage)", () => {
+  it("passes the finished score snapshot alongside the quiz", async () => {
+    const h = mountedTiming();
+    h.runFrames(20);
+    h.clearObstacles();
+    h.rigStars(17, 20);
+    await endNarration(h);
+    expect(h.survivedCalls()).toBe(1);
+    // Tailed finish: the snapshot is the narration-end score, not the
+    // live total — the same values the HUD showed at the finish.
+    expect(h.survivedRecap()).toEqual({
+      collected: 17,
+      total: 20,
+      passPct: 85,
+      timeS: expect.any(Number),
+      attempt: 0,
+    });
   });
 });

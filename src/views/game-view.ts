@@ -45,6 +45,7 @@ import { ERA_LABELS } from "../era.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "../types.js";
 import { badgeHtml } from "../badges.js";
 import { escapeHtml } from "./common.js";
+import { isDesktopViewport } from "./desktop.js";
 
 export interface RunContext {
   marker: Marker;
@@ -82,6 +83,61 @@ export interface GameViewOptions {
   mintSalt?: () => string;
 }
 
+/**
+ * Read-only end-of-run snapshot for the desktop quiz stage: the score the
+ * run finished with. Display only — scoring itself is untouched.
+ */
+export interface RunRecap {
+  collected: number;
+  total: number;
+  passPct: number;
+  timeS: number;
+  attempt: number;
+}
+
+export interface GameDesktopInput {
+  marker: Marker;
+  story: StoryScript;
+  passPct: number;
+  engineLabel: string;
+}
+
+/**
+ * Desktop (≥1024px) run composition: the runner canvas renders inside the
+ * stage frame (same position and size as the map stage) while the rail
+ * carries the head, the live run status, the full story text, and the run
+ * buttons full-height. Same control ids as mobile, so the run loop,
+ * narration, and HUD wiring serve both unchanged.
+ */
+export function gameDesktopHtml(g: GameDesktopInput): string {
+  return `<div class="dt-shell dt-game game-panel" id="game-panel" tabindex="-1">
+    <div class="dt-stage">
+      <div class="game-wrap"><canvas id="game-canvas" width="${WORLD_W}" height="${WORLD_H}"></canvas></div>
+    </div>
+    <aside class="dt-rail">
+      <div class="rail-head">
+        <h2>${escapeHtml(g.marker.title)}</h2>
+        <p class="progress-line" id="game-sub"></p>
+        <p class="progress-line">Narration: <span id="game-story">${badgeHtml(g.story.source, g.story.modelNote)}</span> ·
+          engine: ${g.engineLabel}</p>
+      </div>
+      <div class="rail-fill">
+        <div class="run-status game-hud">
+          <span id="game-clock">0.0s</span>
+          <span id="game-stars">★ 0/0</span>
+          <span id="game-hint">Tap anywhere / Space to jump</span>
+        </div>
+        <p class="narration-line" id="narr-line"></p>
+        <div class="run-story"><p id="run-story-text">${escapeHtml(g.story.text)}</p></div>
+      </div>
+      <div class="btn-row rail-actions">
+        <button class="btn btn--ghost" id="game-quit">Abandon run</button>
+        <button class="btn" id="game-retry" hidden>Run it back</button>
+      </div>
+    </aside>
+  </div>`;
+}
+
 export type QuizGenerator = (
   marker: Marker,
   opts: GenerateQuizOptions,
@@ -116,7 +172,7 @@ export function buildRetryRun(
 export function mountGame(
   root: HTMLElement,
   run: RunContext,
-  onSurvived: (quiz: GeneratedQuiz) => void,
+  onSurvived: (quiz: GeneratedQuiz, recap: RunRecap) => void,
   onQuit: () => void,
   opts: GameViewOptions = {},
 ): () => void {
@@ -203,6 +259,19 @@ export function mountGame(
         ? "Web Speech"
         : "silent";
 
+  // Desktop (≥1024px): the runner renders inside the stage frame,
+  // replacing the map in place — the rail carries status and story.
+  // Mobile markup below is untouched.
+  const desktop = isDesktopViewport();
+  if (desktop) {
+    root.classList.add("view-dt");
+    root.innerHTML = gameDesktopHtml({
+      marker: run.marker,
+      story: run.story,
+      passPct,
+      engineLabel,
+    });
+  } else {
   root.innerHTML = `<div class="panel game-panel" id="game-panel" tabindex="-1">
     <h2>${escapeHtml(run.marker.title)}</h2>
     <p class="progress-line" id="game-sub"></p>
@@ -220,6 +289,7 @@ export function mountGame(
       <button class="btn" id="game-retry" hidden>Run it back</button>
     </div>
   </div>`;
+  }
 
   const panel = root.querySelector("#game-panel") as HTMLElement;
   const canvas = root.querySelector("#game-canvas") as HTMLCanvasElement;
@@ -231,6 +301,8 @@ export function mountGame(
   const narrLine = root.querySelector("#narr-line") as HTMLElement;
   const storyBadge = root.querySelector("#game-story") as HTMLElement;
   const retryBtn = root.querySelector("#game-retry") as HTMLButtonElement;
+  // Desktop only: the rail's full story text (absent on mobile).
+  const storyFull = root.querySelector("#run-story-text") as HTMLElement | null;
 
   const JUMP_HINT = "Tap anywhere / Space to jump";
   let runBacks = 0;
@@ -264,6 +336,7 @@ export function mountGame(
         run.story = fresh;
         storyQuote = quoteFor(fresh.text);
         storyBadge.innerHTML = badgeHtml(fresh.source, fresh.modelNote);
+        if (storyFull) storyFull.textContent = fresh.text;
         if (retryBtn.hidden) narrLine.textContent = storyQuote;
       },
       () => {
@@ -296,7 +369,9 @@ export function mountGame(
     const epoch = ++focusEpoch;
     focus?.release();
     focus = null;
-    void enterRunFocus(panel, document).then((f) => {
+    // Desktop holds the stage frame instead of fullscreening out of it;
+    // mobile keeps the fullscreen grant path.
+    void enterRunFocus(panel, document, { allowFullscreen: !desktop }).then((f) => {
       if (epoch !== focusEpoch || cleaned) {
         f.release();
         return;
@@ -367,6 +442,14 @@ export function mountGame(
       // only a tap that beats generation holds the quiz screen briefly —
       // bounded, then the fresh local quiz. The quiz screen only reads
       // this attempt's slot: it never starts a new generation of its own.
+      // The recap snapshots the finished score for the desktop quiz stage.
+      const recap: RunRecap = {
+        collected,
+        total,
+        passPct,
+        timeS: state.t,
+        attempt: run.attempt,
+      };
       if (quizPending) {
         hint.textContent = "Preparing fresh questions…";
         void takeAttemptQuiz(run.marker, attemptQuiz, quizPending, {
@@ -376,18 +459,18 @@ export function mountGame(
           (fresh) => {
             if (cleaned) return;
             cleanup();
-            onSurvived(fresh);
+            onSurvived(fresh, recap);
           },
           () => {
             if (cleaned) return;
             cleanup();
-            onSurvived(attemptQuiz);
+            onSurvived(attemptQuiz, recap);
           },
         );
         return;
       }
       cleanup();
-      onSurvived(attemptQuiz);
+      onSurvived(attemptQuiz, recap);
       return;
     }
     state.status = "failed";
