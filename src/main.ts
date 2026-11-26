@@ -2,6 +2,7 @@
  * Plaque & Torch — app shell and router.
  * starting point → map ⇄ collection, map → plaque → game → quiz → conquered.
  */
+import "./fonts.css";
 import "./style.css";
 import {
   activeMarkerSet,
