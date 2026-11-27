@@ -16,6 +16,7 @@ import { loadProgress, resetProgress, saveProgress } from "./store.js";
 import type { GameProgress, Marker } from "./types.js";
 import { showSaveWarning } from "./views/common.js";
 import { mountHometown } from "./views/home-view.ts";
+import { mountSetup } from "./views/setup-view.ts";
 import { mountMap } from "./views/map-view.ts";
 import { mountPlaque, type RunPrep } from "./views/plaque-view.ts";
 import { buildRetryRun, mountGame, type RunContext, type RunRecap } from "./views/game-view.ts";
@@ -25,6 +26,7 @@ import { mountCollection } from "./views/collection-view.ts";
 
 type Screen =
   | { name: "home" }
+  | { name: "setup" }
   | { name: "map" }
   | { name: "collection" }
   | { name: "plaque"; marker: Marker }
@@ -106,7 +108,15 @@ async function boot(): Promise<void> {
     window.scrollTo(0, 0);
 
     if (screen.name === "home") {
-      mountHometown(view, progress, save, () => show({ name: "map" }));
+      mountHometown(
+        view,
+        progress,
+        save,
+        () => show({ name: "map" }),
+        () => show({ name: "setup" }),
+      );
+    } else if (screen.name === "setup") {
+      mountSetup(view, () => show({ name: "home" }));
     } else if (screen.name === "map") {
       if (!progress.hometown) {
         show({ name: "home" });

@@ -23,6 +23,7 @@ export function mountHometown(
   progress: GameProgress,
   save: (p: GameProgress) => Promise<void>,
   onDone: () => void,
+  onSetup?: () => void,
 ): void {
   root.innerHTML = `<section class="start-hero">
     <div class="panel start-panel">
@@ -57,6 +58,9 @@ export function mountHometown(
         <span>Stays on your phone</span>
         <span>Roadside historical markers</span>
       </div>
+      <p class="start-setup">
+        <button type="button" class="start-setup-link" id="start-setup">Keep the quiz on your device — set up Chrome's built-in AI</button>
+      </p>
     </div>
   </section>`;
   const input = root.querySelector("#start-input") as HTMLInputElement;
@@ -113,6 +117,9 @@ export function mountHometown(
   };
 
   root.querySelector("#start-find")!.addEventListener("click", () => void search(true));
+  if (onSetup) {
+    root.querySelector("#start-setup")?.addEventListener("click", onSetup);
+  }
   input.addEventListener("input", () => void search(false));
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") void search(true);
