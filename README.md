@@ -8,6 +8,22 @@ the United States one marker at a time.
 Privacy: no GPS, no location permission, no tracking. The typed hometown,
 progress, and fog state live in IndexedDB and never leave the device.
 
+## Why Hybrid AI?
+
+Plaque & Torch splits its AI three ways, and each tier covers the others:
+
+- **On-device (Gemini Nano, Chrome Prompt API):** quiz and story help run
+  locally first. A direct `LanguageModel` session means no network, no
+  quota, and nothing leaves the device, and every call is raced against a
+  timer so an unready model can never stall a run.
+- **Pre-generated at build time:** all 450 marker stories, their narration
+  audio, and the canonical quest card art are generated once and shipped
+  as static assets, so the core game plays instantly and fully offline.
+- **Cloud (Firebase AI Logic, separate quota project):** quest linking,
+  on-the-fly card art, and quiz fallback, the work that needs a frontier
+  model. Cloud features always degrade to offline fallbacks and never
+  block the game.
+
 ## Prerequisites
 
 - Node.js 20+ and npm (verified here with Node v20.20.1, npm 11).
@@ -46,14 +62,8 @@ How it behaves today (see [`src/firebase.ts`](src/firebase.ts),
 
 - Without real `VITE_FIREBASE_*` values the app runs fully offline:
   Remote Config is skipped and the bundled national marker set is used.
-- `active_marker_set` in [`remoteconfig.template.json`](remoteconfig.template.json)
-  is an inert legacy parameter; the app ships one national set
-  (`united-states`) and the fetched value never narrows it.
-- AI cloud calls target the separate quota project staged in
-  [`quota-firebase-config.json`](quota-firebase-config.json)
-  (`fb-ailogic26vrt-3326`); see [`QUOTA-POINTBACK.md`](QUOTA-POINTBACK.md)
-  for the point-back plan when that quota window ends. Cloud features
-  always degrade to offline fallbacks and never block the game.
+- Deployment, Remote Config, and AI quota-project notes live in
+  [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Run it locally
 
