@@ -226,7 +226,7 @@ function storyPrompt({ title, location, state, sourceText, cls, opener, retryNot
     `- Tell it as a story in the past tense: people, a place, something that happened. Begin with the events themselves — no greeting, no preamble, no introduction.\n` +
     `- Never address the listener: no "you", no traveler, no visitor, no audience. Nobody is standing anywhere, visiting, or watching for the listener.\n` +
     `- Never mention the marker, the plaque, or the inscription, and never describe what the source text says. The story is the events, nothing else.\n` +
-    `- Keep the load-bearing facts from the source in the story — the names, the dates, the places, and how it came out — so a listener who hears only the story can answer questions about what happened.\n` +
+    `- Keep the load-bearing facts from the source in the story, named outright: say the year aloud, use the real names the source gives — people, places, bridges, buildings, laws — never a bare generic word when the thing has a name, and say where it all ended up. A listener who hears only the story must be able to answer questions about what happened.\n` +
     `- Warm storyteller's voice. END cleanly on a complete sentence.\n` +
     (retryNote ? `- ${retryNote}\n` : ``) +
     `Reply with ONLY the story: no preamble, no title, no quotation marks around it.`
