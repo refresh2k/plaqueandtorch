@@ -21,4 +21,15 @@ describe("page backdrop", () => {
     const css = readFileSync(join(root, "src", "style.css"), "utf8");
     expect(css).toContain("/map-backdrop.jpg");
   });
+
+  it("keeps the veil light enough to see the backdrop", () => {
+    const css = readFileSync(join(root, "src", "style.css"), "utf8");
+    const veil = css.match(
+      /linear-gradient\(rgba\(8,\s*10,\s*16,\s*([\d.]+)\),\s*rgba\(8,\s*10,\s*16,\s*([\d.]+)\)\)/,
+    );
+    expect(veil).not.toBeNull();
+    for (const alpha of [Number(veil![1]), Number(veil![2])]) {
+      expect(alpha).toBeLessThanOrEqual(0.6);
+    }
+  });
 });
