@@ -12,10 +12,17 @@
  * voice as the game path in src/storyteller.ts. The script asserts at
  * startup that the pinned values still match that file's source.
  *
- * Synthesis runs through the Firebase AI Logic gateway on the Sprint 2
- * quota project, exactly like the game SDK call (GoogleAIBackend model
- * path, verbatim generationConfig) and the story batch's proven App Check
- * minting (headless Chrome + reCAPTCHA Enterprise on the live origin).
+ * Synthesis runs through the BARE Firebase AI SDK against the LIVE
+ * project (plaque-and-torch) — the Brass Booth's proven pattern
+ * (firebase/ai, getAI + getGenerativeModel, GoogleAIBackend, AUDIO
+ * response modality), with NO App Check: the live project has AI Logic
+ * enforcement OFF. The model path and generationConfig stay verbatim
+ * with the game path in src/storyteller.ts. The live web config comes
+ * from $LIVE_FIREBASE_CONFIG (a JSON file fetched via
+ * `firebase apps:sdkconfig`; kept OUTSIDE the repo, never committed;
+ * defaults to /tmp/x3-live-config.json). Stop rule: if the live project
+ * refuses with an App Check error, the run aborts immediately with the
+ * exact error — no retries, no fallback to any other project.
  *
  * Account protection (James: never 450 at once):
  * - minimum 4 s between call STARTS plus 0-2 s random jitter, no bursts
@@ -39,16 +46,10 @@
  * whose script hash no longer matches the current script are REPORTED as
  * stale (not silently kept, not auto-regenerated — use --force-ids).
  *
- * Mint-profile seeding (one-time, before the first run): reCAPTCHA scores
- * a fresh headless profile near zero and the exchange 403s. Seed first:
- *   rm -rf /tmp/plaque-narration-profile && mkdir -p /tmp/plaque-narration-profile/Default
- *   cp ~/.config/google-chrome/"Local State" /tmp/plaque-narration-profile/
- *   cp ~/.config/google-chrome/Default/{Cookies,Preferences,History} /tmp/plaque-narration-profile/Default/
- * Never commit a profile dir — it carries browsing cookies.
- *
  * Usage:
- *   node scripts/pregenerate-narration.mjs [--limit N] [--ids al-01,ak-02]
- *     [--force-ids xx-01] [--profile DIR] [--dry-run]
+ *   LIVE_FIREBASE_CONFIG=/tmp/x3-live-config.json \
+ *     node scripts/pregenerate-narration.mjs [--limit N] [--ids al-01,ak-02]
+ *     [--force-ids xx-01] [--dry-run]
  */
 import {
   createRequire,
@@ -70,17 +71,24 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { initializeApp } from "firebase/app";
+import {
+  getAI,
+  getGenerativeModel,
+  GoogleAIBackend,
+  ResponseModality,
+} from "firebase/ai";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MARKERS_TS = join(root, "src", "data", "markers.ts");
 const STORE_PATH = join(root, "src", "data", "stories.json");
 const STORYTELLER_TS = join(root, "src", "storyteller.ts");
 const STORY_TS = join(root, "src", "story.ts");
-const QUOTA_CONFIG = join(root, "quota-firebase-config.json");
-const ENV_PATH = join(root, ".env");
+const LIVE_CONFIG_PATH =
+  process.env.LIVE_FIREBASE_CONFIG || "/tmp/x3-live-config.json";
+const EXPECTED_PROJECT_ID = "fb-ailogic26vrt-3326";
 const OUT_DIR = join(root, "public", "narration");
 const MANIFEST_PATH = join(OUT_DIR, "manifest.json");
-const LIVE_ORIGIN = "https://plaque-and-torch.web.app";
 
 // Pinned to src/storyteller.ts — asserted at startup, never drifted.
 const TTS_MODEL = "gemini-3.8-flash-tts";
@@ -90,12 +98,11 @@ const TTS_LANGUAGE = "en-US";
 // Pacing / retry policy (see header).
 const CALL_GAP_MS = 4000;
 const CALL_JITTER_MS = 2000;
-const BACKOFF_BASE_S = 30;
+const BACKOFF_BASE_MS = 30_000;
 const CALL_ATTEMPTS = 3;
 const COOLDOWN_AFTER_CONSECUTIVE_429 = 3;
 const COOLDOWN_MS = 15 * 60 * 1000;
 const MAX_COOLDOWNS = 3;
-const TOKEN_REFRESH_AGE_MS = 50 * 60 * 1000;
 
 // Audio gates.
 const MP3_BITRATE_KBPS = 32;
@@ -175,20 +182,20 @@ async function loadMarkers() {
   return SEED_MARKERS.filter((m) => m.lat !== null && m.lng !== null);
 }
 
-function loadSecrets() {
-  const cfg = JSON.parse(readFileSync(QUOTA_CONFIG, "utf8"));
-  const env = Object.fromEntries(
-    readFileSync(ENV_PATH, "utf8")
-      .split("\n")
-      .map((l) => l.match(/^([A-Z_]+)=(.*)$/))
-      .filter(Boolean)
-      .map((m) => [m[1], m[2].trim()]),
-  );
-  const siteKey = env.VITE_QUOTA_APPCHECK_SITE_KEY || "";
-  if (!cfg.apiKey || !cfg.projectId || !cfg.appId || !siteKey) {
-    throw new Error("quota config or VITE_QUOTA_APPCHECK_SITE_KEY missing.");
+function loadLiveConfig() {
+  if (!existsSync(LIVE_CONFIG_PATH)) {
+    throw new Error(`live config not found at ${LIVE_CONFIG_PATH} (set LIVE_FIREBASE_CONFIG).`);
   }
-  return { cfg, siteKey };
+  const cfg = JSON.parse(readFileSync(LIVE_CONFIG_PATH, "utf8"));
+  if (!cfg.apiKey || !cfg.projectId || !cfg.appId) {
+    throw new Error("live config lacks apiKey/projectId/appId.");
+  }
+  if (cfg.projectId !== EXPECTED_PROJECT_ID) {
+    throw new Error(
+      `live config points at ${cfg.projectId}, expected ${EXPECTED_PROJECT_ID}; refusing.`,
+    );
+  }
+  return cfg;
 }
 
 function loadManifest() {
@@ -380,76 +387,42 @@ function gateAudioFile(path) {
   return info;
 }
 
-// ---- App Check minting (headless Chrome, live origin) ----
+// ---- Bare-SDK error helpers (Booth shape) ----
 
-function chromePath() {
-  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) {
-    return process.env.CHROME_PATH;
+/** Fatal stop: the live project refused on App Check grounds. */
+class LiveRefusalError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "LiveRefusalError";
   }
-  for (const p of ["/usr/bin/google-chrome", "/usr/bin/chromium"]) {
-    if (existsSync(p)) return p;
-  }
-  return undefined; // playwright's bundled chromium
 }
 
-async function mintAppCheckToken(ctx, page, cfg, siteKey) {
-  await page.goto(LIVE_ORIGIN + "/", { waitUntil: "load", timeout: 60000 });
-  const tok = await page.evaluate(async (siteKey) => {
-    try {
-      if (!window.grecaptcha?.enterprise) {
-        await new Promise((resolve, reject) => {
-          const s = document.createElement("script");
-          s.src = "https://www.google.com/recaptcha/enterprise.js?render=" + siteKey;
-          s.onload = resolve;
-          s.onerror = () => reject(new Error("recaptcha script load failed"));
-          document.head.appendChild(s);
-        });
-      }
-      const g = window.grecaptcha.enterprise;
-      await new Promise((r) => g.ready(r));
-      for (let i = 0; i < 30 && typeof g.execute !== "function"; i++) {
-        await new Promise((r) => setTimeout(r, 500));
-      }
-      const t = await g.execute(siteKey, { action: "mint" });
-      return "OK:" + t;
-    } catch (e) {
-      return "ERROR:" + (e?.message ?? String(e));
-    }
-  }, siteKey);
-  if (!tok.startsWith("OK:")) throw new Error(`recaptcha failed: ${tok.slice(0, 120)}`);
-  const exUrl =
-    `https://firebaseappcheck.googleapis.com/v1/projects/${cfg.projectId}` +
-    `/apps/${cfg.appId}:exchangeRecaptchaEnterpriseToken?key=${encodeURIComponent(cfg.apiKey)}`;
-  const res = await fetch(exUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Origin: LIVE_ORIGIN,
-      Referer: `${LIVE_ORIGIN}/`,
-    },
-    body: JSON.stringify({ recaptcha_enterprise_token: tok.slice(3) }),
-  });
-  if (!res.ok) throw new Error(`exchange ${res.status}: ${(await res.text()).slice(0, 120)}`);
-  const body = await res.json();
-  if (!body.token) throw new Error("exchange returned no token");
-  return { token: body.token, at: Date.now() };
+function isAppCheckRefusal(err) {
+  const blob = `${err?.code ?? ""} ${err?.message ?? err}`;
+  return /app[-_ ]?check|app[-_ ]?attestation|invalid[ -]?token|401|unauthenticated|permission[-_ ]denied/i.test(blob)
+    && /app[-_ ]?check|attestation|check token/i.test(blob);
 }
 
-// ---- TTS calls with account protection ----
-
-function retryAfterMs(res) {
-  const v = res.headers.get("retry-after");
-  if (!v) return null;
-  const secs = Number.parseInt(v, 10);
-  if (Number.isFinite(secs)) return Math.min(Math.max(secs, 1), 900) * 1000;
-  const when = Date.parse(v);
-  if (Number.isFinite(when)) return Math.min(Math.max(when - Date.now(), 1000), 900000);
+function parseRetryAfter(err) {
+  const msg = String(err?.message ?? err);
+  const m = msg.match(/retry[-\s]?after[:\s]+(\d+)/i);
+  if (m) return Number(m[1]) * 1000;
+  const details = err?.details ?? err?.cause?.details;
+  if (Array.isArray(details)) {
+    const info = details.find((d) => d?.retryDelay);
+    const s = info?.retryDelay?.match?.(/(\d+)s/);
+    if (s) return Number(s[1]) * 1000;
+  }
   return null;
 }
 
-function extractAudioPart(data) {
-  const parts = data?.candidates?.[0]?.content?.parts ?? [];
-  return parts.find((p) => p.inlineData?.data)?.inlineData ?? null;
+function statusOf(err) {
+  const msg = String(err?.message ?? err);
+  const code = err?.code ?? err?.cause?.code ?? "";
+  const blob = `${code} ${msg}`;
+  if (/429|RESOURCE_EXHAUSTED|quota/i.test(blob)) return 429;
+  const m = blob.match(/\b(5\d\d)\b/);
+  return m ? Number(m[1]) : 0;
 }
 
 async function main() {
@@ -467,9 +440,6 @@ async function main() {
   const forceArg = valOf("--force-ids");
   const forceIds = new Set(forceArg ? forceArg.split(",").map((s) => s.trim()) : []);
   const dryRun = args.includes("--dry-run");
-  const profileDir = valOf("--profile")
-    || process.env.NARRATION_CHROME_PROFILE
-    || join(tmpdir(), "plaque-narration-profile");
 
   assertStorytellerPin();
   console.log(`[${nowIso()}] storyteller pin ok: ${TTS_MODEL} / ${TTS_VOICE} / ${TTS_LANGUAGE}`);
@@ -482,11 +452,23 @@ async function main() {
   }
   const story = loadStoryFns();
   console.log(`[${nowIso()}] story fns loaded from src/story.ts (real getStoredStory/condenseLocally)`);
-  const { cfg, siteKey } = loadSecrets();
-  console.log(`[${nowIso()}] quota project: ${cfg.projectId} (key len ${cfg.apiKey.length}, site key len ${siteKey.length})`);
-  const gatewayUrl =
-    `https://firebasevertexai.googleapis.com/v1beta/projects/${cfg.projectId}` +
-    `/models/${TTS_MODEL}:generateContent`;
+  const cfg = loadLiveConfig();
+  console.log(
+    `[${nowIso()}] live project: ${cfg.projectId} ` +
+    `(key len ${cfg.apiKey.length}, app id len ${cfg.appId.length}, bare SDK, no App Check)`,
+  );
+  const app = initializeApp(cfg, "narration-live");
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  const model = getGenerativeModel(ai, {
+    model: TTS_MODEL,
+    generationConfig: {
+      responseModalities: [ResponseModality.AUDIO],
+      speechConfig: {
+        voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } },
+        languageCode: TTS_LANGUAGE,
+      },
+    },
+  });
 
   // Encoder check BEFORE any model call: encode a LOUD probe and require
   // the decode-back to be loud. (Run G checked a silent probe for frame
@@ -550,79 +532,14 @@ async function main() {
     calls429: 0,
     calls5xx: 0,
     cooldowns: 0,
-    mints: 0,
     minGapMs: null,
     maxGapMs: null,
   };
 
-  let ctx = null;
-  let page = null;
-  let appCheck = null;
   let lastCallAt = 0;
   let consecutive429 = 0;
 
-  async function ensureToken() {
-    if (appCheck && Date.now() - appCheck.at < TOKEN_REFRESH_AGE_MS) return;
-    if (!ctx) {
-      const { chromium } = await import("playwright-core");
-      // Launch is flaky against a reused profile (a lingering shutdown
-      // from the previous run can block a fresh launch) — retry
-      // patiently, clearing locks and stray holders each time. Retries
-      // here cost no quota: no model call has happened yet. viewport:null
-      // (system Chrome rejects the metrics override otherwise).
-      let launched = null;
-      for (let attempt = 1; attempt <= 9 && !launched; attempt++) {
-        for (const f of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
-          try {
-            unlinkSync(join(profileDir, f));
-          } catch { /* absent — fine */ }
-        }
-        try {
-          launched = await chromium.launchPersistentContext(profileDir, {
-            executablePath: chromePath(),
-            headless: true,
-            viewport: null,
-            locale: "en-US",
-            timezoneId: "America/Chicago",
-            args: ["--disable-blink-features=AutomationControlled", "--disable-extensions"],
-          });
-        } catch (e) {
-          console.log(`[${nowIso()}] chrome launch ${attempt} failed; clearing strays`);
-          try {
-            const { execSync } = await import("node:child_process");
-            execSync(`pkill -9 -f ${profileDir} 2>/dev/null || true`);
-          } catch { /* best effort */ }
-          await sleep(10000);
-        }
-      }
-      if (!launched) throw new Error("chrome would not launch (9 attempts)");
-      ctx = launched;
-      // Let reCAPTCHA observe a lived-in session before the first mint.
-      page = await ctx.newPage();
-      await page.goto(LIVE_ORIGIN + "/", { waitUntil: "load", timeout: 60000 });
-      for (let i = 0; i < 4; i++) {
-        await page.mouse.move(200 + i * 200, 300 + (i % 2) * 150, { steps: 10 });
-        await page.waitForTimeout(1500);
-      }
-    }
-    let lastErr = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        appCheck = await mintAppCheckToken(ctx, page, cfg, siteKey);
-        stats.mints++;
-        console.log(`[${nowIso()}] minted App Check token (len ${appCheck.token.length})`);
-        return;
-      } catch (e) {
-        lastErr = e;
-        console.log(`[${nowIso()}] mint attempt ${attempt} failed: ${e.message}`);
-        await sleep(15000 * attempt);
-      }
-    }
-    throw new Error(`could not mint App Check token: ${lastErr?.message}`);
-  }
-
   async function callTts(script) {
-    await ensureToken();
     let lastErr = "unknown";
     for (let attempt = 1; attempt <= CALL_ATTEMPTS; attempt++) {
       // Pacing: minimum gap plus jitter before EVERY attempt start.
@@ -634,76 +551,51 @@ async function main() {
         stats.maxGapMs = stats.maxGapMs === null ? gap : Math.max(stats.maxGapMs, gap);
       }
       lastCallAt = Date.now();
-      let res;
       try {
-        res = await fetch(gatewayUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": cfg.apiKey,
-            "X-Firebase-AppCheck": appCheck.token,
-            Referer: `${LIVE_ORIGIN}/`,
-          },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: script }] }],
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } },
-                languageCode: TTS_LANGUAGE,
-              },
-            },
-          }),
-        });
-      } catch (e) {
-        lastErr = `fetch: ${e.message}`.slice(0, 120);
-        await sleep(BACKOFF_BASE_S * 1000 * 2 ** (attempt - 1));
-        continue;
-      }
-      if (res.ok) {
-        consecutive429 = 0;
-        const audio = extractAudioPart(await res.json());
+        const result = await model.generateContent(script);
+        const parts = result.response.inlineDataParts() ?? [];
+        const audio = parts.find((p) => p.inlineData?.data)?.inlineData ?? null;
         if (!audio) {
           lastErr = "empty audio candidates";
           continue;
         }
+        consecutive429 = 0;
         return audio;
-      }
-      const status = res.status;
-      const body = (await res.text()).slice(0, 200);
-      lastErr = `${status}: ${body}`.slice(0, 160);
-      if (status === 401 && attempt === 1) {
-        // Token may have expired early: re-mint once and retry now.
-        console.log(`[${nowIso()}] 401 from gateway; re-minting token`);
-        appCheck = null;
-        await ensureToken();
-        continue;
-      }
-      if (status === 429 || status >= 500) {
-        if (status === 429) {
-          stats.calls429++;
-          consecutive429++;
-          if (consecutive429 >= COOLDOWN_AFTER_CONSECUTIVE_429) {
-            stats.cooldowns++;
-            if (stats.cooldowns > MAX_COOLDOWNS) {
-              throw new Error("too many 429 cooldowns; stopping (re-run to resume).");
-            }
-            console.log(`[${nowIso()}] 3 consecutive 429s: 15-minute cooldown (no calls)`);
-            await sleep(COOLDOWN_MS);
-            consecutive429 = 0;
-            return callTts(script);
-          }
-        } else {
-          stats.calls5xx++;
+      } catch (e) {
+        if (e instanceof LiveRefusalError) throw e;
+        if (isAppCheckRefusal(e)) {
+          throw new LiveRefusalError(
+            `LIVE PROJECT REFUSED (App Check): ${String(e?.message ?? e).slice(0, 300)}`,
+          );
         }
-        const honor = retryAfterMs(res);
-        const backoff = honor ?? BACKOFF_BASE_S * 1000 * 2 ** (attempt - 1);
-        console.log(`[${nowIso()}] ${status} (attempt ${attempt}); sleeping ${Math.round(backoff / 1000)}s`);
-        await sleep(backoff);
-        continue;
+        const status = statusOf(e);
+        lastErr = `${status || "error"}: ${String(e?.message ?? e).slice(0, 140)}`;
+        if (status === 429 || (status >= 500 && status <= 599)) {
+          if (status === 429) {
+            stats.calls429++;
+            consecutive429++;
+            if (consecutive429 >= COOLDOWN_AFTER_CONSECUTIVE_429) {
+              stats.cooldowns++;
+              if (stats.cooldowns > MAX_COOLDOWNS) {
+                throw new Error("too many 429 cooldowns; stopping (re-run to resume).");
+              }
+              console.log(`[${nowIso()}] 3 consecutive 429s: 15-minute cooldown (no calls)`);
+              await sleep(COOLDOWN_MS);
+              consecutive429 = 0;
+              return callTts(script);
+            }
+          } else {
+            stats.calls5xx++;
+          }
+          const honor = parseRetryAfter(e);
+          const backoff = honor ?? BACKOFF_BASE_MS * 2 ** (attempt - 1);
+          console.log(`[${nowIso()}] ${status} (attempt ${attempt}); sleeping ${Math.round(backoff / 1000)}s`);
+          await sleep(backoff);
+          continue;
+        }
+        // Non-retryable SDK error: retrying the same script is pointless.
+        throw new Error(`model ${lastErr}`);
       }
-      // 4xx other than 401/429: retrying the same prompt is pointless.
-      throw new Error(`gateway ${lastErr}`);
     }
     throw new Error(`tts call failed: ${lastErr}`);
   }
@@ -742,8 +634,7 @@ async function main() {
   }
 
   let processed = 0;
-  try {
-    for (const p of plan) {
+  for (const p of plan) {
       const outPath = join(OUT_DIR, `${p.marker.id}.mp3`);
       const existing = existsSync(outPath);
       if (existing && !forceIds.has(p.marker.id)) {
@@ -786,6 +677,7 @@ async function main() {
           break;
         } catch (e) {
           if (/stopping \(re-run to resume\)/.test(e.message)) throw e;
+          if (e instanceof LiveRefusalError) throw e; // stop rule: abort the run now
           try { unlinkSync(outPath); } catch { /* already gone */ }
           if (pass === 2) {
             stats.failed.push({ id: p.marker.id, reason: String(e.message).slice(0, 160) });
@@ -796,9 +688,6 @@ async function main() {
         }
       }
     }
-  } finally {
-    if (ctx) await ctx.close().catch(() => {});
-  }
 
   const wallS = Math.round((Date.now() - startedAt) / 1000);
   const sizes = Object.values(manifest.entries).map((e) => e.bytes);

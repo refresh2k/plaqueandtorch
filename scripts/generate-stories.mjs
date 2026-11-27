@@ -56,7 +56,7 @@ const MARKERS_TS = join(root, "src", "data", "markers.ts");
 const STORE_PATH = join(root, "src", "data", "stories.json");
 const LIVE_CONFIG_PATH =
   process.env.LIVE_FIREBASE_CONFIG || "/tmp/x3-live-config.json";
-const EXPECTED_PROJECT_ID = "plaque-and-torch";
+const EXPECTED_PROJECT_ID = "fb-ailogic26vrt-3326";
 const MODEL = "gemini-3.5-flash-lite";
 const WIKI_UA = "PlaqueTorchStoryBatch/1.0 (educational game narration research)";
 
