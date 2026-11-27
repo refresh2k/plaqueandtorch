@@ -11,18 +11,15 @@
  * reads for TTS input.
  *
  * Model: gemini-3.5-flash-lite (same Flash tier as the game's cloud paths,
- * QUEST_LINK_MODEL) through the Firebase AI Logic gateway on the Sprint 2
- * quota project. The gateway enforces App Check, so this script mints a
- * real reCAPTCHA Enterprise token in headless Chrome and exchanges it for
- * an App Check token — the same attestation the live app performs.
- *
- * Seeding the mint profile (one-time): reCAPTCHA scores a fresh headless
- * profile near zero and the exchange 403s ("App attestation failed"). Seed
- * the profile dir with an aged Chrome profile's lightweight files first:
- *   rm -rf "$TMPDIR/plaque-story-profile" && mkdir -p "$TMPDIR/plaque-story-profile/Default"
- *   cp ~/.config/google-chrome/"Local State" "$TMPDIR/plaque-story-profile/"
- *   cp ~/.config/google-chrome/Default/{Cookies,Preferences,History} "$TMPDIR/plaque-story-profile/Default/"
- * Never commit a profile dir — it carries browsing cookies.
+ * QUEST_LINK_MODEL) through the BARE Firebase AI SDK against the LIVE
+ * project (plaque-and-torch) — the Brass Booth's proven pattern
+ * (firebase/ai, getAI + getGenerativeModel, GoogleAIBackend), with NO App
+ * Check: the live project has AI Logic enforcement OFF. The live web
+ * config comes from $LIVE_FIREBASE_CONFIG (a JSON file fetched via
+ * `firebase apps:sdkconfig`; kept OUTSIDE the repo, never committed;
+ * defaults to /tmp/x3-live-config.json). Stop rule: if the live project
+ * refuses with an App Check error, the run aborts immediately with the
+ * exact error — no retries, no fallback to any other project.
  *
  * Account protection (same rules as the audio batch):
  * - minimum 3 s between model calls plus 0-2 s random jitter, no bursts
@@ -36,27 +33,30 @@
  * fail the gate after one regeneration are listed as failed, never stored.
  *
  * Usage:
- *   node scripts/generate-stories.mjs [--limit N] [--ids al-01,ak-02]
- *     [--profile DIR] [--dry-run] [--research-only] [--force-brief id,...]
+ *   LIVE_FIREBASE_CONFIG=/tmp/x3-live-config.json \
+ *     node scripts/generate-stories.mjs [--limit N] [--ids al-01,ak-02]
+ *     [--dry-run] [--research-only] [--force-brief id,...]
  *
  * --research-only audits thin-marker matching with no model calls and no
  * store writes: one line per thin marker with its article or `brief`.
  * --force-brief skips research for the named ids (a wrong article the
  * matcher keeps choosing is worse than a brief story).
  */
-import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
+import { initializeApp } from "firebase/app";
+import { getAI, getGenerativeModel, GoogleAIBackend } from "firebase/ai";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MARKERS_TS = join(root, "src", "data", "markers.ts");
 const STORE_PATH = join(root, "src", "data", "stories.json");
-const QUOTA_CONFIG = join(root, "quota-firebase-config.json");
-const ENV_PATH = join(root, ".env");
-const LIVE_ORIGIN = "https://plaque-and-torch.web.app";
+const LIVE_CONFIG_PATH =
+  process.env.LIVE_FIREBASE_CONFIG || "/tmp/x3-live-config.json";
+const EXPECTED_PROJECT_ID = "plaque-and-torch";
 const MODEL = "gemini-3.5-flash-lite";
 const WIKI_UA = "PlaqueTorchStoryBatch/1.0 (educational game narration research)";
 
@@ -73,12 +73,11 @@ const VERBATIM_RUN = 8;
 // Pacing / retry policy (see header).
 const CALL_GAP_MS = 3000;
 const CALL_JITTER_MS = 2000;
-const BACKOFF_BASE_S = 30;
+const BACKOFF_BASE_MS = 30_000;
 const CALL_ATTEMPTS = 3;
 const COOLDOWN_AFTER_CONSECUTIVE_429 = 3;
 const COOLDOWN_MS = 15 * 60 * 1000;
 const MAX_COOLDOWNS = 3;
-const TOKEN_REFRESH_AGE_MS = 50 * 60 * 1000;
 const WIKI_GAP_MS = 1000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -205,7 +204,7 @@ const OPENING_STYLES = [
   "Open with a person's name and what they were doing in that moment.",
   "Open with the year, spoken aloud as words, and the place where it happened.",
   "Open with the question hanging over the people in the scene, then tell what happened.",
-  "Open with the weather, the land, or the water around the scene.",
+  "Open with the weather, the land, or the water as the people in the scene faced it.",
   "Open in the middle of the action, at the moment everything is about to change.",
   "Open with what this place was like just before the event happened.",
   "Open with a small human detail — hands, footsteps, a voice, a meal — then widen to the event.",
@@ -227,6 +226,7 @@ function storyPrompt({ title, location, state, sourceText, cls, opener, retryNot
     `- Tell it as a story in the past tense: people, a place, something that happened. Begin with the events themselves — no greeting, no preamble, no introduction.\n` +
     `- Never address the listener: no "you", no traveler, no visitor, no audience. Nobody is standing anywhere, visiting, or watching for the listener.\n` +
     `- Never mention the marker, the plaque, or the inscription, and never describe what the source text says. The story is the events, nothing else.\n` +
+    `- Keep the load-bearing facts from the source in the story — the names, the dates, the places, and how it came out — so a listener who hears only the story can answer questions about what happened.\n` +
     `- Warm storyteller's voice. END cleanly on a complete sentence.\n` +
     (retryNote ? `- ${retryNote}\n` : ``) +
     `Reply with ONLY the story: no preamble, no title, no quotation marks around it.`
@@ -277,20 +277,20 @@ function saveStore(store) {
   renameSync(tmp, STORE_PATH);
 }
 
-function loadSecrets() {
-  const cfg = JSON.parse(readFileSync(QUOTA_CONFIG, "utf8"));
-  const env = Object.fromEntries(
-    readFileSync(ENV_PATH, "utf8")
-      .split("\n")
-      .map((l) => l.match(/^([A-Z_]+)=(.*)$/))
-      .filter(Boolean)
-      .map((m) => [m[1], m[2].trim()]),
-  );
-  const siteKey = env.VITE_QUOTA_APPCHECK_SITE_KEY || "";
-  if (!cfg.apiKey || !cfg.projectId || !cfg.appId || !siteKey) {
-    throw new Error("quota config or VITE_QUOTA_APPCHECK_SITE_KEY missing.");
+function loadLiveConfig() {
+  if (!existsSync(LIVE_CONFIG_PATH)) {
+    throw new Error(`live config not found at ${LIVE_CONFIG_PATH} (set LIVE_FIREBASE_CONFIG).`);
   }
-  return { cfg, siteKey };
+  const cfg = JSON.parse(readFileSync(LIVE_CONFIG_PATH, "utf8"));
+  if (!cfg.apiKey || !cfg.projectId || !cfg.appId) {
+    throw new Error("live config lacks apiKey/projectId/appId.");
+  }
+  if (cfg.projectId !== EXPECTED_PROJECT_ID) {
+    throw new Error(
+      `live config points at ${cfg.projectId}, expected ${EXPECTED_PROJECT_ID}; refusing.`,
+    );
+  }
+  return cfg;
 }
 
 // ---- Wikipedia research for thin markers ----
@@ -499,79 +499,42 @@ async function researchMarker(marker, plaqueText) {
     : null;
 }
 
-// ---- App Check minting (headless Chrome, live origin) ----
+// ---- Bare-SDK error helpers (Booth shape) ----
 
-function chromePath() {
-  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) {
-    return process.env.CHROME_PATH;
+/** Fatal stop: the live project refused on App Check grounds. */
+class LiveRefusalError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "LiveRefusalError";
   }
-  for (const p of ["/usr/bin/google-chrome", "/usr/bin/chromium"]) {
-    if (existsSync(p)) return p;
-  }
-  return undefined; // playwright's bundled chromium
 }
 
-async function mintAppCheckToken(ctx, page, cfg, siteKey) {
-  await page.goto(LIVE_ORIGIN + "/", { waitUntil: "load", timeout: 60000 });
-  const tok = await page.evaluate(async (siteKey) => {
-    try {
-      if (!window.grecaptcha?.enterprise) {
-        await new Promise((resolve, reject) => {
-          const s = document.createElement("script");
-          s.src = "https://www.google.com/recaptcha/enterprise.js?render=" + siteKey;
-          s.onload = resolve;
-          s.onerror = () => reject(new Error("recaptcha script load failed"));
-          document.head.appendChild(s);
-        });
-      }
-      const g = window.grecaptcha.enterprise;
-      await new Promise((r) => g.ready(r));
-      for (let i = 0; i < 30 && typeof g.execute !== "function"; i++) {
-        await new Promise((r) => setTimeout(r, 500));
-      }
-      const t = await g.execute(siteKey, { action: "mint" });
-      return "OK:" + t;
-    } catch (e) {
-      return "ERROR:" + (e?.message ?? String(e));
-    }
-  }, siteKey);
-  if (!tok.startsWith("OK:")) throw new Error(`recaptcha failed: ${tok.slice(0, 120)}`);
-  const exUrl =
-    `https://firebaseappcheck.googleapis.com/v1/projects/${cfg.projectId}` +
-    `/apps/${cfg.appId}:exchangeRecaptchaEnterpriseToken?key=${encodeURIComponent(cfg.apiKey)}`;
-  const res = await fetch(exUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Origin: LIVE_ORIGIN,
-      Referer: `${LIVE_ORIGIN}/`,
-    },
-    body: JSON.stringify({ recaptcha_enterprise_token: tok.slice(3) }),
-  });
-  if (!res.ok) throw new Error(`exchange ${res.status}: ${(await res.text()).slice(0, 120)}`);
-  const body = await res.json();
-  if (!body.token) throw new Error("exchange returned no token");
-  return { token: body.token, at: Date.now() };
+function isAppCheckRefusal(err) {
+  const blob = `${err?.code ?? ""} ${err?.message ?? err}`;
+  return /app[-_ ]?check|app[-_ ]?attestation|invalid[ -]?token|401|unauthenticated|permission[-_ ]denied/i.test(blob)
+    && /app[-_ ]?check|attestation|check token/i.test(blob);
 }
 
-// ---- Model calls with account protection ----
-
-function retryAfterMs(res) {
-  const v = res.headers.get("retry-after");
-  if (!v) return null;
-  const secs = Number.parseInt(v, 10);
-  if (Number.isFinite(secs)) return Math.min(Math.max(secs, 1), 900) * 1000;
-  const when = Date.parse(v);
-  if (Number.isFinite(when)) return Math.min(Math.max(when - Date.now(), 1000), 900000);
+function parseRetryAfter(err) {
+  const msg = String(err?.message ?? err);
+  const m = msg.match(/retry[-\s]?after[:\s]+(\d+)/i);
+  if (m) return Number(m[1]) * 1000;
+  const details = err?.details ?? err?.cause?.details;
+  if (Array.isArray(details)) {
+    const info = details.find((d) => d?.retryDelay);
+    const s = info?.retryDelay?.match?.(/(\d+)s/);
+    if (s) return Number(s[1]) * 1000;
+  }
   return null;
 }
 
-function extractText(data) {
-  const parts = data?.candidates?.[0]?.content?.parts ?? [];
-  return parts
-    .map((p) => (typeof p?.text === "string" ? p.text : ""))
-    .join("")
-    .trim();
+function statusOf(err) {
+  const msg = String(err?.message ?? err);
+  const code = err?.code ?? err?.cause?.code ?? "";
+  const blob = `${code} ${msg}`;
+  if (/429|RESOURCE_EXHAUSTED|quota/i.test(blob)) return 429;
+  const m = blob.match(/\b(5\d\d)\b/);
+  return m ? Number(m[1]) : 0;
 }
 
 async function main() {
@@ -589,10 +552,6 @@ async function main() {
   );
   const dryRun = args.includes("--dry-run");
   const researchOnly = args.includes("--research-only");
-  const profileIdx = args.findIndex((a) => a === "--profile");
-  const profileDir = (profileIdx >= 0 ? args[profileIdx + 1] : null)
-    || process.env.STORY_CHROME_PROFILE
-    || join(tmpdir(), "plaque-story-profile");
 
   const startedAt = Date.now();
   const markers = await loadMarkers();
@@ -600,13 +559,19 @@ async function main() {
   if (markers.length !== 450) {
     console.log(`[${nowIso()}] WARNING: expected 450 markers, found ${markers.length}`);
   }
-  const { cfg, siteKey } = loadSecrets();
-  console.log(`[${nowIso()}] quota project: ${cfg.projectId} (key len ${cfg.apiKey.length}, site key len ${siteKey.length})`);
-  const gatewayUrl =
-    `https://firebasevertexai.googleapis.com/v1beta/projects/${cfg.projectId}` +
-    `/models/${MODEL}:generateContent`;
+  const cfg = loadLiveConfig();
+  console.log(
+    `[${nowIso()}] live project: ${cfg.projectId} ` +
+    `(key len ${cfg.apiKey.length}, app id len ${cfg.appId.length}, bare SDK, no App Check)`,
+  );
+  const app = initializeApp(cfg, "stories-live");
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  const model = getGenerativeModel(ai, {
+    model: MODEL,
+    generationConfig: { maxOutputTokens: 400, temperature: 0.9 },
+  });
 
-  // Research audit: no browser, no model, no store writes.
+  // Research audit: no model, no store writes.
   if (researchOnly) {
     for (const marker of markers) {
       if (onlyIds && !onlyIds.has(marker.id)) continue;
@@ -636,7 +601,6 @@ async function main() {
     basis: { plaque: 0, wikipedia: 0, brief: 0 },
     rejections: {},
     cooldowns: 0,
-    mints: 0,
   };
   const noteRejection = (reasons) => {
     for (const r of reasons) {
@@ -645,144 +609,59 @@ async function main() {
     }
   };
 
-  let ctx = null;
-  let page = null;
-  let appCheck = null;
   let lastCallAt = 0;
   let consecutive429 = 0;
   let consecutiveFailures = 0;
 
-  async function ensureToken() {
-    if (appCheck && Date.now() - appCheck.at < TOKEN_REFRESH_AGE_MS) return;
-    if (!ctx) {
-      const { chromium } = await import("playwright-core");
-      // Launch is flaky against a reused profile (a lingering shutdown
-      // from the previous run can block a fresh launch for a minute or
-      // more) — retry patiently, clearing locks and stray holders each
-      // time. Retries here cost no quota: no model call has happened yet.
-      // The first marker of a run absorbs the wait; none fail for it.
-      let launched = null;
-      for (let attempt = 1; attempt <= 9 && !launched; attempt++) {
-        for (const f of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
-          try {
-            unlinkSync(join(profileDir, f));
-          } catch { /* absent — fine */ }
-        }
-        try {
-          launched = await chromium.launchPersistentContext(profileDir, {
-            executablePath: chromePath(),
-            headless: true,
-            // No viewport: minting needs none, and a metrics override
-            // against a reused profile fails the launch outright.
-            locale: "en-US",
-            timezoneId: "America/Chicago",
-            args: ["--disable-blink-features=AutomationControlled", "--disable-extensions"],
-          });
-        } catch (e) {
-          console.log(`[${nowIso()}] chrome launch ${attempt} failed; clearing strays`);
-          try {
-            const { execSync } = await import("node:child_process");
-            execSync(`pkill -9 -f ${profileDir} 2>/dev/null || true`);
-          } catch { /* best effort */ }
-          await sleep(10000);
-        }
-      }
-      if (!launched) throw new Error("chrome would not launch (9 attempts)");
-      ctx = launched;
-      // Let reCAPTCHA observe a lived-in session before the first mint.
-      page = await ctx.newPage();
-      await page.goto(LIVE_ORIGIN + "/", { waitUntil: "load", timeout: 60000 });
-      for (let i = 0; i < 4; i++) {
-        await page.mouse.move(200 + i * 200, 300 + (i % 2) * 150, { steps: 10 });
-        await page.waitForTimeout(1500);
-      }
-    }
-    let lastErr = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        appCheck = await mintAppCheckToken(ctx, page, cfg, siteKey);
-        stats.mints++;
-        console.log(`[${nowIso()}] minted App Check token (len ${appCheck.token.length})`);
-        return;
-      } catch (e) {
-        lastErr = e;
-        console.log(`[${nowIso()}] mint attempt ${attempt} failed: ${e.message}`);
-        await sleep(15000 * attempt);
-      }
-    }
-    throw new Error(`could not mint App Check token: ${lastErr?.message}`);
-  }
-
   async function callModel(prompt) {
-    await ensureToken();
     let lastErr = "unknown";
     for (let attempt = 1; attempt <= CALL_ATTEMPTS; attempt++) {
       // Pacing: minimum gap plus jitter before EVERY attempt.
       const wait = CALL_GAP_MS + Math.random() * CALL_JITTER_MS - (Date.now() - lastCallAt);
       if (wait > 0) await sleep(wait);
       lastCallAt = Date.now();
-      let res;
       try {
-        res = await fetch(gatewayUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": cfg.apiKey,
-            "X-Firebase-AppCheck": appCheck.token,
-            Referer: `${LIVE_ORIGIN}/`,
-          },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { maxOutputTokens: 400, temperature: 0.9 },
-          }),
-        });
-      } catch (e) {
-        lastErr = `fetch: ${e.message}`.slice(0, 120);
-        await sleep(BACKOFF_BASE_S * 1000 * 2 ** (attempt - 1));
-        continue;
-      }
-      if (res.ok) {
-        consecutive429 = 0;
-        consecutiveFailures = 0;
-        const text = extractText(await res.json());
+        const result = await model.generateContent(prompt);
+        const text = result.response.text().trim();
         if (!text) {
           lastErr = "empty candidates";
           continue;
         }
+        consecutive429 = 0;
+        consecutiveFailures = 0;
         return text;
-      }
-      const status = res.status;
-      const body = (await res.text()).slice(0, 200);
-      lastErr = `${status}: ${body}`.slice(0, 160);
-      if (status === 401 && attempt === 1) {
-        // Token may have expired early: re-mint once and retry now.
-        console.log(`[${nowIso()}] 401 from gateway; re-minting token`);
-        appCheck = null;
-        await ensureToken();
-        continue;
-      }
-      if (status === 429 || status >= 500) {
-        if (status === 429) {
-          consecutive429++;
-          if (consecutive429 >= COOLDOWN_AFTER_CONSECUTIVE_429) {
-            stats.cooldowns++;
-            if (stats.cooldowns > MAX_COOLDOWNS) {
-              throw new Error("too many 429 cooldowns; stopping (re-run to resume).");
-            }
-            console.log(`[${nowIso()}] 3 consecutive 429s: 15-minute cooldown (no calls)`);
-            await sleep(COOLDOWN_MS);
-            consecutive429 = 0;
-            return callModel(prompt);
-          }
+      } catch (e) {
+        if (e instanceof LiveRefusalError) throw e;
+        if (isAppCheckRefusal(e)) {
+          throw new LiveRefusalError(
+            `LIVE PROJECT REFUSED (App Check): ${String(e?.message ?? e).slice(0, 300)}`,
+          );
         }
-        const honor = retryAfterMs(res);
-        const backoff = honor ?? BACKOFF_BASE_S * 1000 * 2 ** (attempt - 1);
-        console.log(`[${nowIso()}] ${status} (attempt ${attempt}); sleeping ${Math.round(backoff / 1000)}s`);
-        await sleep(backoff);
-        continue;
+        const status = statusOf(e);
+        lastErr = `${status || "error"}: ${String(e?.message ?? e).slice(0, 140)}`;
+        if (status === 429 || (status >= 500 && status <= 599)) {
+          if (status === 429) {
+            consecutive429++;
+            if (consecutive429 >= COOLDOWN_AFTER_CONSECUTIVE_429) {
+              stats.cooldowns++;
+              if (stats.cooldowns > MAX_COOLDOWNS) {
+                throw new Error("too many 429 cooldowns; stopping (re-run to resume).");
+              }
+              console.log(`[${nowIso()}] 3 consecutive 429s: 15-minute cooldown (no calls)`);
+              await sleep(COOLDOWN_MS);
+              consecutive429 = 0;
+              return callModel(prompt);
+            }
+          }
+          const honor = parseRetryAfter(e);
+          const backoff = honor ?? BACKOFF_BASE_MS * 2 ** (attempt - 1);
+          console.log(`[${nowIso()}] ${status} (attempt ${attempt}); sleeping ${Math.round(backoff / 1000)}s`);
+          await sleep(backoff);
+          continue;
+        }
+        // Non-retryable SDK error: retrying the same prompt is pointless.
+        throw new Error(`model ${lastErr}`);
       }
-      // 4xx other than 401/429: retrying the same prompt is pointless.
-      throw new Error(`gateway ${lastErr}`);
     }
     consecutiveFailures++;
     if (consecutiveFailures >= 10) {
@@ -792,8 +671,7 @@ async function main() {
   }
 
   let processed = 0;
-  try {
-    for (let index = 0; index < markers.length; index++) {
+  for (let index = 0; index < markers.length; index++) {
       const marker = markers[index];
       if (onlyIds && !onlyIds.has(marker.id)) continue;
       const existing = store.stories[marker.id];
@@ -862,6 +740,7 @@ async function main() {
       } catch (e) {
         // Run-stopping errors propagate; per-story errors record a failure.
         if (/stopping \(re-run to resume\)/.test(e.message)) throw e;
+        if (e instanceof LiveRefusalError) throw e; // stop rule: abort the run now
         stats.failed.push({ id: marker.id, reason: `call: ${e.message}`.slice(0, 160) });
         console.log(`  FAILED call: ${e.message}`);
         continue;
@@ -882,6 +761,7 @@ async function main() {
           );
         } catch (e) {
           if (/stopping \(re-run to resume\)/.test(e.message)) throw e;
+          if (e instanceof LiveRefusalError) throw e; // stop rule: abort the run now
           stats.failed.push({ id: marker.id, reason: `retry call: ${e.message}`.slice(0, 160) });
           console.log(`  FAILED retry call: ${e.message}`);
           continue;
@@ -902,9 +782,6 @@ async function main() {
       stats.generated++;
       stats.basis[basis]++;
       console.log(`  ok ${wordCount(text)}w`);
-    }
-  } finally {
-    if (ctx) await ctx.close().catch(() => {});
   }
 
   const wallS = Math.round((Date.now() - startedAt) / 1000);
