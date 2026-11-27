@@ -49,10 +49,16 @@ html {
 
 body {
   margin: 0;
+  /* Generated cartography backdrop (public/map-backdrop.jpg) sits behind
+     the glow gradients and a dark veil, so it frames the map stage and
+     game boxes without hurting readability. Fixed while scrolling. */
   background:
     radial-gradient(ellipse 80% 420px at 50% -140px, rgba(226, 181, 72, 0.12), transparent 70%),
     radial-gradient(ellipse 60% 340px at 85% 15%, rgba(65, 105, 185, 0.08), transparent 65%),
+    linear-gradient(rgba(8, 10, 16, 0.78), rgba(8, 10, 16, 0.86)),
+    url("/map-backdrop.jpg") center top / cover no-repeat,
     var(--bg);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 15px;
@@ -468,6 +474,10 @@ input[type="date"]:focus {
   .chip {
     padding: 11px 18px;
     font-size: 15px;
+  }
+  /* Fixed attachment janks mobile scroll; let the backdrop scroll along. */
+  body {
+    background-attachment: scroll;
   }
 }
 
