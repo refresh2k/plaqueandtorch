@@ -356,6 +356,16 @@ function mountMapInner(
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Start from a clean transparent bitmap: every cover below is
+    // translucent (the cartography backdrop shows through), so without a
+    // clear each frame composites over the last and every pan/zoom freezes
+    // stepped ghosts of the glow rim and the geography. Clear in device
+    // pixels — dpr can be fractional, and a user-space clear could miss a
+    // sub-pixel edge strip.
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
     ctx.fillStyle = MAP_WATER_FILL;
     ctx.fillRect(0, 0, w, h);
 
