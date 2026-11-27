@@ -209,7 +209,7 @@ describe("renderQuests", () => {
       hooks,
     );
     const html = root.innerHTML as string;
-    expect(html).toContain("No quest threads");
+    expect(html).toContain("No quests here yet");
     expect(html).not.toContain("<button");
     root.fire("click", { target: cardTarget("q-a") } as never);
     expect(hooks.onSelect).not.toHaveBeenCalled();
@@ -755,7 +755,7 @@ describe("quest selection on the map", () => {
       );
       // No quests rendered, and the stale id cleared: a fresh mount with
       // quests back shows nothing pre-selected.
-      expect(questsEl.innerHTML as string).toContain("No quest threads");
+      expect(questsEl.innerHTML as string).toContain("No quests here yet");
       unmount();
     } finally {
       g.window = prevWindow;

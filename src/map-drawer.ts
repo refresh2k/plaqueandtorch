@@ -10,7 +10,7 @@ export type MarkerStatus = "open" | "rumored" | "conquered";
 
 export const STATUS_LABEL: Record<MarkerStatus, string> = {
   open: "Open",
-  rumored: "Rumored",
+  rumored: "Heard about",
   conquered: "Conquered",
 };
 

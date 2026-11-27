@@ -5,7 +5,6 @@
 import { gradeQuiz, type QuizAnswers } from "../quiz.js";
 import { primeNarration } from "../narrator.js";
 import type { GeneratedQuiz, Marker } from "../types.js";
-import { badgeHtml } from "../badges.js";
 import { escapeHtml } from "./common.js";
 import { desktopShellHtml, isDesktopViewport } from "./desktop.js";
 import type { RunRecap } from "./game-view.js";
@@ -41,7 +40,7 @@ export function quizStageHtml(marker: Marker, recap?: RunRecap): string {
     <p class="progress-line">Run complete</p>
     <h2>${escapeHtml(marker.title)}</h2>
     ${score}
-    <p class="progress-line">Answer both questions in the rail to conquer.</p>
+    <p class="progress-line">Answer both questions to conquer.</p>
   </div>`;
 }
 
@@ -71,8 +70,7 @@ export function mountQuiz(
       quizStageHtml(marker, opts.recap),
       `<div class="rail-head">
         <h2>Did you listen?</h2>
-        <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer ·
-          ${badgeHtml(quiz.source, quiz.modelNote)}</p>
+        <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer.</p>
       </div>
       <div class="rail-fill">
         ${quizQuestionsHtml(quiz)}
@@ -84,8 +82,7 @@ export function mountQuiz(
   } else {
   root.innerHTML = `<div class="panel">
     <h2>Did you listen?</h2>
-    <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer ·
-      ${badgeHtml(quiz.source, quiz.modelNote)}</p>
+    <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer.</p>
     ${quizQuestionsHtml(quiz)}
     <p class="error" id="quiz-error" role="alert"></p>
     <div class="btn-row"><button class="btn" id="quiz-submit">Answer</button></div>
@@ -135,7 +132,7 @@ export function mountQuiz(
       btn.addEventListener("click", onPass, { once: true });
     } else {
       error.textContent =
-        "One wrong — you replay the WHOLE run, story and all. That is the point.";
+        "One wrong answer and you'll replay the whole run, story and all.";
       btn.textContent = "Replay the whole run";
       // Re-bless the narration element inside the replay tap (attached
       // first, so it runs before onFail mounts the run on this stack).

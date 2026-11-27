@@ -133,7 +133,7 @@ describe("completed quest chains leave the pickable list", () => {
   it("renderQuests keeps the original empty state when no quests exist", () => {
     const root = stubRoot();
     renderQuests(root, progressWith([], []), hooks());
-    expect(root.html()).toContain("No quest threads");
+    expect(root.html()).toContain("No quests here yet");
   });
 
   it("the collection still shows completed quests and their cards", () => {

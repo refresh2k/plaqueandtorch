@@ -43,7 +43,6 @@ import {
 } from "../narrator.js";
 import { ERA_LABELS } from "../era.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "../types.js";
-import { badgeHtml } from "../badges.js";
 import { escapeHtml } from "./common.js";
 import { isDesktopViewport } from "./desktop.js";
 
@@ -99,7 +98,6 @@ export interface GameDesktopInput {
   marker: Marker;
   story: StoryScript;
   passPct: number;
-  engineLabel: string;
 }
 
 /**
@@ -118,8 +116,6 @@ export function gameDesktopHtml(g: GameDesktopInput): string {
       <div class="rail-head">
         <h2>${escapeHtml(g.marker.title)}</h2>
         <p class="progress-line" id="game-sub"></p>
-        <p class="progress-line">Narration: <span id="game-story">${badgeHtml(g.story.source, g.story.modelNote)}</span> ·
-          engine: ${g.engineLabel}</p>
       </div>
       <div class="rail-fill">
         <div class="run-status game-hud">
@@ -251,14 +247,6 @@ export function mountGame(
     );
   }
 
-  const engineKind = narratorKind(run.marker.id);
-  const engineLabel =
-    engineKind === "narration-file"
-      ? "Storyteller voice"
-      : engineKind === "web-speech"
-        ? "Web Speech"
-        : "silent";
-
   // Desktop (≥1024px): the runner renders inside the stage frame,
   // replacing the map in place — the rail carries status and story.
   // Mobile markup below is untouched.
@@ -269,14 +257,11 @@ export function mountGame(
       marker: run.marker,
       story: run.story,
       passPct,
-      engineLabel,
     });
   } else {
   root.innerHTML = `<div class="panel game-panel" id="game-panel" tabindex="-1">
     <h2>${escapeHtml(run.marker.title)}</h2>
     <p class="progress-line" id="game-sub"></p>
-    <p class="progress-line">Narration: <span id="game-story">${badgeHtml(run.story.source, run.story.modelNote)}</span> ·
-      engine: ${engineLabel}</p>
     <div class="game-hud">
       <span id="game-clock">0.0s</span>
       <span id="game-stars">★ 0/0</span>
@@ -299,7 +284,6 @@ export function mountGame(
   const hint = root.querySelector("#game-hint") as HTMLElement;
   const sub = root.querySelector("#game-sub") as HTMLElement;
   const narrLine = root.querySelector("#narr-line") as HTMLElement;
-  const storyBadge = root.querySelector("#game-story") as HTMLElement;
   const retryBtn = root.querySelector("#game-retry") as HTMLButtonElement;
   // Desktop only: the rail's full story text (absent on mobile).
   const storyFull = root.querySelector("#run-story-text") as HTMLElement | null;
@@ -309,7 +293,7 @@ export function mountGame(
   const updateSub = (): void => {
     sub.textContent =
       `${ERA_LABELS[run.marker.era]} · collect ${passPct}% of the stars ` +
-      `before the story ends · attempt ${run.attempt + 1}${runBacks > 0 ? ` · retry ${runBacks}` : ""}`;
+      `before the story ends`;
   };
   updateSub();
 
@@ -323,19 +307,18 @@ export function mountGame(
   // obstacles, and stars were laid out from the start story's span, and
   // re-sizing mid-run would teleport them — so the adoption only swaps
   // what is safe mid-run: the run's story for future narrations (a
-  // retry re-narrates the real story), the displayed quote, and the
-  // source badge. The in-flight voice is never swapped, and a fail
-  // message (retry showing) is never clobbered. For narration-file
-  // markers the voice is the file either way, so nothing audible
-  // changes; sizing there comes from the manifest duration, not the
-  // text, so fallback and real size identically.
+  // retry re-narrates the real story) and the displayed quote. The
+  // in-flight voice is never swapped, and a fail message (retry
+  // showing) is never clobbered. For narration-file markers the voice
+  // is the file either way, so nothing audible changes; sizing there
+  // comes from the manifest duration, not the text, so fallback and
+  // real size identically.
   if (run.storyPromise) {
     void run.storyPromise.then(
       (fresh) => {
         if (cleaned) return;
         run.story = fresh;
         storyQuote = quoteFor(fresh.text);
-        storyBadge.innerHTML = badgeHtml(fresh.source, fresh.modelNote);
         if (storyFull) storyFull.textContent = fresh.text;
         if (retryBtn.hidden) narrLine.textContent = storyQuote;
       },
@@ -451,7 +434,7 @@ export function mountGame(
         attempt: run.attempt,
       };
       if (quizPending) {
-        hint.textContent = "Preparing fresh questions…";
+        hint.textContent = "Getting your questions ready…";
         void takeAttemptQuiz(run.marker, attemptQuiz, quizPending, {
           ...quizFallback,
           quizTimeoutMs: opts.quizTimeoutMs,
@@ -476,7 +459,7 @@ export function mountGame(
     state.status = "failed";
     renderRun(ctx, state, run.marker.era, WORLD_W, WORLD_H, sprite);
     failRun(
-      "Short of stars — run it back ↓",
+      "Short of stars — run it back",
       `Collected ${collected}/${total} — ` +
         `need ${passPct}%. Run it back — the story replays in full.`,
     );
@@ -560,7 +543,7 @@ export function mountGame(
       finishRun();
     } else if (state.status === "crashed") {
       failRun(
-        "Crashed — run it back ↓",
+        "Crashed — run it back",
         "The torch dropped. Run it back — the story replays in full.",
       );
     }

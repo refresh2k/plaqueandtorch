@@ -36,7 +36,7 @@ describe("markerStatus", () => {
 
     const rumored = { ...base, rumored: ["m1"] };
     expect(markerStatus(m, rumored)).toBe("rumored");
-    expect(STATUS_LABEL.rumored).toBe("Rumored");
+    expect(STATUS_LABEL.rumored).toBe("Heard about");
 
     const done = { ...base, conquered: ["m1"], rumored: ["m1"] };
     expect(markerStatus(m, done)).toBe("conquered");

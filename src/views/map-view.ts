@@ -182,7 +182,7 @@ function mountMapInner(
             <summary>Legend</summary>
             <div class="map-legend-body">
               <span><span class="dot dot--open"></span>open marker</span>
-              <span><span class="dot dot--rumor"></span>rumored</span>
+              <span><span class="dot dot--rumor"></span>Heard about</span>
               <span><span class="dot dot--done"></span>conquered</span>
               <span><span class="dot dot--start"></span>starting point</span>
             </div>
@@ -191,7 +191,7 @@ function mountMapInner(
             <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
             <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
             <button id="zoom-us" aria-label="Zoom to US" title="Zoom to US">US</button>
-            <button id="zoom-torch" aria-label="Center on Torch" title="Center on Torch">Torch</button>
+            <button id="zoom-torch" aria-label="Center on home" title="Center on home">Home</button>
           </div>
         </div>
       </div>`,
@@ -233,7 +233,7 @@ function mountMapInner(
           <summary>Legend</summary>
           <div class="map-legend-body">
             <span><span class="dot dot--open"></span>open marker</span>
-            <span><span class="dot dot--rumor"></span>rumored</span>
+            <span><span class="dot dot--rumor"></span>Heard about</span>
             <span><span class="dot dot--done"></span>conquered</span>
             <span><span class="dot dot--start"></span>starting point</span>
           </div>
@@ -242,7 +242,7 @@ function mountMapInner(
           <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
           <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
           <button id="zoom-us" aria-label="Zoom to US" title="Zoom to US">US</button>
-          <button id="zoom-torch" aria-label="Center on Torch" title="Center on Torch">Torch</button>
+          <button id="zoom-torch" aria-label="Center on home" title="Center on home">Home</button>
         </div>
         <div id="drawer" class="drawer" hidden></div>
       </div>
@@ -638,7 +638,7 @@ function mountMapInner(
       host.innerHTML = dockedDetailHtml({
         marker: m,
         status,
-        subLine: `${escapeHtml(m.location)}${county} · ${ERA_LABELS[m.era]}${m.year ? ` · c. ${m.year}` : ""}${distKm !== null ? ` · ${formatDistanceKm(distKm)} from your starting point` : ""}`,
+        subLine: `${escapeHtml(m.location)}${county} · ${ERA_LABELS[m.era]}${m.year ? ` · about ${m.year}` : ""}${distKm !== null ? ` · ${formatDistanceKm(distKm)} from your starting point` : ""}`,
         done,
         summary,
       });
@@ -650,7 +650,7 @@ function mountMapInner(
       <span class="drawer-status drawer-status--${status}">${STATUS_LABEL[status]}</span>
       <h3>${escapeHtml(m.title)}</h3>
       <p class="progress-line">${escapeHtml(m.location)}${county} ·
-        ${ERA_LABELS[m.era]}${m.year ? ` · c. ${m.year}` : ""}${distKm !== null ? ` · ${formatDistanceKm(distKm)} from your starting point` : ""}</p>
+        ${ERA_LABELS[m.era]}${m.year ? ` · about ${m.year}` : ""}${distKm !== null ? ` · ${formatDistanceKm(distKm)} from your starting point` : ""}</p>
       <div class="drawer-row">
         <button class="drawer-nav" id="drawer-prev" aria-label="Previous marker">‹</button>
         ${done
@@ -1076,8 +1076,8 @@ export function renderQuests(
   const hooked = root as HookedRoot;
   if (hooked.__ptQuestClick) root.removeEventListener("click", hooked.__ptQuestClick);
   if (progress.quests.length === 0) {
-    root.innerHTML = `<p class="progress-line">No quest threads in the lit lands yet —
-      conquer markers to push the light outward and new chains will surface.</p>`;
+    root.innerHTML = `<p class="progress-line">No quests here yet —
+      conquer markers to light up more of the map and new quests will appear.</p>`;
     return;
   }
   // Fully-conquered chains leave the pickable list. This sits at

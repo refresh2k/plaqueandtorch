@@ -28,13 +28,13 @@ export function wireTopnav(
 }
 
 /** Append a visible save-failure warning (never dropped silently). */
-export function showSaveWarning(root: HTMLElement, err: unknown): void {
+export function showSaveWarning(root: HTMLElement, _err: unknown): void {
   const div = document.createElement("div");
   div.className = "save-warning";
   div.setAttribute("role", "alert");
   div.textContent =
-    `Progress could not be saved on this device (${String(err)}). ` +
-    `Your conquests this session may not persist.`;
+    `Progress couldn't be saved on this device right now. ` +
+    `Your conquests this session may not stick around.`;
   root.prepend(div);
 }
 
@@ -42,5 +42,7 @@ export function formatProgress(p: GameProgress, totalPlaced: number): string {
   const pct = totalPlaced === 0
     ? 0
     : Math.round((p.conquered.length / totalPlaced) * 100);
-  return `${p.conquered.length}/${totalPlaced} markers · ${p.litCounties.length} counties · ${p.litStates.length} states · ${pct}%`;
+  const counties = p.litCounties.length === 1 ? "1 county" : `${p.litCounties.length} counties`;
+  const states = p.litStates.length === 1 ? "1 state" : `${p.litStates.length} states`;
+  return `${p.conquered.length}/${totalPlaced} markers · ${counties} · ${states} · ${pct}%`;
 }

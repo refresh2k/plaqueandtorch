@@ -53,8 +53,8 @@ export function mountHometown(
       </div>
       <div id="start-results"></div>
       <div class="start-pills" aria-hidden="true">
-        <span>Offline US gazetteer</span>
-        <span>Private on-device</span>
+        <span>Works offline</span>
+        <span>Stays on your phone</span>
         <span>Roadside historical markers</span>
       </div>
     </div>
@@ -96,7 +96,7 @@ export function mountHometown(
       return;
     }
     if (hits.length === 0) {
-      results.innerHTML = `<p class="error">No match in the offline gazetteer.
+      results.innerHTML = `<p class="error">No match.
         Try a city name, a state name, or a 5-digit ZIP
         (e.g. 70507 or Natchez, MS).</p>`;
       return;

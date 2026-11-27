@@ -172,7 +172,6 @@ describe("gameDesktopHtml (runner in the stage)", () => {
         modelNote: "local fallback",
       },
       passPct: 85,
-      engineLabel: "Web Speech",
     });
     expect(html).toContain('id="game-panel"');
     const stageAt = html.indexOf('class="dt-stage"');
@@ -186,7 +185,6 @@ describe("gameDesktopHtml (runner in the stage)", () => {
     // Head, live status, story, and buttons live in the rail.
     for (const id of [
       "game-sub",
-      "game-story",
       "game-clock",
       "game-stars",
       "game-hint",
@@ -224,7 +222,7 @@ describe("quizStageHtml (run end state held in the stage)", () => {
   it("falls back to the marker head without a snapshot", () => {
     const html = quizStageHtml(marker);
     expect(html).toContain(escapeHtml(marker.title));
-    expect(html).toContain("Answer both questions in the rail");
+    expect(html).toContain("Answer both questions to conquer.");
     expect(html).not.toContain("★");
   });
 });

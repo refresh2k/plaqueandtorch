@@ -611,7 +611,7 @@ describe("background attempt quiz (Run X8)", () => {
     const start = Date.now();
     h.runFrames(25);
     // Held briefly on the flight — then the bound trips, never a hang.
-    expect(h.hint()).toContain("Preparing fresh questions");
+    expect(h.hint()).toContain("Getting your questions ready");
     expect(h.survivedCalls()).toBe(0);
     await new Promise((r) => setTimeout(r, 60));
     expect(h.survivedCalls()).toBe(1);
@@ -776,9 +776,8 @@ describe("per-start quiz salt + late story adoption", () => {
     });
     await flush();
     h.runFrames(5);
-    // The real story lands in the display and the badge…
+    // The real story lands in the display…
     expect(h.narrLine()).toContain("freshly written mid-run");
-    expect(h.storyBadge()).toContain("Gemini Nano");
     // …while sizing stays locked to the start story's span.
     expect(h.targetS()).toBe(sizedSpan);
   });

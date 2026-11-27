@@ -98,7 +98,7 @@ export function extractYear(
 }
 
 export const ERA_LABELS: Record<EraTheme, string> = {
-  "civil-war": "Civil War / Antebellum",
-  bayou: "Bayou / Maritime",
-  modern: "Modern / Highway",
+  "civil-war": "Civil War era",
+  bayou: "River & Coast",
+  modern: "Modern times",
 };

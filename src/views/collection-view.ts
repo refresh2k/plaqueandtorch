@@ -49,8 +49,7 @@ export function mountCollection(
   <div class="panel">
     <h2>Reward-card shelf</h2>
     ${progress.cards.length === 0
-      ? `<p class="progress-line">Finish a quest chain to earn a card — each quest's
-        card carries that quest's shared art.</p>`
+      ? `<p class="progress-line">Finish a quest chain to earn a card.</p>`
       : `<div class="card-shelf">${progress.cards.map((c) => cardHtml(c)).join("")}</div>`}
   </div>
   <div class="btn-row collection-footer">

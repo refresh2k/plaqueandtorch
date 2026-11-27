@@ -80,15 +80,13 @@ export function plaqueDesktopHtml(p: PlaqueDesktopInput): string {
       </div>
       <div class="plaque-meta">
         <span>${escapeHtml(m.county)} · ${escapeHtml(m.state)}</span>
-        <span>Template: ${escapeHtml(t.id)}</span>
       </div>
       <p class="plaque-hint">Tap the plaque to read it big.</p>
     </div>`,
     `<div class="rail-head">
-      <h2>Stop ${escapeHtml(m.id.toUpperCase())} — read the marker</h2>
+      <h2>Read the marker</h2>
       <p class="progress-line">${escapeHtml(m.location)} ·
-        <a class="src-link" href="${escapeHtml(m.source)}" target="_blank" rel="noopener">source ↗</a>
-        ${m.fullText ? "" : `<span class="summary-flag">Summary — full text not found</span>`}</p>
+        <a class="src-link" href="${escapeHtml(m.source)}" target="_blank" rel="noopener">source ↗</a></p>
     </div>
     <div class="rail-fill">
       <div class="plaque-reading">
@@ -155,12 +153,11 @@ function openPlaqueFocus(
   template: PlaqueTemplate,
   title: string,
   paras: string[],
-  markerId: string,
 ): void {
   const overlay = document.createElement("div");
   overlay.className = "plaque-focus";
   overlay.setAttribute("role", "dialog");
-  overlay.setAttribute("aria-label", `Enlarged marker ${markerId}`);
+  overlay.setAttribute("aria-label", "Enlarged marker");
   overlay.innerHTML = `<div class="plaque-focus-card">
       ${plaqueFrameHtml(template, title, paras, " plaque-text--focus")}
     </div>
@@ -265,10 +262,9 @@ export function mountPlaque(
     root.innerHTML = plaqueDesktopHtml({ marker, template, title, paraHtml });
   } else {
   root.innerHTML = `<div class="panel">
-    <h2>Stop ${escapeHtml(marker.id.toUpperCase())} — read the marker</h2>
+    <h2>Read the marker</h2>
     <p class="progress-line">${escapeHtml(marker.location)} ·
-      <a class="src-link" href="${escapeHtml(marker.source)}" target="_blank" rel="noopener">source ↗</a>
-      ${marker.fullText ? "" : `<span class="summary-flag">Summary — full text not found</span>`}</p>
+      <a class="src-link" href="${escapeHtml(marker.source)}" target="_blank" rel="noopener">source ↗</a></p>
   </div>
   <div class="plaque-card">
     <div class="plaque-frame plaque-frame--tap" role="button" tabindex="0"
@@ -282,7 +278,6 @@ export function mountPlaque(
     </div>
     <div class="plaque-meta">
       <span>${escapeHtml(marker.county)} · ${escapeHtml(marker.state)}</span>
-      <span>Template: ${escapeHtml(template.id)}</span>
     </div>
     <p class="plaque-hint">Tap the plaque to read it big.</p>
   </div>
@@ -300,7 +295,7 @@ export function mountPlaque(
 
   if (frame) {
     const open = (): void =>
-      openPlaqueFocus(template, title, paraHtml, marker.id.toUpperCase());
+      openPlaqueFocus(template, title, paraHtml);
     frame.addEventListener("click", open);
     frame.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {

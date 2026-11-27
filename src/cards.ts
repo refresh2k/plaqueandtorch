@@ -50,7 +50,7 @@ export function cardHtml(card: RewardCard, manifest?: CardArtManifest): string {
     .join("");
   const artUrl = resolveCardArt(card, manifest);
   const art = artUrl
-    ? `<img class="card-art" src="${escapeHtml(artUrl)}" alt="Generated art for ${escapeHtml(card.questName)}" />`
+    ? `<img class="card-art" src="${escapeHtml(artUrl)}" alt="Artwork for ${escapeHtml(card.questName)}" />`
     : `<div class="card-art card-art--procedural" style="--card-hue:${hue}" aria-hidden="true">
          <img class="card-art-photo" src="${escapeHtml(placeholderArtUrl())}" alt="" loading="lazy" onerror="this.remove()" />
        </div>`;
