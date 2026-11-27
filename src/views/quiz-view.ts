@@ -131,9 +131,8 @@ export function mountQuiz(
       btn.textContent = "Conquer the marker →";
       btn.addEventListener("click", onPass, { once: true });
     } else {
-      error.textContent =
-        "One wrong answer and you'll replay the whole run, story and all.";
-      btn.textContent = "Replay the whole run";
+      error.textContent = "Answer correctly or restart run.";
+      btn.textContent = "Replay the run";
       // Re-bless the narration element inside the replay tap (attached
       // first, so it runs before onFail mounts the run on this stack).
       btn.addEventListener("click", () => primeNarration(marker.id), {
