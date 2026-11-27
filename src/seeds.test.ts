@@ -15,10 +15,12 @@ describe("seed data", () => {
   });
 
   it("gives every marker an id, title, inscription, and source link", () => {
-    // Two Nebraska seeds shipped with blank inscriptions; the parser keeps
-    // them empty (never fabricates) and the quiz/story fallbacks cover them.
+    // ne-04/ne-09 shipped with blank inscriptions and were filled from
+    // History Nebraska (Nov 2026); no seed is blank now. The parser keeps
+    // any future blank empty (never fabricates) and the quiz/story
+    // fallbacks cover it.
     const empty = SEED_MARKERS.filter((m) => m.inscription.trim().length === 0);
-    expect(empty.map((m) => m.id).sort()).toEqual(["ne-04", "ne-09"]);
+    expect(empty.map((m) => m.id).sort()).toEqual([]);
     for (const m of SEED_MARKERS) {
       expect(m.id).toMatch(/^[a-z]{2}-\d{2}$/);
       expect(m.title.length).toBeGreaterThan(0);
