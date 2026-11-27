@@ -302,6 +302,16 @@ describe("one set on the map", () => {
       expect(html).toContain("Starting point: Fort Worth, TX");
       expect(html).toContain("0/450 markers");
       expect(html).toContain("United States");
+      // The progress block stacks one fact per line.
+      expect(html).toContain("Starting point: Fort Worth, TX</p>");
+      expect(html).toContain("map uncovered</p>");
+      // The legend symbols match the canvas pins.
+      expect(html).toContain(">Open<");
+      expect(html).toContain("Heard about");
+      expect(html).toContain(">Conquered<");
+      expect(html).toContain("dot--cluster");
+      expect(html).toContain("legend-star");
+      expect(html).not.toContain(">open marker<");
     } finally {
       h.cleanup();
     }
@@ -364,8 +374,8 @@ describe("one set on the map", () => {
     mountCollection(proot as unknown as HTMLElement, progress, () => {}, () => {});
     const html = proot.innerHTML as string;
     expect(html).toContain("United States: 2/450 markers.");
-    expect(html).toContain("Battle of Baton Rouge");
-    expect(html).toContain("Port Hudson");
+    // The per-marker list is gone; the conquest count carries the total.
+    expect(html).toContain("<b>2</b><span>markers</span>");
     expect(html).not.toContain("Marker set");
     expect(html).not.toContain("set-picker");
   });

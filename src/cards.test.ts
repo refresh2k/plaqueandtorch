@@ -40,3 +40,20 @@ describe("reward-card rendering", () => {
     expect(html).toContain("onerror");
   });
 });
+
+describe("collapsed reward-card", () => {
+  it("shows art and names with no marker-count line, expanding on click", () => {
+    const html = cardHtml(card());
+    // Native expand/collapse: image + names visible, the rest on click.
+    expect(html).toContain("<details");
+    expect(html).toContain("<summary");
+    expect(html).toContain("Echoes of Selma");
+    expect(html).toContain("Edmund Pettus Bridge");
+    // No marker-count line anywhere on the card.
+    expect(html).not.toContain(" markers</p>");
+    // The story beats and earned date ride inside the expandable details.
+    expect(html).toContain("A march began at the chapel.");
+    expect(html).toContain("card-beat");
+    expect(html).toContain("card-date");
+  });
+});

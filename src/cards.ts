@@ -54,14 +54,19 @@ export function cardHtml(card: RewardCard, manifest?: CardArtManifest): string {
     : `<div class="card-art card-art--procedural" style="--card-hue:${hue}" aria-hidden="true">
          <img class="card-art-photo" src="${escapeHtml(placeholderArtUrl())}" alt="" loading="lazy" onerror="this.remove()" />
        </div>`;
-  return `<article class="reward-card" style="--card-hue:${hue}">
-    ${art}
-    <h4>${escapeHtml(card.questName)}</h4>
-    <p class="card-theme">${escapeHtml(card.theme)} · ${card.markerNames.length} markers</p>
-    <ul class="card-markers">${names}</ul>
-    ${beats}
-    <p class="card-date">Earned ${new Date(card.earnedAt).toLocaleDateString()}</p>
-  </article>`;
+  return `<details class="reward-card" style="--card-hue:${hue}">
+    <summary class="card-summary">
+      ${art}
+      <h4>${escapeHtml(card.questName)}</h4>
+      <ul class="card-markers">${names}</ul>
+      <span class="card-toggle"><span class="when-closed">Show story ▸</span><span class="when-open">Hide story ▾</span></span>
+    </summary>
+    <div class="card-details">
+      <p class="card-theme">${escapeHtml(card.theme)}</p>
+      ${beats}
+      <p class="card-date">Earned ${new Date(card.earnedAt).toLocaleDateString()}</p>
+    </div>
+  </details>`;
 }
 
 function escapeHtml(s: string): string {

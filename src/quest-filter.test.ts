@@ -156,4 +156,29 @@ describe("completed quest chains leave the pickable list", () => {
     expect(html).toContain("card-shelf");
     expect(html).toContain("Quest A");
   });
+
+  it("drops the conquered-markers and lit-territory lists (counts stay in the stats)", () => {
+    const root = stubRoot();
+    const done: Quest = { ...QUEST_A, completedAt: Date.now() };
+    const progress: GameProgress = {
+      ...emptyProgress(),
+      quests: [done, QUEST_B],
+      conquered: [...QUEST_A.markerIds],
+      litCounties: ["Louisiana||Lafayette Parish"],
+      cards: [mintRewardCard(done, getMarker)],
+    };
+    mountCollection(
+      root,
+      progress,
+      () => {},
+      () => {},
+    );
+    const html = root.html();
+    expect(html).not.toContain("Conquered markers");
+    expect(html).not.toContain("Lit territory");
+    expect(html).not.toContain("conquered-list");
+    // The counts survive in the stat grid.
+    expect(html).toContain("<b>3</b><span>markers</span>");
+    expect(html).toContain("<b>1</b><span>counties lit</span>");
+  });
 });

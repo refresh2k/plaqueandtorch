@@ -70,7 +70,7 @@ export function mountQuiz(
       quizStageHtml(marker, opts.recap),
       `<div class="rail-head">
         <h2>Did you listen?</h2>
-        <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer.</p>
+        <p class="progress-line">Answer both questions about “${escapeHtml(marker.title)}” correctly to conquer it.</p>
       </div>
       <div class="rail-fill">
         ${quizQuestionsHtml(quiz)}
@@ -82,7 +82,7 @@ export function mountQuiz(
   } else {
   root.innerHTML = `<div class="panel">
     <h2>Did you listen?</h2>
-    <p class="progress-line">${escapeHtml(marker.title)} · both questions correct to conquer.</p>
+    <p class="progress-line">Answer both questions about “${escapeHtml(marker.title)}” correctly to conquer it.</p>
     ${quizQuestionsHtml(quiz)}
     <p class="error" id="quiz-error" role="alert"></p>
     <div class="btn-row"><button class="btn" id="quiz-submit">Answer</button></div>

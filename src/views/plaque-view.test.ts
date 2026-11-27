@@ -370,6 +370,8 @@ describe("plaque desktop composition (>=1024px)", () => {
     h.play.fire("click");
     expect(primeMock).toHaveBeenCalledWith(h.markerId);
     expect(h.plays).toHaveLength(1);
+    // No enlarge hint: the full text already sits in the rail.
+    expect(h.html()).not.toContain("Tap the plaque to read it big.");
   });
 
   it("stays a single column below 1024px", async () => {
@@ -378,5 +380,7 @@ describe("plaque desktop composition (>=1024px)", () => {
     expect(h.html()).toContain("plaque-card");
     expect(h.html()).toContain('id="plaque-play"');
     expect(h.html()).not.toContain("dt-shell");
+    // Mobile keeps the hint — the rail text does not exist there.
+    expect(h.html()).toContain("Tap the plaque to read it big.");
   });
 });

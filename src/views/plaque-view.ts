@@ -81,7 +81,6 @@ export function plaqueDesktopHtml(p: PlaqueDesktopInput): string {
       <div class="plaque-meta">
         <span>${escapeHtml(m.county)} · ${escapeHtml(m.state)}</span>
       </div>
-      <p class="plaque-hint">Tap the plaque to read it big.</p>
     </div>`,
     `<div class="rail-head">
       <h2>Read the marker</h2>

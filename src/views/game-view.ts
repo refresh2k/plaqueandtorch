@@ -102,15 +102,17 @@ export interface GameDesktopInput {
 
 /**
  * Desktop (≥1024px) run composition: the runner canvas renders inside the
- * stage frame (same position and size as the map stage) while the rail
- * carries the head, the live run status, the full story text, and the run
- * buttons full-height. Same control ids as mobile, so the run loop,
- * narration, and HUD wiring serve both unchanged.
+ * stage frame (same position and size as the map stage) with the jump hint
+ * overlaid on the stage, while the rail carries the head, the live run
+ * status, the full story text, and the run buttons full-height. Same
+ * control ids as mobile, so the run loop, narration, and HUD wiring serve
+ * both unchanged.
  */
 export function gameDesktopHtml(g: GameDesktopInput): string {
   return `<div class="dt-shell dt-game game-panel" id="game-panel" tabindex="-1">
     <div class="dt-stage">
       <div class="game-wrap"><canvas id="game-canvas" width="${WORLD_W}" height="${WORLD_H}"></canvas></div>
+      <div class="game-hint-overlay" id="game-hint">Tap anywhere / Space to jump</div>
     </div>
     <aside class="dt-rail">
       <div class="rail-head">
@@ -121,7 +123,6 @@ export function gameDesktopHtml(g: GameDesktopInput): string {
         <div class="run-status game-hud">
           <span id="game-clock">0.0s</span>
           <span id="game-stars">★ 0/0</span>
-          <span id="game-hint">Tap anywhere / Space to jump</span>
         </div>
         <p class="narration-line" id="narr-line"></p>
         <div class="run-story"><p id="run-story-text">${escapeHtml(g.story.text)}</p></div>
@@ -300,7 +301,9 @@ export function mountGame(
   const quoteFor = (text: string): string =>
     `“${text.slice(0, 160)}${text.length > 160 ? "…" : ""}”`;
   let storyQuote = quoteFor(run.story.text);
-  narrLine.textContent = storyQuote;
+  // Desktop shows the full story once in the rail box, so the narration
+  // line stays empty during the run and carries only fail/status messages.
+  narrLine.textContent = desktop ? "" : storyQuote;
 
   // Late story adoption: the tap starts the run with the fallback story
   // and the real flight lands here. SIZING LOCKS AT START — the track,
@@ -320,7 +323,7 @@ export function mountGame(
         run.story = fresh;
         storyQuote = quoteFor(fresh.text);
         if (storyFull) storyFull.textContent = fresh.text;
-        if (retryBtn.hidden) narrLine.textContent = storyQuote;
+        if (retryBtn.hidden && !desktop) narrLine.textContent = storyQuote;
       },
       () => {
         // The start story stands — the run already plays with it.
@@ -495,7 +498,7 @@ export function mountGame(
     tailTotal = 0;
     retryBtn.hidden = true;
     hint.textContent = JUMP_HINT;
-    narrLine.textContent = storyQuote;
+    narrLine.textContent = desktop ? "" : storyQuote;
     updateSub();
     silentRun = narratorKind(run.marker.id) === "silent";
     const gen = narrationGeneration();

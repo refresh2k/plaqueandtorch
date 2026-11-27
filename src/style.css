@@ -836,21 +836,46 @@ input[type="date"]:focus {
 }
 
 .dot--open {
-  background: var(--gold);
-  box-shadow: 0 0 8px rgba(226, 181, 72, 0.7);
+  width: 12px;
+  height: 12px;
+  background: radial-gradient(circle, #ffe9ad 0 2.5px, #c9a227 3px);
+  box-shadow: 0 0 8px rgba(201, 162, 39, 0.7);
 }
 
 .dot--rumor {
-  background: #64748b;
+  width: 12px;
+  height: 12px;
+  background: transparent;
+  border: 2px solid #8a93a8;
 }
 
 .dot--done {
-  background: var(--ok);
-  box-shadow: 0 0 8px rgba(94, 234, 212, 0.6);
+  width: 8px;
+  height: 8px;
+  background: #7fd6a4;
+  box-shadow: 0 0 8px rgba(127, 214, 164, 0.6);
 }
 
-.dot--start {
-  background: var(--parchment);
+.dot--cluster {
+  width: 18px;
+  height: 18px;
+  background: #14100a;
+  border: 2px solid #c9a227;
+  color: #ffe9ad;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+.legend-star {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+  color: #f2e9d4;
+  font-family: Georgia, serif;
+  font-size: 14px;
+  line-height: 1;
 }
 
 .marker-stop {
@@ -1085,6 +1110,26 @@ input[type="date"]:focus {
   color: var(--ink-dim);
 }
 
+/* Desktop: the jump hint floats over the stage, clear of the runner below. */
+.game-hint-overlay {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--ink);
+  background: rgba(8, 10, 16, 0.8);
+  border: 1px solid var(--panel-edge-strong);
+  padding: 6px 14px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
 .narration-line {
   font-family: var(--serif);
   font-style: italic;
@@ -1092,6 +1137,11 @@ input[type="date"]:focus {
   min-height: 24px;
   font-size: 14.5px;
   margin: 12px 0 4px;
+}
+
+/* Desktop run status: empty until a fail message needs the line. */
+.narration-line:empty {
+  display: none;
 }
 
 #game-retry[hidden] {
@@ -1313,6 +1363,45 @@ html.run-focus-lock body {
   font-size: 18px;
   margin: 12px 0 4px;
   color: var(--gold-light);
+}
+
+.card-summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.card-summary::-webkit-details-marker {
+  display: none;
+}
+
+.card-summary::marker {
+  content: "";
+}
+
+.card-toggle {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gold-light);
+}
+
+.reward-card .when-open {
+  display: none;
+}
+
+.reward-card[open] .when-open {
+  display: inline;
+}
+
+.reward-card[open] .when-closed {
+  display: none;
+}
+
+.card-details {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--panel-edge);
 }
 
 .card-theme {

@@ -187,7 +187,6 @@ describe("gameDesktopHtml (runner in the stage)", () => {
       "game-sub",
       "game-clock",
       "game-stars",
-      "game-hint",
       "run-story-text",
       "narr-line",
       "game-quit",
@@ -195,6 +194,11 @@ describe("gameDesktopHtml (runner in the stage)", () => {
     ]) {
       expect(html.indexOf(`id="${id}"`)).toBeGreaterThan(railAt);
     }
+    // The jump hint overlays the stage canvas, not the rail.
+    const hintAt = html.indexOf('id="game-hint"');
+    expect(hintAt).toBeGreaterThan(stageAt);
+    expect(hintAt).toBeLessThan(railAt);
+    expect(html).toContain("game-hint-overlay");
     expect(html).toContain("The full story text, told in full.");
     expect(html).toContain(escapeHtml(marker.title));
   });
@@ -288,6 +292,9 @@ describe("mountQuiz desktop composition", () => {
     expect(html.indexOf("quiz-q")).toBeGreaterThan(railAt);
     expect(html.indexOf('id="quiz-submit"')).toBeGreaterThan(railAt);
     expect(html.indexOf('id="quiz-error"')).toBeGreaterThan(railAt);
+    // The conquer line reads as a full sentence naming the marker.
+    expect(html).toContain("Answer both questions about");
+    expect(html).not.toContain("both questions correct to conquer");
   });
 
   it("stays a single panel below 1024px", () => {
@@ -296,6 +303,8 @@ describe("mountQuiz desktop composition", () => {
     expect(html).toContain('class="panel"');
     expect(html).toContain("quiz-q");
     expect(html).toContain('id="quiz-submit"');
+    expect(html).toContain("Answer both questions about");
+    expect(html).not.toContain("both questions correct to conquer");
     expect(html).not.toContain("dt-shell");
     // The recap never leaks into the mobile composition.
     expect(html).not.toContain("★ 17/20");

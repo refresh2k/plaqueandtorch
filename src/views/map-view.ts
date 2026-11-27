@@ -125,6 +125,41 @@ export const QUEST_HIGHLIGHT = "#ffd766";
 export const QUEST_PIN_RING_R = 10;
 export const QUEST_CLUSTER_RING_R = 17;
 
+/**
+ * Map-head progress, one fact per line: the starting point, the conquest
+ * counts, and the map-uncovered share. Shared by the desktop rail and the
+ * mobile head so the two never drift.
+ */
+function mapProgressHtml(
+  progress: GameProgress,
+  total: number,
+  uncovered: number,
+  setName: string,
+): string {
+  return `<p class="progress-line">Starting point: ${escapeHtml(progress.hometown?.label ?? "—")}</p>
+    <p class="progress-line">${formatProgress(progress, total)}</p>
+    <p class="progress-line">${uncovered}% of the ${escapeHtml(setName)} map uncovered</p>`;
+}
+
+/**
+ * Legend, one entry per canvas pin style: gold-centered open pins, hollow
+ * heard-about rings, solid conquered dots, numbered cluster badges, and
+ * the parchment home star. Shared by the desktop stage and mobile so the
+ * two never drift from each other — or the canvas.
+ */
+function mapLegendHtml(): string {
+  return `<details class="map-legend-pill">
+    <summary>Legend</summary>
+    <div class="map-legend-body">
+      <span><span class="dot dot--open"></span>Open</span>
+      <span><span class="dot dot--rumor"></span>Heard about</span>
+      <span><span class="dot dot--done"></span>Conquered</span>
+      <span><span class="dot dot--cluster">3</span>Marker cluster</span>
+      <span><span class="legend-star">★</span>Starting point</span>
+    </div>
+  </details>`;
+}
+
 export function mountMap(
   root: HTMLElement,
   progress: GameProgress,
@@ -179,15 +214,7 @@ function mountMapInner(
         <div class="map-stage" id="map-stage">
           <canvas id="map-canvas" role="img"
             aria-label="Fog-of-war map. Drag to pan, pinch or use the buttons to zoom, tap a marker for details."></canvas>
-          <details class="map-legend-pill">
-            <summary>Legend</summary>
-            <div class="map-legend-body">
-              <span><span class="dot dot--open"></span>open marker</span>
-              <span><span class="dot dot--rumor"></span>Heard about</span>
-              <span><span class="dot dot--done"></span>conquered</span>
-              <span><span class="dot dot--start"></span>starting point</span>
-            </div>
-          </details>
+          ${mapLegendHtml()}
           <div class="map-zoom" role="group" aria-label="Map zoom">
             <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
             <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -201,8 +228,7 @@ function mountMapInner(
           <h2>The dark, receding</h2>
           ${topnavHtml("map")}
         </div>
-        <p class="progress-line">Starting point: ${escapeHtml(progress.hometown?.label ?? "—")} ·
-          ${formatProgress(progress, setMarkers.length)} · ${uncovered}% of the ${escapeHtml(activeMarkerSet().name)} map uncovered</p>
+        ${mapProgressHtml(progress, setMarkers.length, uncovered, activeMarkerSet().name)}
       </div>
       <div class="rail-fill" id="rail-quests">
         <div class="rail-panel">
@@ -220,22 +246,13 @@ function mountMapInner(
         <h2>The dark, receding</h2>
         ${topnavHtml("map")}
       </div>
-      <p class="progress-line">Starting point: ${escapeHtml(progress.hometown?.label ?? "—")} ·
-        ${formatProgress(progress, setMarkers.length)} · ${uncovered}% of the ${escapeHtml(activeMarkerSet().name)} map uncovered</p>
+      ${mapProgressHtml(progress, setMarkers.length, uncovered, activeMarkerSet().name)}
     </div>
     <div class="map-bleed">
       <div class="map-stage" id="map-stage">
         <canvas id="map-canvas" role="img"
           aria-label="Fog-of-war map. Drag to pan, pinch or use the buttons to zoom, tap a marker for details."></canvas>
-        <details class="map-legend-pill">
-          <summary>Legend</summary>
-          <div class="map-legend-body">
-            <span><span class="dot dot--open"></span>open marker</span>
-            <span><span class="dot dot--rumor"></span>Heard about</span>
-            <span><span class="dot dot--done"></span>conquered</span>
-            <span><span class="dot dot--start"></span>starting point</span>
-          </div>
-        </details>
+        ${mapLegendHtml()}
         <div class="map-zoom" role="group" aria-label="Map zoom">
           <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
           <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
