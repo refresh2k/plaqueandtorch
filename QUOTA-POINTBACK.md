@@ -1,7 +1,16 @@
 # Quota Point-Back: quota project → `plaque-and-torch`
 
-The Sprint 2 quota project **`fbailogic26vrt-3073` is DELETED Mon Nov 23,
-2026 at midnight PT**. After that, Plaque & Torch cloud calls (reward-card
+> CURRENT STATUS: a NEW quota window is active — AI calls run on the
+> quota project `fb-ailogic26vrt-3326` (config in
+> `quota-firebase-config.json`, App Check via
+> `VITE_QUOTA_APPCHECK_SITE_KEY`). The point-back steps below are
+> deferred until that project is deleted; then they apply again with
+> the new project's files. Hosting stays on `plaque-and-torch`
+> throughout.
+>
+> History: the Sprint 2 quota project **`fbailogic26vrt-3073` was
+> DELETED Mon Nov 23, 2026 at midnight PT**, and the game ran on its
+> own project (Run Y) until this new quota window opened. After that, Plaque & Torch cloud calls (reward-card
 art, cloud quest linking, Maps grounding test, cloud quiz fallback) must
 run against the game's own project `plaque-and-torch` (its free-tier
 quota) or they degrade to their offline fallbacks. Hosting already stays
