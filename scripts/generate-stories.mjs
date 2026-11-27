@@ -2,8 +2,10 @@
 /**
  * Batch-generate one original spoken story per marker in the national set.
  *
- * Each story is a companion piece to the plaque — grounded in the marker's
- * facts but never a re-read of the text the player just read. Results land
+ * Each story tells what happened at the marker's place as a story in its
+ * own right — grounded in the marker's facts, never a re-read or summary
+ * of the text, with no greeting, no listener address, and no marker talk
+ * (James's story rule, Nov 26, 2026). Results land
  * in src/data/stories.json (one entry per markerId: story text + basis),
  * which the game reads for narration scripts and the audio pre-gen run
  * reads for TTS input.
@@ -141,6 +143,15 @@ function gateStory(text, sourceText, cls, openings) {
   const [lo, hi] = cls === "plaque" ? [PLAQUE_MIN, PLAQUE_MAX] : [BRIEF_MIN, BRIEF_MAX];
   if (n < lo || n > hi) reasons.push(`words:${n}-outside-${lo}-${hi}`);
 
+  // James's story rule (Nov 26, 2026): a story just tells a story. Any
+  // tour-guide framing — greetings, listener address, standing-here
+  // framing, or talk about the marker itself — fails the gate.
+  const rawText = String(text ?? "");
+  if (/^\s*(hello|welcome|greetings|step right up)\b/i.test(rawText) || /\b(hello|welcome|greetings)\b[^.]*\b(traveler|traveller|friend|visitor|listener)\b/i.test(rawText)) reasons.push("greeting");
+  if (/\b(traveler|traveller|listener|visitor)\b/i.test(rawText)) reasons.push("listener-address");
+  if (/\byou (are|were) (standing|sitting|looking)\b/i.test(rawText) || /\bstanding (here|where you)\b/i.test(rawText) || /\bimagine yourself\b/i.test(rawText) || /\bif you (visit|stand|look|listen|come)\b/i.test(rawText)) reasons.push("location-framing");
+  if (/\b(this|the) (marker|plaque|inscription)\b/i.test(rawText) || /\binscription\b/i.test(rawText) || /\bmarker (reads|says|tells|stands)\b/i.test(rawText)) reasons.push("marker-talk");
+
   const storyToks = tokens(text);
   // Any verbatim run of 8+ words from the source = a re-read, reject.
   if (sourceText && wordCount(sourceText) >= VERBATIM_RUN) {
@@ -190,12 +201,12 @@ function gateStory(text, sourceText, cls, openings) {
 // 449 stories, so variety is assigned structurally (round-robin) and the
 // gate's opening-collision check backs it up with a retry.
 const OPENING_STYLES = [
-  "Open with a sound, smell, or other sensory detail that places the listener in the scene.",
+  "Open with a sound, smell, or other sensory detail from inside the scene.",
   "Open with a person's name and what they were doing in that moment.",
   "Open with the year, spoken aloud as words, and the place where it happened.",
-  "Open with a question the listener might be wondering, then answer it with the story.",
+  "Open with the question hanging over the people in the scene, then tell what happened.",
   "Open with the weather, the land, or the water around the scene.",
-  "Open in the middle of the action, as if the listener has just arrived.",
+  "Open in the middle of the action, at the moment everything is about to change.",
   "Open with what this place was like just before the event happened.",
   "Open with a small human detail — hands, footsteps, a voice, a meal — then widen to the event.",
 ];
@@ -203,8 +214,8 @@ const OPENING_STYLES = [
 function storyPrompt({ title, location, state, sourceText, cls, opener, retryNote }) {
   const words = cls === "plaque" ? "between 90 and 120 words" : "between 60 and 110 words";
   return (
-    `You are a warm, slightly dramatic storyteller writing a short spoken story for an audio walking tour. ` +
-    `The listener may have just read the historical marker below; your story must be ORIGINAL — a companion scene, never a re-read of the source text.\n\n` +
+    `You are a storyteller telling the story of what happened at this place, the way a story is told around a fire. ` +
+    `The facts below are your source material only. Your story must be ORIGINAL — never a re-read, a summary, or a description of the source text.\n\n` +
     `Marker title: ${title}\n` +
     `Marker location: ${location}, ${state}\n` +
     `Source facts (ground every fact in these; invent the scene and the human moment, never facts that contradict them):\n${sourceText}\n\n` +
@@ -213,6 +224,9 @@ function storyPrompt({ title, location, state, sourceText, cls, opener, retryNot
     `- ${opener}\n` +
     `- Written for the EAR: short sentences with varied openings, clean grammar a narrator can read cold. Never use the same descriptive word twice — once a noun, verb, or adjective is used, find a different word or restructure the sentence if the idea comes up again. No abbreviations (write out Street, Mister, Fort, and similar); numbers written the way a person says them.\n` +
     `- Do not copy any phrase from the source text; retell everything in your own words.\n` +
+    `- Tell it as a story in the past tense: people, a place, something that happened. Begin with the events themselves — no greeting, no preamble, no introduction.\n` +
+    `- Never address the listener: no "you", no traveler, no visitor, no audience. Nobody is standing anywhere, visiting, or watching for the listener.\n` +
+    `- Never mention the marker, the plaque, or the inscription, and never describe what the source text says. The story is the events, nothing else.\n` +
     `- Warm storyteller's voice. END cleanly on a complete sentence.\n` +
     (retryNote ? `- ${retryNote}\n` : ``) +
     `Reply with ONLY the story: no preamble, no title, no quotation marks around it.`
