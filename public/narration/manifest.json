@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-27T10:00:17.169Z",
+ "generatedAt": "2026-11-27T10:28:52.273Z",
  "model": "gemini-3.8-flash-tts",
  "voice": "Charon",
  "language": "en-US",
@@ -992,9 +992,9 @@
   },
   "in-07": {
    "file": "in-07.mp3",
-   "durationS": 43.97,
-   "bytes": 175872,
-   "scriptSha256": "bfd6d3d236ce09d4834ad0f4bc41d453f6493e634e641d15ed95777c098a3313",
+   "durationS": 41.4,
+   "bytes": 165600,
+   "scriptSha256": "b2bf7418ce355a5270fbcd338ff2cf84b5f0d4036faeb82d73566ba4aca95956",
    "scriptWords": 113,
    "basis": "stored:plaque"
   },

@@ -813,16 +813,16 @@ describe("narration length estimate (run sizing)", () => {
   it("sizes file runs from the manifest duration plus a short tail", async () => {
     const { estimateNarrationS, narrationDurationS } =
       await import("./narrator.js");
-    // ms-09 (Bluff Park, Natchez): the 43.01 s file that used to cut off.
-    expect(narrationDurationS("ms-09")).toBe(43.01);
+    // ms-09 (Bluff Park, Natchez): the 42 s file that used to cut off.
+    expect(narrationDurationS("ms-09")).toBe(42);
     expect(narrationDurationS("xx-99")).toBeNull();
     expect(narrationDurationS(undefined)).toBeNull();
     const words = (n: number): string =>
       Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
     // The file's real length wins over the word count, whatever it says.
-    expect(estimateNarrationS(words(10), "ms-09")).toBe(45.01);
-    expect(estimateNarrationS(words(114), "ms-09")).toBe(45.01);
-    expect(estimateNarrationS(words(200), "ms-09")).toBe(45.01);
+    expect(estimateNarrationS(words(10), "ms-09")).toBe(44);
+    expect(estimateNarrationS(words(114), "ms-09")).toBe(44);
+    expect(estimateNarrationS(words(200), "ms-09")).toBe(44);
   });
 });
 

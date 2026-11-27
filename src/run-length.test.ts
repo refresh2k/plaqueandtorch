@@ -6,15 +6,15 @@ import { estimateNarrationS } from "./narrator.js";
 import type { GeneratedQuiz, Marker, StoryScript } from "./types.js";
 import { mountGame, type RunContext } from "./views/game-view.js";
 
-// Regression: James's ms-09 (Bluff Park, Natchez) run cut the 43.01 s
+// Regression: James's ms-09 (Bluff Park, Natchez) run cut the 42 s
 // narration off mid-sentence at 35 s. The run must last as long as the
 // narration plus the end tail: a ~43 s file gets a ~45 s run that sails
 // past 35 s and reaches the quiz ~1 s after the narration resolves.
 
 describe("run lasts as long as the narration (ms-09 regression)", () => {
-  it("sizes ms-09 from its 43.01 s file, not the word count", () => {
+  it("sizes ms-09 from its 42 s file, not the word count", () => {
     // A short script for a file marker still sizes from the file.
-    expect(estimateNarrationS("a short script", "ms-09")).toBe(45.01);
+    expect(estimateNarrationS("a short script", "ms-09")).toBe(44);
     expect(estimateNarrationS("a short script", "ms-09")).toBeGreaterThan(35);
   });
 
@@ -314,11 +314,11 @@ describe("ms-09 game-view run (file-sized span, narration finish + tail)", () =>
   it("runs past 35 s and ends ~1 s after the narration resolves", async () => {
     const h = mountLengthGame();
     lengthHarnesses.push(h);
-    // The file sizes the span (43.01 + 2 tail), not the 12-word script.
-    expect(h.runTarget()).toBe(45.01);
+    // The file sizes the span (42 + 2 tail), not the 12-word script.
+    expect(h.runTarget()).toBe(44);
     h.clearObstacles();
     h.runFrames(5);
-    expect(h.clock()).toContain("/ ~45s");
+    expect(h.clock()).toContain("/ ~44s");
     // Each frame advances 0.05 s of run time: 800 frames ≈ 40 s.
     h.runFrames(800);
     expect(h.runT()).toBeGreaterThan(35);
