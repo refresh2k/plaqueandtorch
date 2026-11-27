@@ -579,7 +579,8 @@ input[type="date"]:focus {
   border-top: 1px solid var(--panel-edge);
   border-bottom: 1px solid var(--panel-edge);
   overflow: hidden;
-  background: #060911;
+  /* Translucent: the cartography backdrop shows through the map paint. */
+  background: rgba(6, 9, 17, 0.35);
 }
 
 #map-canvas {
@@ -589,7 +590,7 @@ input[type="date"]:focus {
   height: 100%;
   display: block;
   cursor: grab;
-  background: #060911;
+  background: rgba(6, 9, 17, 0.35);
 }
 
 #map-canvas:active {
@@ -1782,7 +1783,7 @@ button.quest.quest--selected:hover {
     overflow: hidden;
     background:
       radial-gradient(circle at 50% 42%, rgba(226, 181, 72, 0.08), transparent 62%),
-      #060911;
+      rgba(6, 9, 17, 0.3);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
@@ -1791,7 +1792,8 @@ button.quest.quest--selected:hover {
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    background: var(--panel);
+    /* Translucent (panel at 0.6): the cartography backdrop shows through. */
+    background: rgba(17, 22, 34, 0.6);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--panel-edge-strong);
@@ -1882,7 +1884,7 @@ button.quest.quest--selected:hover {
     margin: 10px 0 14px;
     line-height: 1.6;
     padding: 12px 14px;
-    background: rgba(8, 10, 16, 0.55);
+    background: rgba(8, 10, 16, 0.38);
     border-left: 2px solid rgba(226, 181, 72, 0.5);
     border-radius: 0 8px 8px 0;
   }
@@ -1914,7 +1916,7 @@ button.quest.quest--selected:hover {
   }
 
   .run-story {
-    background: rgba(8, 10, 16, 0.6);
+    background: rgba(8, 10, 16, 0.4);
     border: 1px solid var(--panel-edge);
     border-radius: 12px;
     padding: 14px 16px;

@@ -11,6 +11,7 @@ import { ERA_LABELS } from "../era.js";
 import { isLit, uncoveredFraction, visibleMarkers } from "../fog.js";
 import { isQuotaConfigured } from "../quota-app.js";
 import { STARTING_LIT_RADIUS_KM } from "../game-config.js";
+import { paintLitGlowRim, paintLitSilhouette } from "../map-glow.js";
 import {
   clampCamera,
   kmToWorld,
@@ -124,6 +125,14 @@ export function resetQuestSelectionForTest(): void {
 export const QUEST_HIGHLIGHT = "#ffd766";
 export const QUEST_PIN_RING_R = 10;
 export const QUEST_CLUSTER_RING_R = 17;
+
+/**
+ * Map paint, translucent so the generated cartography page backdrop shows
+ * through the water and land. The fog stays dark — fog of war must read.
+ */
+export const MAP_WATER_FILL = "rgba(6, 9, 17, 0.5)";
+export const MAP_LAND_FILL = "rgba(23, 32, 51, 0.55)";
+export const MAP_FOG_FILL = "rgba(3, 5, 10, 0.7)";
 
 /**
  * Map-head progress, one fact per line: the starting point, the conquest
@@ -334,6 +343,8 @@ function mountMapInner(
   };
 
   const fogCanvas = document.createElement("canvas");
+  const litCanvas = document.createElement("canvas");
+  const glowCanvas = document.createElement("canvas");
   const draw = (): void => {
     ensureCam();
     const { w, h } = viewSize();
@@ -345,7 +356,7 @@ function mountMapInner(
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#060911";
+    ctx.fillStyle = MAP_WATER_FILL;
     ctx.fillRect(0, 0, w, h);
 
     const toScreen = (lat: number, lng: number): { x: number; y: number } => {
@@ -369,7 +380,7 @@ function mountMapInner(
     // Land (real boundary data: mainland + coastal islands, one path).
     ctx.beginPath();
     traceRings(US_LAND);
-    ctx.fillStyle = "#172033";
+    ctx.fillStyle = MAP_LAND_FILL;
     ctx.fill();
     ctx.strokeStyle = "#4d6491";
     ctx.lineWidth = 2;
@@ -378,7 +389,7 @@ function mountMapInner(
     // Great Lakes punch back to water.
     ctx.beginPath();
     traceRings(GREAT_LAKES);
-    ctx.fillStyle = "#060911";
+    ctx.fillStyle = MAP_WATER_FILL;
     ctx.fill();
     ctx.strokeStyle = "#4d6491";
     ctx.lineWidth = 1;
@@ -432,7 +443,7 @@ function mountMapInner(
     const fctx = fogCanvas.getContext("2d");
     if (fctx) {
       fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      fctx.fillStyle = "rgba(3,5,10,0.86)";
+      fctx.fillStyle = MAP_FOG_FILL;
       fctx.fillRect(0, 0, w, h);
       fctx.globalCompositeOperation = "destination-out";
       for (const c of circles) {
@@ -449,17 +460,21 @@ function mountMapInner(
     }
     ctx.drawImage(fogCanvas, 0, 0, w, h);
 
-    // Warm torchlight falloff around each lit zone.
-    for (const c of circles) {
-      const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
-      g.addColorStop(0, "rgba(255,176,66,0.05)");
-      g.addColorStop(0.55, "rgba(255,160,60,0.08)");
-      g.addColorStop(0.85, "rgba(255,150,50,0.15)");
-      g.addColorStop(1, "rgba(255,150,50,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-      ctx.fill();
+    // Unified torchlight edge: one silhouette for all lit zones, glowing
+    // only along its outer outline — overlapping spots merge with no
+    // interior rings.
+    if (circles.length > 0) {
+      litCanvas.width = canvas.width;
+      litCanvas.height = canvas.height;
+      glowCanvas.width = canvas.width;
+      glowCanvas.height = canvas.height;
+      const sctx = litCanvas.getContext("2d");
+      const gctx = glowCanvas.getContext("2d");
+      if (sctx && gctx) {
+        paintLitSilhouette(sctx, circles, w, h, dpr);
+        paintLitGlowRim(gctx, litCanvas, w, h, dpr);
+        ctx.drawImage(glowCanvas, 0, 0, w, h);
+      }
     }
 
     // Through-fog orientation: coastline ghost, state borders, lakes, rivers.
