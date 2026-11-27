@@ -6,11 +6,14 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  FOG_EDGE_FEATHER,
+  FOG_PUNCH_FILL,
   LIT_GLOW_BLUR,
   LIT_GLOW_COLOR,
   LIT_SILHOUETTE_FILL,
   paintLitGlowRim,
   paintLitSilhouette,
+  punchFogWithUnion,
   traceLitUnion,
 } from "./map-glow.js";
 
@@ -91,6 +94,59 @@ describe("paintLitSilhouette", () => {
       (e, i) => e.kind === "set" && e.name === "fillStyle" && i < fillIdx,
     );
     expect(styleSets.at(-1)?.value).toBe(LIT_SILHOUETTE_FILL);
+  });
+});
+
+describe("punchFogWithUnion", () => {
+  it("punches the fog with one union fill, never per-spot gradients", () => {
+    const ctx = fakeCtx();
+    punchFogWithUnion(ctx, CIRCLES);
+    // One fill for the whole union — per-circle gradients would leave
+    // interior arcs and a second outline offset from the rim.
+    expect(callsOf(ctx, "fill")).toHaveLength(1);
+    expect(callsOf(ctx, "createRadialGradient")).toHaveLength(0);
+    expect(callsOf(ctx, "beginPath")).toHaveLength(1);
+    expect(callsOf(ctx, "arc")).toHaveLength(CIRCLES.length);
+  });
+
+  it("erases with a feathered shadow and restores state", () => {
+    const ctx = fakeCtx();
+    punchFogWithUnion(ctx, CIRCLES);
+    const fillIdx = ctx.__events.findIndex(
+      (e) => e.kind === "call" && e.name === "fill",
+    );
+    const before = ctx.__events.slice(0, fillIdx);
+    expect(before).toContainEqual({
+      kind: "set",
+      name: "globalCompositeOperation",
+      value: "destination-out",
+    });
+    expect(before).toContainEqual({
+      kind: "set",
+      name: "shadowBlur",
+      value: FOG_EDGE_FEATHER,
+    });
+    expect(before).toContainEqual({
+      kind: "set",
+      name: "fillStyle",
+      value: FOG_PUNCH_FILL,
+    });
+    const after = ctx.__events.slice(fillIdx + 1);
+    expect(after).toContainEqual({
+      kind: "set",
+      name: "shadowBlur",
+      value: 0,
+    });
+    const composites = ctx.__events.filter(
+      (e) => e.kind === "set" && e.name === "globalCompositeOperation",
+    );
+    expect(composites.at(-1)?.value).toBe("source-over");
+  });
+
+  it("keeps the punch opaque and the feather on the rim's band", () => {
+    expect(FOG_PUNCH_FILL).toMatch(/,\s*1\)$/);
+    expect(FOG_EDGE_FEATHER).toBeGreaterThan(0);
+    expect(FOG_EDGE_FEATHER).toBe(LIT_GLOW_BLUR);
   });
 });
 

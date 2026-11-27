@@ -11,7 +11,7 @@ import { ERA_LABELS } from "../era.js";
 import { isLit, uncoveredFraction, visibleMarkers } from "../fog.js";
 import { isQuotaConfigured } from "../quota-app.js";
 import { STARTING_LIT_RADIUS_KM } from "../game-config.js";
-import { paintLitGlowRim, paintLitSilhouette } from "../map-glow.js";
+import { paintLitGlowRim, paintLitSilhouette, punchFogWithUnion } from "../map-glow.js";
 import {
   clampCamera,
   kmToWorld,
@@ -436,7 +436,10 @@ function mountMapInner(
       ctx.restore();
     }
 
-    // Fog layer on an offscreen canvas: dark fill, soft torchlight holes.
+    // Fog layer on an offscreen canvas: dark fill, one torchlight hole
+    // punched with the same union path the glow rim hugs — the fog edge
+    // and the rim coincide, so overlapping spots leave no interior arcs
+    // and the outline never doubles.
     // (Render-only: the reveal RULES live in fog.ts and are untouched.)
     fogCanvas.width = canvas.width;
     fogCanvas.height = canvas.height;
@@ -445,18 +448,7 @@ function mountMapInner(
       fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       fctx.fillStyle = MAP_FOG_FILL;
       fctx.fillRect(0, 0, w, h);
-      fctx.globalCompositeOperation = "destination-out";
-      for (const c of circles) {
-        const g = fctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
-        g.addColorStop(0, "rgba(0,0,0,1)");
-        g.addColorStop(0.45, "rgba(0,0,0,0.95)");
-        g.addColorStop(0.8, "rgba(0,0,0,0.45)");
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        fctx.fillStyle = g;
-        fctx.beginPath();
-        fctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-        fctx.fill();
-      }
+      if (circles.length > 0) punchFogWithUnion(fctx, circles);
     }
     ctx.drawImage(fogCanvas, 0, 0, w, h);
 
