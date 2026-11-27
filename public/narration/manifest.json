@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-27T10:28:52.273Z",
+ "generatedAt": "2026-11-27T15:08:14.520Z",
  "model": "gemini-3.8-flash-tts",
  "voice": "Charon",
  "language": "en-US",
@@ -496,9 +496,9 @@
   },
   "ct-08": {
    "file": "ct-08.mp3",
-   "durationS": 42.02,
-   "bytes": 168096,
-   "scriptSha256": "09c4d356d2473bf6c31b6d149c73a6da1a358ed3bb15131fac1b71e9e03d9536",
+   "durationS": 37.99,
+   "bytes": 151968,
+   "scriptSha256": "f69e92600dfd75a13e8e3db9f15ca3b63ceac5894590ebecda8dccc587405a27",
    "scriptWords": 113,
    "basis": "stored:plaque"
   },
@@ -1024,9 +1024,9 @@
   },
   "ia-02": {
    "file": "ia-02.mp3",
-   "durationS": 48.48,
-   "bytes": 193920,
-   "scriptSha256": "a97b95ae4c89703fd9f55aea58bfc15f1dd0fb4851e6f8e674cdb4045aebecbf",
+   "durationS": 49.3,
+   "bytes": 197184,
+   "scriptSha256": "6be5dc89c5532356883d9c83379c0a4442bc549998e805532ed7fe19d271b264",
    "scriptWords": 122,
    "basis": "stored:plaque"
   },
@@ -1408,10 +1408,10 @@
   },
   "md-05": {
    "file": "md-05.mp3",
-   "durationS": 31.61,
-   "bytes": 126432,
-   "scriptSha256": "98553f4025c54b2289223cb8211e7cab78b7ba366691d25954e11ce024493679",
-   "scriptWords": 77,
+   "durationS": 33.02,
+   "bytes": 132096,
+   "scriptSha256": "74529f822e7992fb4bbe52e954edb459f53f8c9529dc0fca522a35eb8fb1752e",
+   "scriptWords": 76,
    "basis": "stored:wikipedia"
   },
   "md-06": {
