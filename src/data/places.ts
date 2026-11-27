@@ -115,9 +115,11 @@ interface Scored {
 /**
  * Type-ahead search. `City, region` queries filter by both parts (the
  * region takes a full state name or a 2-letter code); all-digit queries
- * search ZIP codes. Results are tiered (exact ZIP first, then prefix >
- * word-start > substring) and ranked by population; an exact state name
- * or code leads with the whole-state chip.
+ * search ZIP codes, and a leading 5-digit ZIP resolves to that ZIP
+ * whatever follows it (a saved ZIP label re-submits as-is). Results are
+ * tiered (exact ZIP first, then prefix > word-start > substring) and
+ * ranked by population; an exact state name or code leads with the
+ * whole-state chip.
  */
 export function searchPlaces(
   index: PlaceIndex,
@@ -127,6 +129,14 @@ export function searchPlaces(
   const trimmed = query.trim();
   const q = fold(trimmed);
   if (q.length < 2) return [];
+
+  // A saved ZIP hometown ("70507 · Lafayette, LA") re-submits verbatim —
+  // the leading ZIP is unambiguous, so it resolves to that ZIP.
+  const zipLead = trimmed.match(/^(\d{5})\b/);
+  if (zipLead) {
+    const exact = index.zips.find((z) => z.zip === zipLead[1]);
+    return exact ? [zipHit(exact)] : [];
+  }
 
   if (/^\d{2,5}$/.test(q)) {
     const out: Scored[] = [];
@@ -186,16 +196,25 @@ export function searchPlaces(
 
 /**
  * An exact 5-digit ZIP is unambiguous — the view confirms it and moves
- * on instead of showing chips. Null for anything else.
+ * on instead of showing chips. A saved ZIP label ("70507 · Lafayette,
+ * LA") confirms too, but only on submit (`labelOk`): mid-keystroke it
+ * stays a chip so editing the label never yanks the player away. Null
+ * for anything else.
  */
-export function exactZipHit(hits: PlaceHit[], query: string): PlaceHit | null {
+export function exactZipHit(
+  hits: PlaceHit[],
+  query: string,
+  opts: { labelOk?: boolean } = {},
+): PlaceHit | null {
   const q = query.trim();
   const first = hits[0];
-  return /^\d{5}$/.test(q) &&
-    first?.kind === "zip" &&
-    first.name === q
-    ? first
-    : null;
+  if (first?.kind !== "zip") return null;
+  if (/^\d{5}$/.test(q)) return first.name === q ? first : null;
+  if (opts.labelOk) {
+    const lead = q.match(/^(\d{5})\b/);
+    return lead && first.name === lead[1] ? first : null;
+  }
+  return null;
 }
 
 function cityHit(c: CityEntry): PlaceHit {

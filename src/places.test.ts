@@ -32,6 +32,28 @@ describe("starting-point places", () => {
   it("returns no hits for an unknown ZIP", async () => {
     const index = await loadPlaces();
     expect(searchPlaces(index, "00000")).toEqual([]);
+    expect(searchPlaces(index, "00000 · Nowhere, XX")).toEqual([]);
+  });
+
+  it("resolves a saved ZIP label back to its ZIP", async () => {
+    const index = await loadPlaces();
+    const hits = searchPlaces(index, "70507 · Lafayette, LA");
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.kind).toBe("zip");
+    expect(hits[0]!.name).toBe("70507");
+    expect(hits[0]!.label).toBe("70507 · Lafayette, LA");
+    expect(hits[0]!.lat).toBeCloseTo(30.28, 1);
+  });
+
+  it("confirms a saved ZIP label on submit only", async () => {
+    const index = await loadPlaces();
+    const hits = searchPlaces(index, "70507 · Lafayette, LA");
+    // Type-ahead: a chip, never an instant confirm mid-keystroke.
+    expect(exactZipHit(hits, "70507 · Lafayette, LA")).toBeNull();
+    // Submit ("Light the map"): confirms like a bare ZIP.
+    expect(
+      exactZipHit(hits, "70507 · Lafayette, LA", { labelOk: true }),
+    ).toBe(hits[0]);
   });
 
   it("resolves city + state with a 2-letter abbr", async () => {

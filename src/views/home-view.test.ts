@@ -53,7 +53,7 @@ function fakeInput(): FakeInput {
 }
 
 /** Mounts the real view against fake DOM nodes; chips parse from results HTML. */
-function mount(): {
+function mount(progress?: GameProgress): {
   html: () => string;
   input: FakeInput;
   results: FakeResults;
@@ -101,7 +101,7 @@ function mount(): {
   let done = 0;
   mountHometown(
     root as unknown as HTMLElement,
-    emptyProgress(),
+    progress ?? emptyProgress(),
     (p: GameProgress) => {
       saved.push(p);
       return Promise.resolve();
@@ -168,6 +168,21 @@ describe("starting-point view", () => {
     expect(v.done()).toBe(1);
   });
 
+  it("re-lights the map from a pre-filled ZIP hometown label", async () => {
+    const home = { label: "70507 · Lafayette, LA", lat: 30.28, lng: -92.02 };
+    const v = mount({ ...emptyProgress(), hometown: home });
+    expect(v.html()).toContain('value="70507 · Lafayette, LA"');
+    // The input comes pre-filled with the saved label; submitting it
+    // re-resolves instead of erroring with "No match".
+    v.input.value = "70507 · Lafayette, LA";
+    v.find.click?.();
+    await waitFor(() => v.saved().length > 0, "prefill save");
+    expect(v.saved()[0]!.hometown?.label).toBe("70507 · Lafayette, LA");
+    expect(v.saved()[0]!.hometown?.lat).toBeCloseTo(30.28, 1);
+    expect(v.done()).toBe(1);
+    expect(v.results.innerHTML).not.toContain("No match");
+  });
+
   it("shows the ZIP-mentioning error for an unknown ZIP", async () => {
     const v = mount();
     v.input.value = "00000";
@@ -198,6 +213,7 @@ describe("starting-point view", () => {
       "Where is home",
       "Type your hometown",
       "Move hometown",
+      "Move starting point",
       ">Hometown<",
       ">Home:",
       ">home<",
@@ -206,12 +222,12 @@ describe("starting-point view", () => {
       "home-find",
       "home-results",
       "change-home",
+      "change-start",
       "dot--home",
     ]) {
       expect(chrome).not.toContain(token);
     }
     expect(chrome).toContain("Pick your starting point");
-    expect(chrome).toContain("Move starting point");
     expect(chrome).toContain("Starting point:");
   });
 });

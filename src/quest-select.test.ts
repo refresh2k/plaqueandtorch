@@ -366,7 +366,6 @@ function mountMapWithQuestFakes(opts: { conquered?: string[] } = {}): SelectHarn
     "#map-canvas": canvas,
     "#drawer": drawer,
     "#quests": questsEl,
-    "#change-start": stubEl({}),
     "#zoom-in": stubEl({}),
     "#zoom-out": stubEl({}),
     "#zoom-us": stubEl({}),

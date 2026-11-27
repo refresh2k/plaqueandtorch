@@ -508,7 +508,6 @@ function mountMapAt(wide: boolean): MapHarness {
     "#map-stage": stage,
     "#map-canvas": canvas,
     "#quests": questsEl,
-    "#change-start": stubEl({}),
     "#zoom-in": stubEl({}),
     "#zoom-out": stubEl({}),
     "#zoom-us": stubEl({}),
@@ -632,7 +631,6 @@ describe("mountMap desktop composition", () => {
     // …the quest chain fills the rail, and no drawer floats over the map.
     expect(h.html().indexOf('id="quests"')).toBeGreaterThan(railAt);
     expect(h.html().indexOf('id="rail-detail"')).toBeGreaterThan(railAt);
-    expect(h.html().indexOf('id="change-start"')).toBeGreaterThan(railAt);
     expect(h.html()).not.toContain('id="drawer"');
   });
 

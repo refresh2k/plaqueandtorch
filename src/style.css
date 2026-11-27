@@ -1520,6 +1520,38 @@ button.quest.quest--selected:hover {
   filter: drop-shadow(0 0 24px rgba(245, 158, 11, 0.45));
 }
 
+/* Finished quest-chain callout (conquered screen, mobile + desktop rail):
+   the chain's name gets its own line so the banner always shows which
+   quest was completed. */
+.quest-done {
+  border: 1px solid rgba(226, 181, 72, 0.4);
+  border-radius: 12px;
+  background: rgba(226, 181, 72, 0.08);
+  padding: 12px 14px;
+  margin: 14px 0;
+}
+
+.quest-done p {
+  margin: 2px 0;
+}
+
+.quest-done-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--gold);
+}
+
+.quest-done-name {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--gold-light);
+  line-height: 1.25;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .conquer-flash .big,
   .conquer-hero .big {

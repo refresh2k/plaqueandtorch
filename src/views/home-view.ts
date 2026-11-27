@@ -4,7 +4,8 @@
  * typed place never leaves the device. Type-ahead suggestion chips mirror
  * the Brass Booth's birth-place step: city chips read "Lafayette, LA", ZIP
  * chips "70507 · Lafayette, LA", and an exact 5-digit ZIP confirms
- * immediately with no chip-picking step.
+ * immediately with no chip-picking step. A saved ZIP label pasted back in
+ * re-confirms on submit, so the pre-filled starting point just works.
  */
 import {
   exactZipHit,
@@ -41,8 +42,7 @@ export function mountHometown(
         </svg>
       </div>
       <h2>Pick your starting point</h2>
-      <p class="start-lead">Type your starting point. The map lights up around it — no GPS, no location
-      permission, nothing leaves this device.</p>
+      <p class="start-lead">Type your starting point. The map lights up around it</p>
       <div class="start-form">
         <label class="field" for="start-input">Starting point</label>
         <div class="start-input-row">
@@ -90,7 +90,7 @@ export function mountHometown(
     }
     const hits = searchPlaces(await loadPlaces(), query, 3);
     if (my !== seq) return;
-    const zip = exactZipHit(hits, query);
+    const zip = exactZipHit(hits, query, { labelOk: fromSubmit });
     if (zip) {
       choose(zip);
       return;

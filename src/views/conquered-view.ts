@@ -42,8 +42,22 @@ export function applyConquer(
     ...groupQuestsVisibleOnly(visible),
     ...cachedCloud,
   ]);
+  // A chain the player was chasing can vanish from the fresh grouping on
+  // the very conquer that finishes it (newly lit markers reshuffle the
+  // era/theme groups and rename them) — it still counts as complete,
+  // under the name the player saw.
+  const candidates = [...quests];
+  for (const q of next.quests) {
+    if (
+      !q.completedAt &&
+      !candidates.some((c) => c.id === q.id) &&
+      questProgress(q, next.conquered).complete
+    ) {
+      candidates.push(q);
+    }
+  }
   const completedQuests: Quest[] = [];
-  const stamped = quests.map((q) => {
+  const stamped = candidates.map((q) => {
     if (!q.completedAt && questProgress(q, next.conquered).complete) {
       const done: Quest = { ...q, completedAt: Date.now() };
       completedQuests.push(done);
@@ -69,6 +83,19 @@ export function applyConquer(
   };
 }
 
+/**
+ * One finished chain's callout: the chain's own name on its own line, so
+ * the banner always shows which quest was completed. Shared by the mobile
+ * panel and the desktop rail.
+ */
+export function questDoneHtml(q: Quest): string {
+  return `<div class="quest-done">
+    <p class="quest-done-kicker">★ Quest chain complete</p>
+    <p class="quest-done-name">${escapeHtml(q.name)}</p>
+    <p class="progress-line">${escapeHtml(q.theme)} · ${q.markerIds.length} markers · a reward card waits on your shelf, and more map opens.</p>
+  </div>`;
+}
+
 export function mountConquered(
   root: HTMLElement,
   marker: Marker,
@@ -83,8 +110,7 @@ export function mountConquered(
   // below is untouched.
   if (isDesktopViewport()) {
     root.classList.add("view-dt");
-    const questNotes = completedQuests.map((q) => `<p>⛓ <b>Quest complete: ${escapeHtml(q.name)}</b> —
-      a reward card waits on your shelf, and more map opens.</p>`).join("");
+    const questNotes = completedQuests.map(questDoneHtml).join("");
     root.innerHTML = desktopShellHtml(
       `<div class="conquer-hero">
         <div class="big">🔥</div>
@@ -113,8 +139,7 @@ export function mountConquered(
     <p>Territory lit around ${escapeHtml(marker.location)}.
       ${newlyVisible} new marker${newlyVisible === 1 ? "" : "s"} emerged from the dark.</p>
     ${litCountyNow ? `<p><b>A county lights up:</b> ${escapeHtml(cCounty ?? "")}, ${escapeHtml(cState ?? "")}!</p>` : ""}
-    ${completedQuests.map((q) => `<p>⛓ <b>Quest complete: ${escapeHtml(q.name)}</b> —
-      a reward card waits on your shelf, and more map opens.</p>`).join("")}
+    ${completedQuests.map(questDoneHtml).join("")}
     <p class="progress-line">${formatProgress(progress, activeMarkers().length)}</p>
     <div class="btn-row" style="justify-content:center">
       <button class="btn" id="cq-map">Back to the map</button>

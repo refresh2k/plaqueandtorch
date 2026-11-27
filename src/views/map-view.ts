@@ -58,6 +58,7 @@ import { desktopShellHtml, isDesktopViewport } from "./desktop.js";
 export interface MapCallbacks {
   go: (r: "map" | "collection") => void;
   play: (marker: Marker) => void;
+  /** Re-home route — kept for the router; no map UI currently invokes it. */
   changeHome: () => void;
   save: (p: GameProgress) => Promise<void>;
 }
@@ -209,10 +210,7 @@ function mountMapInner(
           <div id="quests"></div>
         </div>
       </div>
-      <div class="rail-fill" id="rail-detail" hidden></div>
-      <div class="btn-row rail-actions">
-        <button class="btn btn--ghost" id="change-start">Move starting point</button>
-      </div>`,
+      <div class="rail-fill" id="rail-detail" hidden></div>`,
       "dt-map",
     );
   } else {
@@ -251,14 +249,10 @@ function mountMapInner(
   <div class="panel">
     <h2>Quest chains</h2>
     <div id="quests"></div>
-  </div>
-  <div class="btn-row">
-    <button class="btn btn--ghost" id="change-start">Move starting point</button>
   </div>`;
   }
 
   wireTopnav(root, cb.go);
-  root.querySelector("#change-start")!.addEventListener("click", cb.changeHome);
 
   const stage = root.querySelector("#map-stage") as HTMLElement;
   const canvas = root.querySelector("#map-canvas") as HTMLCanvasElement;
