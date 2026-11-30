@@ -7,3 +7,7 @@ dist/
 *-brief.md
 *-prompt.md
 *.log
+
+.agents/
+skills-lock.json
+*-POINTBACK.md
