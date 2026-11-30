@@ -14,8 +14,8 @@
  * and no manifest art; the shelf retries an already-earned art-less card
  * on view. Every art-less quest card gets its own attempt — no cap.
  *
- * Generation runs on the quota project through the shared Firebase
- * AI handle in quota-app.ts (App Check enforced). Any failure
+ * Generation runs on the game's own live project through the shared
+ * Firebase AI handle in quota-app.ts (Run Y point-back). Any failure
  * (billing, quota 429, network, empty image) stays silent: the
  * placeholder stands, the attempt time is recorded, and that quest
  * stays quiet for a backoff period — gameplay never blocks, no error
@@ -35,7 +35,7 @@ import type { GameProgress, RewardCard } from "./types.js";
  * Docs-current image model (Nano Banana 2.1, AI Logic image-gen docs,
  * Nov 20 2026). Play-time custom art AND the batch share this value
  * (the script reads it out of the source). Requires a Blaze-backed
- * project — on the Spark free tier image quota is zero, so
+ * project — on the Spark free tier image quota is zero, so live
  * generation fails soft into the quiet period until billing lands.
  */
 export const CARD_IMAGE_MODEL = "gemini-nano-banana-2.1";

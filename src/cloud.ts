@@ -1,17 +1,17 @@
 /**
- * Firebase AI Logic call sites on the quota project.
+ * Firebase AI Logic call sites on the game's own project.
  *
- * Every function runs against the second FirebaseApp in `quota-app.ts`
- * (project `fb-ailogic26vrt-3326`, App Check enforced). Without quota
- * configuration each function throws `CloudNotReadyError` and the game
- * runs on-device; with it, real bodies serve quest linking, the Maps
- * grounding test, and the cloud quiz fallback. Callers always degrade:
- * no cloud failure ever blocks gameplay. (Narration is NOT a cloud
- * call site: every marker plays its pre-generated file from
+ * Run Y point-back: every function runs against the second FirebaseApp
+ * in `quota-app.ts` (project `plaque-and-torch`, no App Check). Without
+ * live configuration each function throws `CloudNotReadyError` and the
+ * game runs on-device; with it, real bodies serve quest linking, the
+ * Maps grounding test, and the cloud quiz fallback. Callers always
+ * degrade: no cloud failure ever blocks gameplay. (Narration is NOT a
+ * cloud call site: every marker plays its pre-generated file from
  * `public/narration/` with a Web Speech fallback. Card art for the 18
  * catalog quests ships in `public/card-art/`; regional quests without
  * manifest art generate custom art at quest time through `card-art.ts`,
- * on this same quota AI handle — see that module.)
+ * on this same live AI handle — see that module.)
  */
 import { getGenerativeModel } from "firebase/ai";
 import type { Marker, Quest, QuizQuestion } from "./types.js";
@@ -26,8 +26,8 @@ import {
 export class CloudNotReadyError extends Error {
   constructor(job: string) {
     super(
-      `${job} needs the quota Firebase config ` +
-        `(quota-firebase-config.json). The game runs on-device without it.`,
+      `${job} needs the live plaque-and-torch Firebase config ` +
+        `(VITE_FIREBASE_* env). The game runs on-device without it.`,
     );
     this.name = "CloudNotReadyError";
   }
