@@ -11,3 +11,17 @@ dist/
 .agents/
 skills-lock.json
 *-POINTBACK.md
+
+# --- keepbusy nightly backup: secrets & data never committed ---
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.db
+**/model-config.php
+**/oci-*.pem
+**/bridge-config.php
+.firebase/
