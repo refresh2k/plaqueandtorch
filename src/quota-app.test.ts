@@ -41,7 +41,7 @@ describe("AI app wiring (live project point-back)", () => {
     expect(AI_SRC).not.toContain("fbailogic26vrt-3073");
     // The live key is public web config, but it still ships via env —
     // never pasted into source.
-    expect(AI_SRC).not.toContain("AIzaSyDC7k-VhU7gCwhSo3PRVLF_sgsWNpbaVKs");
+    expect(AI_SRC).not.toMatch(/AIza[0-9A-Za-z_-]{35}/);
   });
 
   it("carries no App Check: null handle, plain tokens", () => {
